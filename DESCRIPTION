@@ -1,0 +1,29 @@
+Package: nichenetfast
+Type: Package
+Title: NicheNet-Fast (exact-equivalent nichenetr scoring)
+Version: 0.1.0
+Date: 2026-08-27
+Authors@R: 
+    person(given = "Jason",
+           family = "Li",
+           role = c("aut", "cre", "cph"),
+           email = "lijxug@gmail.com",
+           comment = c(ORCID = "0000-0002-8720-1344"))
+Description: 
+    NicheNet-Fast: exact-equivalent CPU/GPU acceleration of NicheNet
+    ligand-activity scoring (GitHub: E1-Exploer/NicheNet-Fast). Keeps
+    Wilcoxon AUROC, trapezoidal AUPR, Pearson, and personalized PageRank
+    as in nichenetr 2.2.x, with column-batched NumPy/SciPy and optional
+    PyTorch CUDA (backend='gpu'). Not a new communication model.
+Encoding: UTF-8
+License: GPL-3
+URL: https://github.com/E1-Exploer/NicheNet-Fast
+BugReports: https://github.com/E1-Exploer/NicheNet-Fast/issues
+Depends: R (>= 4.0.0)
+Imports: reticulate
+Suggests: nichenetr, testthat (>= 3.0.0), Matrix, igraph
+SystemRequirements: Python (>= 3.10) with numpy and scipy; optional
+    PyTorch with CUDA for backend='gpu'
+Config/testthat/edition: 3
+LazyData: false
+Config/roxygen2/version: 8.0.0
