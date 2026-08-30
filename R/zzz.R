@@ -10,7 +10,12 @@
   if (nzchar(env) && file.exists(env)) {
     return(env)
   }
-  w <- Sys.which(c("python3", "python"))
+  cmds <- if (.Platform$OS.type == "windows") {
+    c("python", "python3")
+  } else {
+    c("python3", "python")
+  }
+  w <- Sys.which(cmds)
   w <- unname(w[nzchar(w)])
   if (length(w)) {
     return(w[[1]])

@@ -40,9 +40,16 @@
 
 ## Install
 
+需要 R ≥ 4.0、reticulate，以及 Python ≥ 3.10（numpy、scipy；GPU 可选 torch）。
+
+**Windows**：把 `python.exe` 放进 `PATH`，或设置 `NICHENETFAST_PYTHON` / `RETICULATE_PYTHON` 为完整路径（避免 Windows Store 占位 `python.exe`）。
+
 ```r
-devtools::install_github("E1-Exploer/NicheNet-Fast")  # 或本地路径
+devtools::install_local(".")
+# 或：devtools::install_github("E1-Exploer/NicheNet-Fast")
 ```
+
+Python 依赖：`inst/python/requirements.txt`（`pip install numpy scipy`，可选 `torch`）。
 
 ```r
 library(nichenetfast)
