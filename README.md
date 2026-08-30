@@ -1,49 +1,49 @@
 # CellOracle-Fast
 
-CellOracle `bagging_ridge` 的精确等价 CPU/GPU 加速。
+Exact-equivalent CPU/GPU turbo for CellOracle `bagging_ridge`. Coefficients stay put; the stopwatch doesn't.
 
-## 加速方法与效果
+## How we go faster
 
-### 方法
+### Trick
 
-1. 精确复现 sklearn bagging 抽样并缓存；
-2. GPU 批量 Gram + Cholesky ridge；
-3. v2：向量化均值 / 单样本 t 检验充分统计量（不改系数核）。
+1. Reproduce sklearn bagging draws exactly and cache them
+2. GPU batched Gram + Cholesky ridge
+3. v2: vectorized mean / one-sample t-test sufficient stats (coefficient kernel unchanged)
 
-### 效果（16×1000×50×200；`pytest` 11 passed）
+### Numbers (16×1000×50×200; `pytest` 11 passed)
 
-| 指标 | 数字 |
+| Metric | Value |
 |---|---|
-| 热 GPU+统计 v1→v2 | **12.5×**（0.447→0.0357 s） |
-| 统计核单独 | **117×** |
-| 冷首轮 | **1.70×** |
-| 系数 vs sklearn | `2.83×10⁻⁷` |
+| Warm GPU + stats v1→v2 | **12.5×** (0.447→0.0357 s) |
+| Stats kernel alone | **117×** |
+| Cold first round | **1.70×** |
+| Coefs vs sklearn | `2.83×10⁻⁷` |
 
-## 与原方法的差异
+## Vs the original
 
-| 项目 | 原 CellOracle | 本仓库 |
+| | Original CellOracle | This repo |
 |---|---|---|
-| 加速范围 | `get_bagging_ridge_coefs` 等 | **仅 bagging_ridge** |
-| 贝叶斯 ridge | 有 | **未实现** |
-| 下游模拟 / 扰动 | 有 | **未实现** |
-| 抽样语义 | sklearn `BaggingRegressor(random_state=123)` | **相同索引生成器**（可测） |
-| 统计量 | 逐列 `ttest_1samp` | **同一公式**的向量化实现 |
-| 环境 | 常 pin 旧 NumPy/pandas/AnnData | Fast **不**覆盖这些 pin；需 CellOracle 可 import 的环境 |
-| GPU α=0 | — | 奇异时走最小二乘，**不保证**与 sklearn 逐比特一致；默认 α=1 为验证 Cholesky 路径 |
-| 对象 API | `Net` 方法 | `fit_genes_fast(net, …)` 适配器，突变同一属性供下游使用 |
+| Scope | `get_bagging_ridge_coefs` and friends | **`bagging_ridge` only** |
+| Bayesian ridge | Yes | **Not here** |
+| Downstream sim / perturbation | Yes | **Not here** |
+| Sampling semantics | sklearn `BaggingRegressor(random_state=123)` | **Same index generators** (tested) |
+| Summary stats | Per-column `ttest_1samp` | **Same formulas**, vectorized |
+| Environment pins | Often old NumPy/pandas/AnnData | Fast does **not** carry those pins — CellOracle still needs an importable env |
+| GPU α=0 | — | Singular cases fall back to least squares; **not** guaranteed bit-identical to sklearn; default α=1 is the validated Cholesky path |
+| Object API | `Net` methods | `fit_genes_fast(net, …)` adapter; mutates the same attrs for downstream |
 
 ---
 
 ## Installation
 
-Python ≥ 3.10. From this folder (PowerShell on Windows, bash on Linux/macOS):
+Python ≥ 3.10. From this folder:
 
 ```bash
 python -m pip install -e ".[test]"
 python -m pytest
 ```
 
-Optional GPU: install a CUDA-capable `torch` from the official PyTorch wheels (Windows and Linux). CPU path does not require CUDA.
+Optional GPU: CUDA-capable `torch` from the official wheels. CPU path needs no CUDA.
 
 ## Usage
 
@@ -53,4 +53,4 @@ report = fit_genes_fast(net, bagging_number=200, alpha=1, backend="auto")
 net.updateLinkList()
 ```
 
-Cite Kamimoto et al., Nature (2023). 细节见 `OPTIMIZATION_REPORT.md`。
+Cite Kamimoto et al., Nature (2023). Deep dive: `OPTIMIZATION_REPORT.md`.
