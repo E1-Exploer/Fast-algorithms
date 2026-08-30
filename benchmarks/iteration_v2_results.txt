@@ -1,0 +1,29 @@
+Environment: AMD EPYC 7543, OMP_NUM_THREADS=8, OPENBLAS_NUM_THREADS=1
+Python: /root/data/conda_envs/NMU_Doctor_F_py312/bin/python
+R: /root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript
+Reference: Bioconductor GSVA 2.4.4
+Seed: 7; one warm-up; 3 measured runs; statistic: median
+
+800x200x80x25
+v1 runs: 0.0529352650, 0.0436800432, 0.0423814710 s
+v1 median: 0.0436800432 s
+v2 runs: 0.0210651138, 0.0213727450, 0.0211605642 s
+v2 median: 0.0211605642 s
+GSVA runs: 0.438, 0.423, 0.411 s
+GSVA median: 0.423 s
+v1/v2: 2.0642x; GSVA/v2: 19.9900x; max_abs(v1-v2): 0
+
+1500x400x120x40
+v1 runs: 0.1623301022, 0.1618630190, 0.1591965570 s
+v1 median: 0.1618630190 s
+v2 runs: 0.1033908690, 0.1016906691, 0.1006021430 s
+v2 median: 0.1016906691 s
+GSVA runs: 1.083, 1.010, 1.008 s
+GSVA median: 1.010 s
+v1/v2: 1.5917x; GSVA/v2: 9.9321x; max_abs(v1-v2): 0
+
+Cold process, 1500x400x120x40 (3 runs)
+v1 wall: 0.70, 0.68, 0.68 s; median 0.68 s
+v1 peak RSS: 169464, 169396, 169744 KiB; median 169464 KiB
+v2 wall: 0.63, 0.69, 0.66 s; median 0.66 s
+v2 peak RSS: 184548, 184492, 184576 KiB; median 184548 KiB
