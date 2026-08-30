@@ -1,3 +1,16 @@
+# CellOracle-Fast 0.2.0
+
+- Replace one pandas/SciPy one-sample t-test dispatch per regulator with one
+  vectorized sufficient-statistics pass and Student-t CDF evaluation.
+- Preserve coefficient means, NaN omission, two-sided t-test semantics, and
+  degenerate-column `p=1` behavior.
+- On 16×1000×50×200 float32, summary time falls from 0.415 s to 0.00354 s
+  (117×); warm GPU fit + summary falls from 0.447 s to 0.0357 s (12.5×).
+- Coefficients are unchanged. Relative to the frozen v1 summary, maximum
+  p-value difference is `1.72e-7` and maximum reported-field difference is
+  `9.61e-6` (`-logp`).
+- Add random-NaN, float32/float64, constant, and one-observation tests.
+
 # CellOracle-Fast 0.1.0
 
 - Reproduce CellOracle/sklearn bagging seeds, sample indices, and feature indices.

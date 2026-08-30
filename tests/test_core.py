@@ -1,5 +1,7 @@
 import numpy as np
+import pandas as pd
 import pytest
+from scipy.stats import ttest_1samp
 
 from celloraclefast import (
     bagging_ridge_cpu,
@@ -96,3 +98,43 @@ def test_cpu_handles_single_predictor():
     result = bagging_ridge_cpu(X, y, n_estimators=5, n_jobs=1)
     assert result.shape == (5, 1)
     assert np.isfinite(result.to_numpy()).all()
+
+
+@pytest.mark.parametrize("dtype,tolerance", [(np.float32, 2e-5), (np.float64, 1e-12)])
+def test_vectorized_stats_matches_column_reference(dtype, tolerance):
+    rng = np.random.RandomState(23)
+    values = rng.normal(size=(200, 40)).astype(dtype)
+    values[rng.random_sample(values.shape) < 0.2] = np.nan
+    frame = pd.DataFrame(values, columns=[f"tf{i}" for i in range(values.shape[1])])
+    observed = stats_from_coefficients(frame)
+    mean = frame.mean()
+    pvalue = frame.apply(lambda x: ttest_1samp(x.dropna(), 0)[1])
+    expected = pd.DataFrame(
+        {
+            "coef_mean": mean,
+            "coef_abs": mean.abs(),
+            "p": pvalue,
+            "-logp": -np.log10(pvalue.fillna(1)),
+        }
+    )
+    np.testing.assert_allclose(
+        observed.to_numpy(),
+        expected.to_numpy(),
+        atol=tolerance,
+        rtol=tolerance,
+    )
+
+
+def test_vectorized_stats_degenerate_columns():
+    frame = pd.DataFrame(
+        {
+            "single": [np.nan, 2.0, np.nan],
+            "zeros": [0.0, 0.0, 0.0],
+            "mixed": [1.0, -1.0, np.nan],
+        }
+    )
+    observed = stats_from_coefficients(frame)
+    assert observed.loc["single", "coef_mean"] == 2.0
+    assert observed.loc["single", "p"] == 1.0
+    assert observed.loc["zeros", "p"] == 1.0
+    assert observed.loc["mixed", "p"] == 1.0

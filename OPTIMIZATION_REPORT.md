@@ -1,5 +1,70 @@
 # CellOracle-Fast optimization report
 
+## 0.2.0 iteration-v2: vectorized exact summary statistic
+
+### Amdahl audit
+
+On 16 targets × 1,000 cells × 50 predictors × 200 bags, the warm v1 GPU
+ridge kernel took 0.032 s, while CellOracle-compatible summary generation
+took 0.415 s. The remaining bottleneck was therefore not Gram construction:
+the pandas `apply` loop dispatched `scipy.stats.ttest_1samp` once per
+regulator and consumed about 93% of fit-plus-summary wall time.
+
+### Mathematical rewrite
+
+For every coefficient column after omitting NaNs, v1 computes
+`ttest_1samp(x, 0)`. Version 0.2.0 evaluates its sufficient statistics in
+one matrix pass:
+
+    mean = sum(x) / n
+    s²   = sum((x - mean)²) / (n - 1)
+    t    = mean / sqrt(s² / n)
+    p    = 2 * F_t(df=n-1, -abs(t))
+
+This is the same two-sided one-sample Student t-test, not a changed
+biological estimator. Empty/constant/one-observation degeneracies retain
+CellOracle's effective `p=1` handling. Complexity remains `O(BP)` per target,
+but Python/SciPy dispatch count falls from `O(P)` to one vectorized pass.
+The ridge/Gram kernel and exact sklearn sampling schedule are unchanged.
+
+### Validation
+
+`pytest -q`: **11 passed**. Added random missing-value, float32, float64,
+constant, and one-observation regression tests.
+
+- coefficient matrices: unchanged by v2;
+- v1→v2 p-value maximum absolute difference: `1.72e-7`;
+- v1→v2 maximum across all summary fields: `9.61e-6` (`-logp`);
+- GPU coefficients vs sklearn: `2.83e-7`, unchanged from v1;
+- GPU summary p-values vs sklearn on this run: `1.27e-6`.
+
+The latter remains within the existing float32 validation tolerance and is
+caused primarily by CUDA/BLAS coefficient reduction order, not an estimator
+change. Float64 summary tests use `1e-12` tolerance.
+
+### Fair performance
+
+Seed 21, `OMP_NUM_THREADS=8`, `OPENBLAS_NUM_THREADS=1`; one initialized
+CUDA context and three measured runs (median):
+
+| 16×1000×50×200 stage | v1 | v2 | Speedup |
+|---|---:|---:|---:|
+| GPU ridge coefficients | 0.0321 s | 0.0321 s | unchanged |
+| summary statistics | 0.4150 s | 0.00354 s | 117× |
+| GPU fit + summary | 0.4471 s | 0.0357 s | **12.5×** |
+
+Sklearn coefficient fitting median was 1.475 s. Exact schedule generation
+was 0.0300 s. First GPU compute was 0.244 s (schedule + compute 0.274 s).
+
+Fresh-process internal timing (data allocated before timer), three-run
+median for schedule + first GPU fit + summary:
+
+- frozen v1: 0.878 s;
+- v2: 0.516 s (**1.70×**).
+
+Peak process RSS was effectively unchanged (~1.24 GB), because the ridge
+bootstrap tensors—not summary statistics—set the peak.
+
 ## Scope
 
 The accelerated path reproduces CellOracle 0.18/0.20

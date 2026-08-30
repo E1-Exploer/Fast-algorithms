@@ -80,7 +80,14 @@ CellOracle-Fast:
 3. groups targets with equal predictor counts;
 4. batches target and bag dimensions on the GPU;
 5. centers each bootstrap replicate independently; and
-6. solves all ridge systems with batched Cholesky factorization.
+6. solves all ridge systems with batched Cholesky factorization; and
+7. computes coefficient means and two-sided one-sample t-tests for every
+   regulator in one sufficient-statistics pass instead of one pandas/SciPy
+   dispatch per column.
+
+The v2 summary rewrite uses
+`t = mean / sqrt(sample_variance / n)` and the Student-t CDF. It is the same
+test as `ttest_1samp(x.dropna(), 0)`, including NaN omission.
 
 The CPU backend calls the original sklearn definition and is the authoritative
 fallback.
@@ -89,14 +96,20 @@ fallback.
 
 Synthetic float32 data, sklearn 1.9, PyTorch 2.9 with CUDA 12.8:
 
-| Workload | sklearn CPU | First GPU run | Warm GPU run | Speed-up |
-|---|---:|---:|---:|---:|
-| 16 targets, 1,000 cells, 50 predictors, 200 bags | 2.774 s | 0.338 s | 0.034 s | 8.2x first / 80.7x warm |
+| Workload | sklearn fit | GPU fit | v1 summary | v2 summary | v1→v2 fit+summary |
+|---|---:|---:|---:|---:|---:|
+| 16 targets, 1,000 cells, 50 predictors, 200 bags | 1.475 s | 0.0321 s | 0.415 s | 0.00354 s | **12.5×** (0.447→0.0357 s) |
 
-The first figure includes exact schedule generation and lazy CUDA linear
-algebra initialization. Later target groups reuse both. The maximum coefficient
-difference was `2.83e-7`; maximum p-value difference was `1.04e-6`.
-Benchmark figures are machine- and version-specific.
+Fixed seed 21, 8 OpenMP threads, one BLAS thread, three-run medians. Exact
+schedule generation is 0.0300 s. First GPU compute is 0.244 s; schedule plus
+first GPU compute is 0.274 s. In separate fresh processes, schedule + first GPU
+fit + summary was 0.878 s for the frozen v1 summary and 0.516 s for v2
+(1.70×, three-run median).
+
+The maximum coefficient difference versus sklearn remains `2.83e-7`.
+The v1→v2 summary p-value difference is `1.72e-7`; the largest summary-field
+difference is `9.61e-6` in `-logp`. Benchmark figures are
+machine- and version-specific.
 
 ## Numerical equivalence
 

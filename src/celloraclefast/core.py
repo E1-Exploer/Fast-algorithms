@@ -8,7 +8,7 @@ from typing import Literal
 
 import numpy as np
 import pandas as pd
-from scipy.stats import ttest_1samp
+from scipy.special import stdtr
 from sklearn.ensemble import BaggingRegressor
 from sklearn.linear_model import Ridge
 
@@ -423,10 +423,35 @@ def bagging_ridge(
 
 
 def stats_from_coefficients(coefficients: pd.DataFrame) -> pd.DataFrame:
-    """Reproduce CellOracle's bagging coefficient summary."""
-    mean = coefficients.mean()
-    pvalue = coefficients.apply(lambda x: ttest_1samp(x.dropna(), 0)[1])
-    neg_log_p = -np.log10(pvalue.fillna(1))
-    result = pd.concat([mean, mean.abs(), pvalue, neg_log_p], axis=1, sort=False)
-    result.columns = ["coef_mean", "coef_abs", "p", "-logp"]
+    """Reproduce CellOracle's bagging coefficient summary without column loops.
+
+    ``scipy.stats.ttest_1samp(x.dropna(), 0)`` is algebraically
+    ``t = mean / sqrt(sample_variance / n)`` followed by a two-sided
+    Student-t survival probability.  Evaluating those sufficient statistics
+    for every feature in one dense pass removes one pandas/SciPy dispatch per
+    regulator while preserving the estimator and NaN omission semantics.
+    """
+    values = coefficients.to_numpy(copy=False)
+    finite = np.isfinite(values)
+    count = finite.sum(axis=0)
+    # Keep the original array dtype for the reported mean; pandas mean on
+    # float32 coefficients also accumulates to float32.
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean_values = np.nanmean(values, axis=0)
+        work = values.astype(np.float64, copy=False)
+        mean64 = np.asarray(mean_values, dtype=np.float64)
+        centered = np.where(finite, work - mean64[None, :], 0.0)
+        variance = np.sum(centered * centered, axis=0) / (count - 1)
+        statistic = mean64 / np.sqrt(variance / count)
+        pvalue_values = 2.0 * stdtr(count - 1, -np.abs(statistic))
+    pvalue_values = np.where(np.isfinite(pvalue_values), pvalue_values, 1.0)
+    result = pd.DataFrame(
+        {
+            "coef_mean": mean_values,
+            "coef_abs": np.abs(mean_values),
+            "p": pvalue_values,
+            "-logp": -np.log10(pvalue_values),
+        },
+        index=coefficients.columns,
+    )
     return result
