@@ -61,3 +61,17 @@ gpukernel_cuda.o
 CSOmapR.Rcheck/
 CSOmapR_*.tar.gz
 
+
+# Cross-platform / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.env
+.env.*
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/

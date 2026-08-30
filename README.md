@@ -33,15 +33,21 @@ v1→v2（6k×50）：**1.40×**；峰值 RSS **-42.9%**；scratch **-95.5%**。
 | 稠密 affinity | 需要 | **仍需要**；不是稀疏近似 CSOmap |
 | 超大规模（~10⁵ 细胞） | 内存墙 | **同样**装不下完整 N×N（非算力问题） |
 | GPU vs CPU 坐标 | — | 同 seed 下 Procrustes SSR ~1e-4 量级（已报告）；非逐比特 |
-| 平台 | — | 主支持 Linux；Windows 可能编不过 |
+| 平台 | — | CPU+OpenMP：Linux / macOS / Windows（Windows 需 [Rtools](https://cran.r-project.org/bin/windows/Rtools/)）；可选 CUDA 主要在 Linux `Makevars` 自动探测 |
 
 ---
 
 ## Install
 
+需要 R ≥ 4.0、Rcpp、RcppEigen，以及 C++ 工具链（Linux: g++；macOS: Xcode CLT；Windows: Rtools）。
+
 ```r
-devtools::install_local("path/to/CSOmap-Fast")  # 或 install_github
+# 在本目录，或把路径换成本文件夹
+devtools::install_local(".")
+# 或：devtools::install_github("E1-Exploer/CSOmap-Fast")
 ```
+
+默认便携构建是 **CPU + OpenMP**（Windows 使用 `src/Makevars.win`）。可选 CUDA FP64 在 Linux 上由 `src/Makevars` 探测 `nvcc`；Windows 默认不链 CUDA。环境变量：`CSOMAP_DISABLE_CUDA=1` 可强制 CPU。
 
 ```r
 library(CSOmapR)
@@ -49,6 +55,6 @@ coords_res <- runExactTSNE_R(X = affinityMat, no_dims = 3, max_iter = 800,
                              rand_seed = 0, backend = "auto")
 ```
 
-环境变量：`CSOMAP_FUSED_KERNEL=1`（默认）、`CSOMAP_DISABLE_CUDA=1` 可强制 CPU。
+另：`CSOMAP_FUSED_KERNEL=1`（默认）。
 
 Cite Ren et al., Cell Research (2020). 细节见 `OPTIMIZATION_REPORT.md`。

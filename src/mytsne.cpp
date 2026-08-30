@@ -44,7 +44,9 @@
 #include <cstring>
 #include <vector>
 #include <cstdlib>
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 #include <functional>
 #include <chrono>
 #include <algorithm>
