@@ -2,52 +2,51 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-[CSOmapR](https://github.com/lijxug/CSOmapR) 精确 3D t-SNE / 亲和核的等价加速。R 包名仍为 **`CSOmapR`**。
+Exact-equivalent speedups for [CSOmapR](https://github.com/lijxug/CSOmapR) 3D t-SNE / affinity kernels. The R package name is still **`CSOmapR`** — we just made the hot path less sleepy.
 
-## 加速方法与效果
+## How we go faster
 
-### 方法
+### Trick
 
-- 对称 `df=1` 核：无序对只算一次，一块 N×N 缓冲（相对三块缓冲降内存）
-- OpenMP 精确 t-SNE；可选 CUDA FP64（`-fmad=false`，无 fast-math）
-- **1.4.0**：双流式 **fused** pair kernel，取消 N×N scratch；与 buffered 路径逐位相同
+- Symmetric `df=1` kernel: each unordered pair once, one N×N buffer (down from three)
+- Exact OpenMP t-SNE; optional CUDA FP64 (`-fmad=false`, no fast-math)
+- **1.4.0**: dual-stream **fused** pair kernel — no N×N scratch; bit-identical to the buffered path
 
-### 效果
+### Numbers
 
-| 后端 | 8k / 50 iter | 8k / 800 iter | vs 原单线程 |
+| Backend | 8k / 50 iter | 8k / 800 iter | vs original 1-thread |
 |---|---:|---:|---:|
-| 原 CSOmapR 1 线程 | 147.8 s | ~39 min | 1× |
-| Fast CPU 16 线程 | 4.05 s | 59 s | ~**36×** |
-| Fast GPU | 0.94 s | 14.3 s | ~**157×**（50 iter） |
+| Original CSOmapR 1 thread | 147.8 s | ~39 min | 1× |
+| Fast CPU 16 threads | 4.05 s | 59 s | ~**36×** |
+| Fast GPU | 0.94 s | 14.3 s | ~**157×** (50 iter) |
 
-v1→v2（6k×50）：**1.40×**；峰值 RSS **-42.9%**；scratch **-95.5%**。buffered↔fused 误差 **0**。
+v1→v2 (6k×50): **1.40×**; peak RSS **-42.9%**; scratch **-95.5%**. buffered↔fused error **0**.
 
-## 与原方法的差异
+## Vs the original
 
-| 项目 | 原 CSOmapR | 本仓库 |
+| | Original CSOmapR | This repo |
 |---|---|---|
-| 亲和 / 精确 t-SNE / 显著性定义 | Ren et al. | **相同估计量** |
-| 包名 | `CSOmapR` | 仍为 `CSOmapR`（实现替换/加速） |
-| 并行 | 基本单线程热点 | OpenMP；可选 CUDA |
-| 核缓冲 | 多块 N×N | 对称一块 + fused 无 scratch |
-| 稠密 affinity | 需要 | **仍需要**；不是稀疏近似 CSOmap |
-| 超大规模（~10⁵ 细胞） | 内存墙 | **同样**装不下完整 N×N（非算力问题） |
-| GPU vs CPU 坐标 | — | 同 seed 下 Procrustes SSR ~1e-4 量级（已报告）；非逐比特 |
-| 平台 | — | CPU+OpenMP：Linux / macOS / Windows（Windows 需 [Rtools](https://cran.r-project.org/bin/windows/Rtools/)）；可选 CUDA 主要在 Linux `Makevars` 自动探测 |
+| Affinity / exact t-SNE / significance | Ren et al. | **Same estimator** |
+| Package name | `CSOmapR` | Still `CSOmapR` (swap the implementation) |
+| Parallelism | Mostly single-thread hotspots | OpenMP; optional CUDA |
+| Kernel buffers | Multiple N×N blocks | One symmetric + fused (no scratch) |
+| Dense affinity | Required | **Still required** — not a sparse CSOmap approx |
+| Huge cohorts (~10⁵ cells) | Memory wall | **Same wall** — N×N won't fit (not a FLOPS issue) |
+| GPU vs CPU coords | — | Same seed → Procrustes SSR ~1e-4 (reported); not bit-identical |
+| Platforms | — | CPU+OpenMP on Linux / macOS / Windows ([Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows); optional CUDA auto-detected mainly on Linux `Makevars` |
 
 ---
 
 ## Install
 
-需要 R ≥ 4.0、Rcpp、RcppEigen，以及 C++ 工具链（Linux: g++；macOS: Xcode CLT；Windows: Rtools）。
+R ≥ 4.0, Rcpp, RcppEigen, plus a C++ toolchain (Linux: g++; macOS: Xcode CLT; Windows: Rtools).
 
 ```r
-# 在本目录，或把路径换成本文件夹
 devtools::install_local(".")
-# 或：devtools::install_github("E1-Exploer/CSOmap-Fast")
+# or: devtools::install_github("E1-Exploer/CSOmap-Fast")
 ```
 
-默认便携构建是 **CPU + OpenMP**（Windows 使用 `src/Makevars.win`）。可选 CUDA FP64 在 Linux 上由 `src/Makevars` 探测 `nvcc`；Windows 默认不链 CUDA。环境变量：`CSOMAP_DISABLE_CUDA=1` 可强制 CPU。
+Default portable build is **CPU + OpenMP** (`src/Makevars.win` on Windows). Optional CUDA FP64: Linux `src/Makevars` probes `nvcc`; Windows does not link CUDA by default. Force CPU with `CSOMAP_DISABLE_CUDA=1`.
 
 ```r
 library(CSOmapR)
@@ -55,6 +54,6 @@ coords_res <- runExactTSNE_R(X = affinityMat, no_dims = 3, max_iter = 800,
                              rand_seed = 0, backend = "auto")
 ```
 
-另：`CSOMAP_FUSED_KERNEL=1`（默认）。
+Also: `CSOMAP_FUSED_KERNEL=1` (default).
 
-Cite Ren et al., Cell Research (2020). 细节见 `OPTIMIZATION_REPORT.md`。
+Cite Ren et al., Cell Research (2020). Deep dive: `OPTIMIZATION_REPORT.md`.
