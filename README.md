@@ -36,10 +36,14 @@ CellOracle `bagging_ridge` 的精确等价 CPU/GPU 加速。
 
 ## Installation
 
+Python ≥ 3.10. From this folder (PowerShell on Windows, bash on Linux/macOS):
+
 ```bash
-pip install /path/to/celloraclefast
-pip install torch
+python -m pip install -e ".[test]"
+python -m pytest
 ```
+
+Optional GPU: install a CUDA-capable `torch` from the official PyTorch wheels (Windows and Linux). CPU path does not require CUDA.
 
 ## Usage
 
