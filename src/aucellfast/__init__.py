@@ -1,0 +1,6 @@
+"""AUCell-Fast: batched recovery AUC matching pySCENIC / ctxcore."""
+
+from .auc import aucell, aucell_from_ranks, derive_rank_cutoff, rank_expression
+
+__all__ = ["aucell", "aucell_from_ranks", "derive_rank_cutoff", "rank_expression"]
+__version__ = "0.2.0"

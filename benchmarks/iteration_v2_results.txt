@@ -1,0 +1,20 @@
+Environment: AMD EPYC, OMP_NUM_THREADS=8, OPENBLAS_NUM_THREADS=1
+Python: /root/data/conda_envs/NMU_Doctor_F_py312/bin/python
+ctxcore: 0.2.0
+Seed: 21; warm-up then 3 measured runs; statistic: median
+
+Kernel aucell_from_ranks
+200x400x40x15: v1=0.001257 v2=0.000496 ctx=0.011414; v1/v2=2.53x ctx/v2=23.00x; max_abs=0
+500x800x80x20: v1=0.007305 v2=0.001167 ctx=0.056832; v1/v2=6.26x ctx/v2=48.71x; max_abs=0
+800x1000x150x25: v1=0.024590 v2=0.002321 ctx=0.174615; v1/v2=10.60x ctx/v2=75.25x; max_abs=0
+2000x2000x300x40: v1=0.192266 v2=0.011904 ctx=2.113787; v1/v2=16.15x ctx/v2=177.57x; max_abs=0
+
+E2E rank+score (warm median)
+800x1000x150x25: v1=75.90ms v2=55.95ms; 1.36x
+2000x2000x300x40: v1=489.45ms v2=309.88ms; 1.58x
+
+Fresh-process peak RSS @ 2000x2000x300x40 (3 scored calls)
+v1 max_rss=702760 KiB (~686 MiB reported as 702 MB wall tool)
+v2 max_rss=228940 KiB (~224 MiB; README uses 702 MB → 229 MB)
+
+Cold process (import+compile+800x1000x150x25 once): 0.63–0.68 s
