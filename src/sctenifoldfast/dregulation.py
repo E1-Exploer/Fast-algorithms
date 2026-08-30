@@ -1,0 +1,125 @@
+"""Differential regulation on aligned manifolds (scTenifoldNet 1.4).
+
+After manifold alignment, 1.4 takes Euclidean distances between each
+gene's X and Y embeddings, picks a Box–Cox power with MASS::boxcox on
+the grid ``seq(-2, 2, length.out=1000)`` excluding 0, then reports
+z-scores, ``FC = d² / mean(d²)``, and chi-square / BH p-values.
+
+The loop over genes is replaced by a single vectorized distance. The
+Box–Cox profile likelihood matches MASS (geometric-mean scaling).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.stats import chi2
+
+
+@dataclass(frozen=True)
+class DRegulationResult:
+    gene: np.ndarray
+    distance: np.ndarray
+    z: np.ndarray
+    fc: np.ndarray
+    p_value: np.ndarray
+    p_adj: np.ndarray
+    lambda_boxcox: float | None
+
+
+def boxcox_lambda_mass(
+    y: np.ndarray,
+    *,
+    n_grid: int = 1000,
+    lo: float = -2.0,
+    hi: float = 2.0,
+) -> float | None:
+    """MASS::boxcox profile MLE on a fixed lambda grid (exclude 0)."""
+    values = np.asarray(y, dtype=np.float64)
+    if values.size < 2 or np.any(values <= 0.0) or not np.all(np.isfinite(values)):
+        return None
+    grid = np.linspace(lo, hi, int(n_grid), dtype=np.float64)
+    grid = grid[grid != 0.0]
+    log_y = np.log(values)
+    gm = float(np.exp(np.mean(log_y)))
+    n = values.size
+    best_ll = -np.inf
+    best_lambda = None
+    for lam in grid:
+        transformed = (np.power(values, lam) - 1.0) / lam
+        transformed = transformed / (gm ** (lam - 1.0))
+        centered = transformed - transformed.mean()
+        rss = float(np.dot(centered, centered))
+        if rss <= 0.0 or not np.isfinite(rss):
+            continue
+        loglik = -0.5 * n * np.log(rss / n)
+        if loglik > best_ll:
+            best_ll = loglik
+            best_lambda = float(lam)
+    return best_lambda
+
+
+def _bh_adjust(p_values: np.ndarray) -> np.ndarray:
+    """R ``p.adjust(..., method='fdr')`` (Benjamini–Hochberg)."""
+    p = np.asarray(p_values, dtype=np.float64)
+    n = p.size
+    order = np.argsort(p)
+    ranked = p[order]
+    adj = ranked * n / np.arange(1, n + 1, dtype=np.float64)
+    adj = np.minimum.accumulate(adj[::-1])[::-1]
+    adj = np.clip(adj, 0.0, 1.0)
+    out = np.empty_like(adj)
+    out[order] = adj
+    return out
+
+
+def d_regulation(
+    manifold_output: np.ndarray,
+    *,
+    row_names: np.ndarray | None = None,
+) -> DRegulationResult:
+    """Match ``scTenifoldNet::dRegulation`` on a ``2n × d`` embedding."""
+    coords = np.asarray(manifold_output, dtype=np.float64)
+    if coords.ndim != 2 or coords.shape[0] % 2 != 0:
+        raise ValueError("manifold_output must have an even number of rows")
+    n_genes = coords.shape[0] // 2
+    if row_names is None:
+        genes = np.array([f"g{i}" for i in range(n_genes)], dtype=object)
+    else:
+        names = [str(name) for name in np.asarray(row_names)]
+        if len(names) != 2 * n_genes:
+            raise ValueError("row_names must have 2 n entries")
+        x_genes = [name[2:] if name.startswith("X_") else name for name in names[:n_genes]]
+        y_genes = [name[2:] if name.startswith("Y_") else name for name in names[n_genes:]]
+        if x_genes != y_genes:
+            raise ValueError(
+                "Genes are not ordered as expected. "
+                "X_ genes should be followed by Y_ genes in the same order"
+            )
+        genes = np.asarray(x_genes, dtype=object)
+
+    delta = coords[:n_genes] - coords[n_genes:]
+    distance = np.sqrt(np.sum(delta * delta, axis=1))
+    lam = boxcox_lambda_mass(distance)
+    if lam is None:
+        transformed = distance.copy()
+    elif lam < 0.0:
+        transformed = 1.0 / np.power(distance, lam)
+    else:
+        transformed = np.power(distance, lam)
+    z = (transformed - transformed.mean()) / transformed.std(ddof=1)
+    expected = float(np.mean(distance * distance))
+    fc = (distance * distance) / expected
+    p_value = chi2.sf(fc, df=1)
+    p_adj = _bh_adjust(p_value)
+    order = np.argsort(p_value, kind="mergesort")
+    return DRegulationResult(
+        gene=genes[order],
+        distance=distance[order],
+        z=z[order],
+        fc=fc[order],
+        p_value=p_value[order],
+        p_adj=p_adj[order],
+        lambda_boxcox=lam,
+    )

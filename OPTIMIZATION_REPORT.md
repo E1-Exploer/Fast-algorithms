@@ -1,0 +1,197 @@
+# scTenifoldNet-Fast optimization report
+
+## Iteration v2: cached structured manifold (0.3.0)
+
+### Amdahl audit
+
+After secular pcNet and sparse CP-ALS, the remaining non-Newton hotspot
+inside this package is manifold alignment. The 0.2.0 structured matvec
+recomputed `X.sum(0)` and `Y.sum(0)` on every ARPACK multiply. Those
+degree contributions are invariants of `(X, Y, μ)`, so the extra traffic
+was pure overhead. Independently, `auto` still preferred dense LAPACK
+until `n > 250`, even though structured was already faster near
+`n ≈ 100` once the N×N Laplacian allocation is avoided.
+
+Newton / safeguarded secular PCR was **not** revisited (already rejected).
+
+### Exact rewrite
+
+- `_structured_operator` caches `scale_x = X.sum(0)+n+μ` and
+  `scale_y = Y.sum(0)+n+μ` and passes them into `joint_laplacian_matvec`.
+- Optional `scale_x` / `scale_y` arguments keep the public matvec helper
+  backward compatible; omitting them recovers the 0.2.0 behaviour.
+- `auto` selects structured for `n >= 64` (was `n > 250`).
+
+### Validation
+
+- 14 tests passed.
+- Cached matvec equals uncached bitwise (`max abs 0`).
+- Structured eigs eigenvalues vs uncached `< 3×10⁻¹²`.
+- Mid-size auto vs frozen dense path, sign-aligned coordinates
+  `< 3×10⁻¹³`.
+
+### Fair benchmark
+
+OMP=8, OpenBLAS=1, seed 7:
+
+| Workload | 0.2.0 | 0.3.0 | Result |
+|---|---:|---:|---:|
+| Structured eigs n=300 | 0.0261 s | 0.0121 s | **2.16×** |
+| Structured eigs n=400 | 0.0311 s | 0.0147 s | **2.11×** |
+| Auto n=120 | 0.0212 s | 0.0095 s | **2.22×** |
+| Auto n=200 | 0.0712 s | 0.0181 s | **3.93×** |
+| Peak RSS n=400 | 133,076 KiB (dense) | 108,032 KiB (structured) | −18.8% |
+
+Raw numbers: `benchmarks/iteration_v2_results.txt`.
+
+## Context
+
+The previous algorithm-retrieval session finished **CellOracle-Fast**
+(GPU/CPU bagging ridge) and only prototyped scTenifoldNet. The remaining
+item was `pcNet` + CP decomposition. This round implements those two
+kernels with **algorithm-level** changes, not just threads or CUDA.
+
+Reference: scTenifoldNet 1.4 in
+`/root/data/conda_envs/NMU_Doctor_F_r453/lib/R/library/scTenifoldNet`.
+
+## Reference algorithm
+
+For each gene `k`, scTenifoldNet:
+
+1. standardizes `t(X)` with R `scale` (mean, sample sd);
+2. drops column `k`;
+3. computes an economy SVD of the remaining cells × (genes−1) matrix;
+4. keeps `nComp` right singular vectors;
+5. regresses gene `k` on those components and maps coefficients back.
+
+The compiled `pcNetCoreRcpp` path calls `arma::svd_econ` and therefore
+computes **all** singular vectors. `useRcpp=FALSE` uses RSpectra `svds`
+and is already several times faster, which shows the bottleneck is the
+full SVD, not the R loop.
+
+## Algorithm changes
+
+1. **Leave-one-out Gram.** `G_k = XX^T - x_k x_k^T` is exactly the
+   cell-space Gram of the leave-one-out design. Top-`nComp` eigenpairs
+   recover the same PCR coefficients (prototype error 3e-15; this
+   package <= 1e-14 vs direct SVD).
+2. **Secular rank-1 downdate.** One eigendecomposition of `G`, then
+   Bunch-Nielsen-Sorensen secular roots of `D - zz^T` for each gene.
+   Complexity `O(n^3 + g n r + n^2 g)` instead of `O(g n^2 g)`.
+3. **Truncated / GPU leave-one-out** remain available. They are exact
+   but asymptotically worse than secular when `n_cells ≪ n_genes`.
+4. **Sparse CP-ALS.** Keep CSR+CSC slices; do not allocate
+   `g × g × n_net`. Reconstruct only the averaged network
+   `A diag(lambda * mean(C)) B^T`.
+
+Sharing one global PCA across genes was rejected: it is a different
+estimator.
+
+## Validation
+
+Environment: Python 3.12, NumPy 2.4.6, SciPy 1.16.3, PyTorch 2.9+cu128,
+RTX 4090, scTenifoldNet 1.4.
+
+`pytest -q` in `/root/data/src/sctenifoldfast`: 5 passed.
+
+80×40 genes×cells, `scaleScores=FALSE`, `nComp=3`:
+
+| Pair | Max absolute difference |
+|---|---:|
+| Fast direct SVD vs scTenifoldNet Rcpp | 4.9×10⁻¹⁶ |
+| Fast direct SVD vs scTenifoldNet RSpectra | 6.9×10⁻¹⁴ |
+| Fast secular vs scTenifoldNet RSpectra | 2.6×10⁻¹³ |
+| scTenifoldNet RSpectra vs Rcpp | 6.9×10⁻¹⁴ |
+
+## Performance
+
+400 genes × 200 cells, float64, `nComp=3`:
+
+| Method | Seconds | Speedup vs Python full SVD |
+|---|---:|---:|
+| scTenifoldNet Rcpp, 80×40 on this machine | 8.644 | — |
+| Python full SVD (Rcpp-equivalent), 400×200 | 18.935 | 1× |
+| Leave-one-out dense eigh | 1.603 | 11.8× |
+| Secular rank-1 downdate | 0.156 | 121× |
+| GPU batched leave-one-out | 1.979 | 9.6× |
+
+80×40 wall clock in R: Rcpp 8.644 s, RSpectra 0.396 s.
+400×200 in R (sequential job): Rcpp 10.286 s, RSpectra 1.566 s.
+1000×500 after vectorized secular: secular 5.844 s, GPU LOO 10.661 s,
+leave-one-out dense eigh 518.979 s (secular 88.8× vs loo; max abs 1.2e-11).
+
+Sparse CP-ALS vs the same ALS on dense slices (10 networks, 5% density,
+rank 5, ≤25 iterations): about 1.7–2.0× and identical networks
+(`max abs = 0`). The larger win is memory: no `g² n_net` tensor.
+
+## Limitations
+
+- Secular roots use a safeguarded Newton / Brent solver. Pathological
+  clustered spectra can fall back to Brent; coefficients remain exact
+  to ~1e-11 on the tested Poisson matrices.
+- CP iterate-for-iterate identity with R requires passing R's
+  `set.seed(1); rnorm(...)` factor matrices. Independent NumPy init is
+  a different random start of the same non-convex ALS.
+
+## 0.2.0 — priorNetwork, manifold, dRegulation
+
+Reference functions deparsed from scTenifoldNet 1.4 on this machine
+(same body as the public GitHub copies of `pcNet`, `manifoldAlignment`,
+`dRegulation`).
+
+### priorNetwork
+
+1.4 applies the prior **only** when `0 < q < 1`. After scaling it
+stores `priorGRN * network`, zeros entries below the quantile, then
+`network * (priorGRN == 0) + priorGRN`. That is a mask restore, not a
+penalty inside PCR. Fast implements the same algebra after secular PCR.
+
+18 genes × 22 cells, `q=0.8`, three prior edges, Fast secular vs
+`pcNet(..., useRcpp=FALSE)`: **max abs 6.4×10⁻¹³**.
+
+### Manifold alignment
+
+1.4 writes `W_X = X + 1` into a dense `2n × 2n` joint graph, then
+`RSpectra::eigs(W, 2d, "SR")`. Adding 1 densifies every block.
+
+Algebraically `L = D − A` with `A` the off-diagonal of that `W`.
+Column sums (R `colSums`, not row sums) give the degree because `X`
+need not be symmetric. The matvec
+
+    (colsum(X)+n+μ)⊙u − Xu − 1ᵀu − μv
+
+matches the dense Laplacian to **5×10⁻¹⁴** on a 16-gene example.
+
+Algorithm change: apply `L` through a `LinearOperator`. Symmetric
+`(X, Y)` uses Lanczos (`eigsh`); otherwise non-symmetric ARPACK
+(`eigs`, `which="SR"`), same as RSpectra. Auto backend uses dense
+LAPACK for `n ≤ 250` and structured ARPACK above that.
+
+| n (shared genes) | Dense | Structured | Speedup | λ max abs |
+|---|---:|---:|---:|---:|
+| 400, d=12, symmetric | 0.122 s | 0.107 s | 1.14× | 2.4×10⁻¹² |
+| 600, d=12, symmetric | 0.331 s | 0.202 s | 1.64× | 4.0×10⁻¹² |
+| 400, d=8, non-symmetric | 0.457 s | 0.073 s | 6.25× | 1.9×10⁻¹² |
+
+Memory: 1.4 stores `(2n)²` float64 (n=5000 → ~800 MB). Structured
+stores only the two n×n networks.
+
+**Equivalence range.** Eigenvalues (real parts) match. When both
+networks are symmetric, embeddings match 1.4 after column sign flips
+(16 genes, d=4: max abs `< 10⁻⁸`). When `X` is not symmetric, `L` has
+complex conjugate pairs. 1.4 does `Re(eigs$vectors)`; that basis
+depends on the ARPACK / LAPACK phase. Distances and `dRegulation` are
+then solver-dependent. Documented; not hidden. A correct real
+invariant subspace would use `{Re(v), Im(v)}` and would **not** match
+1.4 coordinates.
+
+### dRegulation
+
+Vectorized pairwise distances. Box–Cox profile likelihood uses MASS
+geometric-mean scaling on `seq(-2, 2, length.out=1000)` excluding 0.
+`scale` uses sample sd. χ² and BH match R.
+
+On the symmetric 16-gene alignment: distances `10⁻¹⁰`, z `10⁻⁸`,
+p-values `10⁻¹⁰`; Box–Cox λ within `5×10⁻³` of `MASS::boxcox`.
+
+`pytest -q`: **13 passed**.
