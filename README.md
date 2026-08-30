@@ -2,58 +2,58 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-[nichenetr](https://github.com/saeyslab/nichenetr) 配体活性与批量个性化 PageRank 的精确等价 CPU/GPU 加速。
+Exact-equivalent CPU/GPU speedups for [nichenetr](https://github.com/saeyslab/nichenetr) ligand activity and batched personalized PageRank. Same biology scores — fewer sorting marathons.
 
-## 加速方法与效果
+## How we go faster
 
-### 方法
+### Trick
 
-| 原路径 | 本仓库 |
+| Upstream path | Here |
 |---|---|
-| 逐配体 ROCR + trapz + cor.test + wilcoxGST | 列批量 Wilcoxon AUROC、Pearson GEMM、梯形 AUPR |
-| 单细胞逐细胞重复 | **一次**稳定排序复用 ranks 与 ROCR tie endpoints |
-| PPR | 批量幂迭代（CPU/GPU） |
+| Per-ligand ROCR + trapz + cor.test + wilcoxGST | Column-batched Wilcoxon AUROC, Pearson GEMM, trapezoidal AUPR |
+| Single-cell: re-sort every cell | **One** stable sort → reuse ranks + ROCR tie endpoints |
+| PPR | Batched power iteration (CPU/GPU) |
 
-### 效果
+### Numbers
 
-| 任务 | 原 / v1 | Fast | 加速 |
+| Job | Original / v1 | Fast | Speedup |
 |---|---:|---:|---:|
-| 配体活性 1226×200 vs nichenetr | 89.8 s | CPU 5.04 s / GPU 2.84 s | **18× / 32×** |
-| 单细胞 4000×200×200 CPU v1→v2 | 14.87 s | 2.68 s | **5.55×** |
-| PPR 15k×400 seeds | — | GPU 0.075 s | vs CPU 约 **48×** |
+| Ligand activity 1226×200 vs nichenetr | 89.8 s | CPU 5.04 s / GPU 2.84 s | **18× / 32×** |
+| Single-cell 4000×200×200 CPU v1→v2 | 14.87 s | 2.68 s | **5.55×** |
+| PPR 15k×400 seeds | — | GPU 0.075 s | ~**48×** vs CPU |
 
-基因集 vs nichenetr：AUROC/AUPR/Pearson `<2×10⁻¹⁵`。ties AUPR `<2.8×10⁻¹⁷`。
+Geneset vs nichenetr: AUROC/AUPR/Pearson `<2×10⁻¹⁵`. Tied AUPR `<2.8×10⁻¹⁷`.
 
-## 与原方法的差异
+## Vs the original
 
-| 项目 | 原 nichenetr | 本仓库 |
+| | Original nichenetr | This repo |
 |---|---|---|
-| 配体活性估计量 | AUROC / AUPR / Pearson | **相同**（默认精确 tie-collapse） |
-| `single=FALSE` 多配体随机森林 | 有 | **未实现**，请用 nichenetr |
-| iRegulon 等其它输出列 | 有 | 只保留常用活性列 |
-| API | R nichenetr | R 包 `nichenetfast` + Python 后端 |
-| `aupr_ties=FALSE` | — | **显式近似**：稳定破并列而非 ROCR collapse；GPU 可更快 |
-| 单细胞 AUPR（旧 0.1） | — | 0.2.0 起默认精确；旧近似仅显式关闭 ties |
-| PPR | igraph prpack 等 | 批量幂迭代；相对误差约 `2×10⁻¹¹` 量级（已测） |
+| Ligand-activity estimators | AUROC / AUPR / Pearson | **Same** (exact tie-collapse by default) |
+| `single=FALSE` multi-ligand RF | Yes | **Not implemented** — use nichenetr |
+| Extra iRegulon-style columns | Yes | Common activity columns only |
+| API | R nichenetr | R package `nichenetfast` + Python backend |
+| `aupr_ties=FALSE` | — | **Explicit approx**: stable tie-break instead of ROCR collapse; can be faster on GPU |
+| Single-cell AUPR (old 0.1) | — | Exact by default since 0.2.0; old approx only if you turn ties off |
+| PPR | igraph prpack etc. | Batched power iteration; relative error ~`2×10⁻¹¹` (measured) |
 
 ---
 
 ## Install
 
-需要 R ≥ 4.0、reticulate，以及 Python ≥ 3.10（numpy、scipy；GPU 可选 torch）。
+R ≥ 4.0, reticulate, and Python ≥ 3.10 (numpy, scipy; optional torch for GPU).
 
-**Windows**：把 `python.exe` 放进 `PATH`，或设置 `NICHENETFAST_PYTHON` / `RETICULATE_PYTHON` 为完整路径（避免 Windows Store 占位 `python.exe`）。
+**Windows tip:** put a real `python.exe` on `PATH`, or set `NICHENETFAST_PYTHON` / `RETICULATE_PYTHON` to a full path (avoid the Windows Store stub).
 
 ```r
 devtools::install_local(".")
-# 或：devtools::install_github("E1-Exploer/NicheNet-Fast")
+# or: devtools::install_github("E1-Exploer/NicheNet-Fast")
 ```
 
-Python 依赖：`inst/python/requirements.txt`（`pip install numpy scipy`，可选 `torch`）。
+Python deps: `inst/python/requirements.txt` (`pip install numpy scipy`, optional `torch`).
 
 ```r
 library(nichenetfast)
 ligand_activities <- predict_ligand_activities(..., backend = "auto")
 ```
 
-Cite Browaeys et al., Nat Methods (2020). 细节见 `OPTIMIZATION_REPORT.md`。
+Cite Browaeys et al., Nat Methods (2020). Deep dive: `OPTIMIZATION_REPORT.md`.
