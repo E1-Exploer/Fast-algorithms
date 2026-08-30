@@ -1,0 +1,41 @@
+Arboreto-Fast 0.2.0 scientific-scope / exact-subset benchmark
+Date: 2026-08-30
+Python: /root/data/conda_envs/NMU_Doctor_F_py312/bin/python
+Threads: OMP=8, OPENBLAS=1
+Seed: 21 data, 1 stump plan
+
+Estimator:
+  depth-1 ExtraTrees-style stumps
+  one feature/threshold candidate plan shared by all targets
+  NOT full GENIE3, GRNBoost2, sklearn forest, or arboreto/Dask
+
+Shape: 200 samples x 25 features x 60 targets x 80 trees
+Fixed-plan max absolute error vs independent scalar evaluator:
+  3.6637359812630166e-15
+
+Frozen 0.1.0 default versus 0.2.0 default, same fixed case:
+  max absolute error: 0
+  array_equal: true
+  v1 median (5 runs): 0.0106668281 s
+  v2 median (5 runs): 0.0100014419 s
+  no material v1-to-v2 runtime speedup is claimed
+
+Batched runs:
+  0.0069994840 0.0069223980 0.0069573252 s
+Median:
+  0.0069573252 s
+
+Scalar same-plan runs:
+  0.6902443562 0.6897999200 0.6892677878 s
+Median:
+  0.6897999200 s
+
+Exact-subset speedup:
+  99.15x
+
+Historical sklearn depth-1 runtime comparison (different RNG/estimator):
+  current 400 x 40 x 120 x 80: 0.0165 vs 4.8983 s (~296x)
+  this is performance-only and not an equivalence claim
+
+Tests:
+  8 passed
