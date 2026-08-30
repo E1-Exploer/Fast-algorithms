@@ -1,0 +1,35 @@
+NicheNet-Fast iteration-v2 benchmark
+Date: 2026-08-30
+Python: /root/data/conda_envs/NMU_Doctor_F_py312/bin/python
+Threads: OMP=8, OPENBLAS=1, MKL=1
+Seed: 21
+Workload: 4000 genes x 200 ligands x 200 cells, float64
+
+Warm paired benchmark, 3 measured runs after warmup:
+v1 repeated-sort: 14.539261 14.976827 14.869204 s
+median: 14.869204 s
+v2 shared-order exact: 2.991311 2.624490 2.680980 s
+median: 2.680980 s
+speedup: 5.546x
+
+Output error versus frozen v1 on random no-tie input:
+AUROC max abs: 0
+AUPR max abs: 4.85722573273506e-17
+Pearson max abs: 0
+
+Exact tie-collapse validation:
+rounded 300 genes x 12 ligands x 8 cells versus per-cell `_aupr_cols`
+max absolute AUPR error: 2.7755575615628914e-17
+
+Separate cold processes:
+v1 wall: 15.28 15.42 15.85 s; median 15.42 s
+v1 peak RSS: 184520 184672 184248 KiB; median 184520 KiB
+v2 wall: 3.36 3.55 3.82 s; median 3.55 s
+v2 peak RSS: 169776 169776 169536 KiB; median 169776 KiB
+RSS reduction: 8.0%
+
+GPU, same workload, 3 warm runs:
+exact tie collapse: 2.6078 2.7508 2.7828 s; median 2.7508 s
+explicit aupr_ties=False: 0.03230 0.03144 0.03132 s; median 0.03144 s
+On an artificial rounded/tied 2000 x 100 x 50 workload, the explicit
+approximate path had max AUPR deviation 0.025351; it is not the default.

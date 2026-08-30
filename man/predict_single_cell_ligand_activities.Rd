@@ -11,6 +11,7 @@ predict_single_cell_ligand_activities(
   potential_ligands,
   single = TRUE,
   backend = c("auto", "cpu", "gpu"),
+  aupr_ties = TRUE,
   ...
 )
 }
@@ -26,6 +27,9 @@ predict_single_cell_ligand_activities(
 \item{single}{Must be \code{TRUE}.}
 
 \item{backend}{\code{"auto"}, \code{"cpu"}, or \code{"gpu"}.}
+
+\item{aupr_ties}{Collapse tied ligand scores exactly as ROCR. The default
+is \code{TRUE}; \code{FALSE} is an explicitly approximate faster GPU path.}
 
 \item{...}{Ignored.}
 }

@@ -1,5 +1,60 @@
 # NicheNet-Fast optimization report
 
+## Iteration v2: shared-order exact single-cell scoring (0.2.0)
+
+### Amdahl/scientific audit
+
+The 0.1.0 CPU single-cell path reused ligand ranks for AUROC, but called
+the AUPR routine once per cell. That routine stable-sorted every ligand
+column again, so a 200-cell workload repeated the same `O(g log g)` sort
+200 times. It also used stable tie breaking rather than ROCR threshold
+collapse, causing the documented ~9e-5 AUPR drift on real priors.
+
+### Mathematical/kernel rewrite
+
+Version 0.2.0 performs one descending stable sort per ligand. The sorted
+scores provide two reusable sufficient structures:
+
+- average ordinal ranks for Wilcoxon AUROC;
+- end indices of equal-score runs for ROCR's tied-threshold PR curve.
+
+For each cache-sized cell batch, binary labels are gathered through this
+shared order and cumulative true positives are computed once. AUROC uses
+the shared average ranks; AUPR samples cumulative counts only at tied-run
+ends and integrates the same `(recall, precision)` points as the geneset
+scorer. The default working target is one million elements (~8 MiB), so
+the optimization also lowers measured peak RSS.
+
+### Validation
+
+- R testthat suite passes with tied and degenerate-cell additions.
+- Random no-tie 4000×200×200 comparison to frozen 0.1.0:
+  AUROC/Pearson max absolute error `0`; AUPR `<4.9e-17`.
+- Rounded tied matrix versus exact `_aupr_cols` geneset path:
+  AUPR max absolute error `<2.8e-17`.
+- Zero-positive and all-positive cells preserve NaN AUROC behavior;
+  zero-positive AUPR is NaN.
+- Exact tie collapse is the default for CPU and GPU. The old stable
+  tie-breaking behavior is available only via explicit `aupr_ties=False`.
+
+### Fair benchmark
+
+Python 3.12, fixed seed 21, float64, one BLAS thread:
+
+| 4000 genes × 200 ligands × 200 cells | 0.1.0 | 0.2.0 | Result |
+|---|---:|---:|---:|
+| Warm median, 3 runs | 14.8692 s | 2.6810 s | 5.55× |
+| Cold-process median | 15.42 s | 3.55 s | 4.34× |
+| Peak RSS | 184,520 KiB | 169,776 KiB | 8.0% lower |
+| No-tie max output error | — | `<4.9e-17` | numerical equivalent |
+
+GPU on the same workload is 2.751 s with exact tie collapse. The explicit
+`aupr_ties=False` path is 0.0314 s, but an artificial heavily tied workload
+showed AUPR deviation up to 0.0254, so it is not the default and must not be
+reported as exact.
+
+Raw timings and a frozen-v1 implementation are in `benchmarks/`.
+
 ## Scope
 
 Exact-equivalent acceleration of nichenetr 2.2.x ligand-activity scoring

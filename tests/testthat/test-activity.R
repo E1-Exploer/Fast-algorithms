@@ -56,6 +56,51 @@ test_that("PPR rows are a probability distribution", {
   expect_equal(as.numeric(rowSums(p)), rep(1, 4), tolerance = 1e-8)
 })
 
+test_that("single-cell AUPR collapses ties like the exact geneset path", {
+  skip_if_no_python()
+  set.seed(31)
+  X <- matrix(round(runif(300 * 12), 1), 300, 12)
+  Y <- matrix(rbinom(8 * 300, 1, 0.1), 8, 300)
+  batched <- nichenetfast:::`.py`()$activity$score_cells(
+    X, Y, backend = "cpu", aupr_ties = TRUE
+  )
+  for (i in seq_len(nrow(Y))) {
+    reference <- nichenetfast:::`.py`()$activity$score_ligand_matrix(
+      X, as.logical(Y[i, ]), backend = "cpu", aupr_ties = TRUE
+    )
+    expect_equal(
+      as.numeric(batched$aupr[i, ]),
+      as.numeric(reference$aupr),
+      tolerance = 1e-15
+    )
+    expect_equal(
+      as.numeric(batched$auroc[i, ]),
+      as.numeric(reference$auroc),
+      tolerance = 1e-15
+    )
+    expect_lt(
+      max(abs(
+        as.numeric(batched$pearson[i, ]) -
+          as.numeric(reference$pearson)
+      )),
+      1e-15
+    )
+  }
+})
+
+test_that("single-cell shared ordering handles degenerate cells", {
+  skip_if_no_python()
+  set.seed(32)
+  X <- matrix(rnorm(80 * 5), 80, 5)
+  Y <- rbind(rep(0, 80), rep(1, 80), rep(c(0, 1), 40))
+  out <- nichenetfast:::`.py`()$activity$score_cells(
+    X, Y, backend = "cpu", aupr_ties = TRUE
+  )
+  expect_true(all(is.nan(out$aupr[1, ])))
+  expect_true(all(is.nan(out$auroc[1:2, ])))
+  expect_true(all(is.finite(out$aupr[3, ])))
+})
+
 test_that("GPU matches CPU AUROC when CUDA is present", {
   skip_if_no_python()
   if (!isTRUE(tryCatch(cuda_available(), error = function(e) FALSE))) {

@@ -1,3 +1,21 @@
+# nichenetfast 0.2.0 (2026-08-30)
+
+## Exact shared-order single-cell scoring
+
+- Stable-sort each ligand-target column once and reuse that ordering for all
+  cells, rather than sorting the same matrix once per cell.
+- The same ordering now supplies average ranks for AUROC and ROCR threshold
+  endpoints for AUPR, including exact tied-score collapse.
+- Cell batches cap sorted-label/cumulative-count working memory near 8 MiB.
+- At 4000 genes × 200 ligands × 200 cells, CPU warm median improves from
+  14.869 s to 2.681 s (5.55×); cold-process peak RSS falls from 184,520 KiB
+  to 169,776 KiB.
+- No-tie AUROC/Pearson error is 0 and AUPR error is below 4.9e-17; tied AUPR
+  versus the exact geneset scorer is below 2.8e-17.
+- Exact tie collapse is now the CPU/GPU default. `aupr_ties=FALSE` is an
+  explicitly approximate GPU option for workloads known not to contain ties.
+- Added tied, degenerate, and exact single-cell regression coverage.
+
 # nichenetfast 0.1.0 (2026-08-27)
 
 ## First release

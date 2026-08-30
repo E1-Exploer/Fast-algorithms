@@ -19,11 +19,15 @@ Measured against nichenetr 2.2.1.1 on an RTX 4090 (FP64) with the v2
 | Task | nichenetr | NicheNet-Fast CPU | NicheNet-Fast GPU |
 |---|---:|---:|---:|
 | Ligand activity, 1,226 ligands × 200-gene set | 89.8 s | 5.04 s (**18×**) | 2.84 s (**32×**) |
-| Single-cell, 1,000 cells × 200 ligands | ~2.3 h (extrapolated) | 61.8 s | **0.28 s (223× vs CPU)** |
+| Single-cell, 4,000 genes × 200 ligands × 200 cells | — | **2.68 s** (0.1.0: 14.87 s) | 2.75 s exact / 0.031 s explicit no-tie approximation |
 | PPR, 15,000 nodes × 400 seeds (100 iter) | — | 3.60 s | **0.075 s (48×)** |
 
 Geneset path vs nichenetr: AUROC / AUPR / Pearson max ‖Δ‖ < 2×10⁻¹⁵.  
 PPR vs `igraph::page_rank(algo="prpack")`: max relative error 2×10⁻¹¹, Pearson = 1.  
+Single-cell 0.2.0 reuses one stable ligand ordering across all cells and
+collapses tied scores exactly: warm CPU speedup is **5.55×**, no-tie AUPR
+error is `<4.9×10⁻¹⁷`, and tied AUPR error versus the exact geneset scorer
+is `<2.8×10⁻¹⁷`.
 No NVIDIA GPU? `backend = "cpu"` still works (NumPy / SciPy).
 
 ## Install
@@ -64,6 +68,11 @@ ligand_activities <- predict_ligand_activities(
   potential_ligands = potential_ligands,
   backend = "auto"   # "gpu" | "cpu" | "auto"
 )
+
+single_cell <- predict_single_cell_ligand_activities(
+  cell_ids, expression_scaled, ligand_target_matrix, potential_ligands,
+  backend = "auto", aupr_ties = TRUE
+)
 ```
 
 `backend = "auto"` uses CUDA when it is visible **and** the problem is large
@@ -82,9 +91,15 @@ NicheNet-Fast:
 
 - Column-batched Wilcoxon AUROC (average ranks) and Pearson (one GEMM)
 - Trapezoidal AUPR with ROCR tie-collapse on the geneset path
-- Single-cell: rank the ligand–target matrix once, then `Y %*% ranks`
+- Single-cell: one stable sort supplies average ranks and exact tied
+  threshold endpoints; cell batches reuse it for AUROC/AUPR/Pearson
 - Optional PyTorch FP64 GPU
 - Personalized PageRank as a batched power iteration
+
+`aupr_ties = TRUE` is the exact default on CPU and GPU. Setting it to
+`FALSE` explicitly requests stable tie-breaking rather than ROCR tie
+collapse; this can be much faster on GPU but is approximate when priors
+contain tied scores.
 
 Cite the original NicheNet method in papers; cite this repository for the
 implementation.

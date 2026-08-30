@@ -10,6 +10,8 @@
 #' @param potential_ligands Ligand columns to score.
 #' @param single Must be \code{TRUE}.
 #' @param backend \code{"auto"}, \code{"cpu"}, or \code{"gpu"}.
+#' @param aupr_ties Collapse tied ligand scores exactly as ROCR. The default
+#'   is \code{TRUE}; \code{FALSE} is an explicitly approximate faster GPU path.
 #' @param ... Ignored.
 #'
 #' @return A data frame with columns \code{setting}, \code{test_ligand},
@@ -22,6 +24,7 @@ predict_single_cell_ligand_activities <- function(
     potential_ligands,
     single = TRUE,
     backend = c("auto", "cpu", "gpu"),
+    aupr_ties = TRUE,
     ...) {
   if (!isTRUE(single)) {
     stop("nichenetfast only accelerates single=TRUE.")
@@ -51,7 +54,9 @@ predict_single_cell_ligand_activities <- function(
   X <- ligand_target_matrix[genes, ligs, drop = FALSE]
   Y <- .py()$activity$binarize_cells_quantile(expr, q = 0.975)
   backend <- .resolve_backend(backend, as.numeric(nrow(Y)) * length(X))
-  scored <- .py()$activity$score_cells(X, Y, backend = backend)
+  scored <- .py()$activity$score_cells(
+    X, Y, backend = backend, aupr_ties = isTRUE(aupr_ties)
+  )
 
   n_cells <- length(cell_ids)
   n_ligs <- length(ligs)

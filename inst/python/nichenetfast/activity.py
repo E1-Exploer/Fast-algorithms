@@ -299,6 +299,7 @@ def score_cells(
     y_cells,
     *,
     backend: str = "cpu",
+    aupr_ties: bool = True,
 ) -> dict:
     """Score every cell (row of y_cells) against every ligand (column of x).
 
@@ -306,18 +307,80 @@ def score_cells(
     ----------
     x : (n_genes, n_ligands) ligand-target scores
     y_cells : (n_cells, n_genes) binary genesets
+    aupr_ties : collapse equal scores to ROCR thresholds when True
 
     Returns dict of arrays shaped (n_cells, n_ligands).
     """
     x = np.asarray(x, dtype=np.float64)
     y_cells = np.asarray(y_cells, dtype=np.float64)
     if backend == "gpu":
-        return _score_cells_gpu(x, y_cells)
-    return _score_cells_cpu(x, y_cells)
+        return _score_cells_gpu(x, y_cells, aupr_ties=aupr_ties)
+    return _score_cells_cpu(x, y_cells, aupr_ties=aupr_ties)
 
 
-def _score_cells_cpu(x: np.ndarray, y_cells: np.ndarray) -> dict:
-    ranks = _rankdata_average(x)
+def _descending_order_ranks_and_ends(
+    x: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, list[np.ndarray]]:
+    """One stable sort supplies AUROC ranks and ROCR tie-group endpoints."""
+    n, n_ligands = x.shape
+    order = np.argsort(-x, axis=0, kind="mergesort")
+    sorted_x = np.take_along_axis(x, order, axis=0)
+    ranks = np.empty_like(x, dtype=np.float64)
+    ends_by_ligand = []
+    for j in range(n_ligands):
+        end_mask = np.empty(n, dtype=bool)
+        end_mask[:-1] = sorted_x[:-1, j] != sorted_x[1:, j]
+        end_mask[-1] = True
+        ends = np.flatnonzero(end_mask)
+        starts = np.concatenate(([0], ends[:-1] + 1))
+        lengths = ends - starts + 1
+        average_rank = n - 0.5 * (starts + ends)
+        ranks[order[:, j], j] = np.repeat(average_rank, lengths)
+        ends_by_ligand.append(ends)
+    return order, ranks, ends_by_ligand
+
+
+def _aupr_cells_preordered(
+    y_cells: np.ndarray,
+    order: np.ndarray,
+    ends_by_ligand: list[np.ndarray],
+    *,
+    collapse_ties: bool,
+    max_elements: int = 1_000_000,
+) -> np.ndarray:
+    """Batch cell AUPR with one shared ligand ordering."""
+    n_cells, n = y_cells.shape
+    n_ligands = order.shape[1]
+    out = np.empty((n_cells, n_ligands), dtype=np.float64)
+    batch_size = max(1, min(n_cells, max_elements // max(n * n_ligands, 1)))
+    all_ends = np.arange(n, dtype=np.int64)
+    for start in range(0, n_cells, batch_size):
+        stop = min(start + batch_size, n_cells)
+        y_batch = y_cells[start:stop]
+        n_pos = y_batch.sum(axis=1)
+        y_sorted = y_batch[:, order]
+        true_positive = np.cumsum(y_sorted, axis=1, dtype=np.float64)
+        for j in range(n_ligands):
+            ends = ends_by_ligand[j] if collapse_ties else all_ends
+            tp = true_positive[:, ends, j]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                recall = tp / n_pos[:, None]
+            precision = tp / (ends + 1.0)[None, :]
+            recall = np.concatenate(
+                (np.zeros((stop - start, 1)), recall), axis=1
+            )
+            precision = np.concatenate(
+                (np.ones((stop - start, 1)), precision), axis=1
+            )
+            out[start:stop, j] = np.trapezoid(precision, recall, axis=1)
+        out[start:stop][n_pos == 0] = np.nan
+    return out
+
+
+def _score_cells_cpu(
+    x: np.ndarray, y_cells: np.ndarray, *, aupr_ties: bool
+) -> dict:
+    order, ranks, ends_by_ligand = _descending_order_ranks_and_ends(x)
     n = x.shape[0]
     n_pos = y_cells.sum(axis=1, keepdims=True)
     n_neg = n - n_pos
@@ -331,15 +394,15 @@ def _score_cells_cpu(x: np.ndarray, y_cells: np.ndarray) -> dict:
     denom_x = np.sqrt((xc * xc).sum(axis=0, keepdims=True))
     with np.errstate(divide="ignore", invalid="ignore"):
         pearson = num / (denom_y * denom_x)
-    # AUPR: loop cells in reasonably sized python but vectorized ligands
-    n_cells = y_cells.shape[0]
-    aupr = np.empty((n_cells, x.shape[1]), dtype=np.float64)
-    for i in range(n_cells):
-        aupr[i] = _aupr_cols_fast_noties(x, y_cells[i])
+    aupr = _aupr_cells_preordered(
+        y_cells, order, ends_by_ligand, collapse_ties=aupr_ties
+    )
     return {"auroc": auroc, "aupr": aupr, "pearson": pearson}
 
 
-def _score_cells_gpu(x: np.ndarray, y_cells: np.ndarray) -> dict:
+def _score_cells_gpu(
+    x: np.ndarray, y_cells: np.ndarray, *, aupr_ties: bool
+) -> dict:
     torch = _torch_mod()
     if torch is None or not torch.cuda.is_available():
         raise RuntimeError("GPU backend requested but torch.cuda is not available")
@@ -347,7 +410,12 @@ def _score_cells_gpu(x: np.ndarray, y_cells: np.ndarray) -> dict:
     xt = torch.as_tensor(np.ascontiguousarray(x), dtype=torch.float64, device=device)
     yt = torch.as_tensor(np.ascontiguousarray(y_cells), dtype=torch.float64, device=device)
     n, l = xt.shape
-    ranks = _rankdata_average_torch(xt)
+    order_cpu = ends = None
+    if aupr_ties:
+        order_cpu, ranks_cpu, ends = _descending_order_ranks_and_ends(x)
+        ranks = torch.as_tensor(ranks_cpu, dtype=torch.float64, device=device)
+    else:
+        ranks = _rankdata_average_torch(xt)
     n_pos = yt.sum(dim=1, keepdim=True)
     n_neg = n - n_pos
     sum_pos = yt @ ranks
@@ -360,7 +428,18 @@ def _score_cells_gpu(x: np.ndarray, y_cells: np.ndarray) -> dict:
     denom_x = torch.sqrt((xc * xc).sum(dim=0, keepdim=True))
     pearson = num / (denom_y * denom_x)
 
-    # AUPR in cell batches to cap (B, n, L) gather memory
+    if aupr_ties:
+        # ROCR-equivalent exact path. Ordering is shared across all cells.
+        aupr_cpu = _aupr_cells_preordered(
+            y_cells, order_cpu, ends, collapse_ties=True
+        )
+        return {
+            "auroc": auroc.detach().cpu().numpy(),
+            "aupr": aupr_cpu,
+            "pearson": pearson.detach().cpu().numpy(),
+        }
+
+    # Explicit approximate path: ties are broken stably on GPU.
     n_cells = yt.shape[0]
     aupr = torch.empty((n_cells, l), dtype=torch.float64, device=device)
     # memory of gather: B * n * L * 8. Keep under ~1.5 GB -> B * n * L < 2e8
