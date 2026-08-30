@@ -21,6 +21,12 @@ R package name remains **`CSOmapR`** (`library(CSOmapR)`).
 GPU vs CPU golden (same seed, 8k / 800 iters): Procrustes SSR 1.8e-4, kNN@15 overlap 0.94, coordinate correlation 0.9999.  
 CPU v1.2 vs prior exact CPU: Procrustes RMSD 8.3e-15; connection and q-value matrices identical.
 
+Version 1.4.0 fuses the exact symmetric CPU pair kernel without an
+\(N \times N\) scratch buffer. At 6,000 cells / 50 iterations / 8 threads,
+the warm median is 3.414 → 2.445 s (**1.40×**), and peak process RSS is
+653,088 → 372,632 KiB (**42.9% lower**). The buffered and fused trajectories
+and costs are bitwise identical.
+
 No NVIDIA GPU? The package still builds and runs on CPU.
 
 ## Install
@@ -49,6 +55,7 @@ export OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 export CSOMAP_OMP_MODE=reproducible   # or fast
 export CSOMAP_SYMMETRIC_KERNEL=1      # default
+export CSOMAP_FUSED_KERNEL=1          # default; 0 keeps buffered validation path
 ```
 
 ```r
@@ -75,7 +82,8 @@ coords <- coords_res$Y
 ## What changed (implementation only)
 
 - OpenMP exact t-SNE (`fast` / `reproducible` reductions)
-- Symmetric `df=1` pair kernel (one \(N \times N\) buffer instead of three)
+- Fused symmetric `df=1` pair kernel (two streaming passes, no
+  \(N \times N\) kernel scratch; dense input affinity is still required)
 - Optional CUDA FP64 exact t-SNE (`-fmad=false`, no fast-math)
 - Parallel affinity denoise and blocked exact significance
 - Optimizer-state checkpoint / resume

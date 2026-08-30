@@ -1,5 +1,62 @@
 # CSOmap-Fast optimization report
 
+## Iteration v2: fused exact CPU pair kernel (1.4.0)
+
+### Amdahl/memory audit
+
+The 1.3.0 symmetric CPU path computes pair distances into a dense
+`N x N` buffer, converts that buffer to Q, then reads Q again for gradient
+updates. This buffer is the dominant kernel scratch and creates multiple
+full-memory passes per iteration. The dense input affinity P is required by
+exact CSOmap and is not changed.
+
+### Exact rewrite
+
+For symmetric `df=1`, each pair has
+`q_ij = 1 / (1 + ||y_i - y_j||^2)`. Version 1.4.0 uses:
+
+1. a streaming unordered-pair pass to compute the same `sum_Q`;
+2. a second streaming pass that recomputes the identical `q_ij` and
+   immediately accumulates `(P_ij - q_ij/sum_Q) q_ij (y_i-y_j)`.
+
+The second distance evaluation trades a few arithmetic operations for
+eliminating all `N x N` distance/Q traffic. Fixed row chunks, ordered sums,
+pair traversal, and endpoint gradient updates are preserved. The same
+rewrite is used for periodic objective evaluation. General `df`, asymmetric
+affinities, and CUDA retain their prior implementations.
+
+### Validation
+
+- Buffered and fused Y, costs, velocity, and gains are bitwise identical
+  in reproducible mode.
+- Fused output is identical across 1 and 2 threads in reproducible mode.
+- Fast-mode buffered/fused output at 3000 cells / 20 iterations is also
+  bitwise identical.
+- Random symmetric tests at 2000 and 3000 cells have max absolute Y/cost
+  error `0`.
+- Asymmetric affinity and `df=2` select the unchanged general fallback.
+- Tiny N=2/N=5 and uniform/tied affinities remain finite and bitwise match.
+
+### Fair benchmark
+
+Eight OpenMP threads, one BLAS thread, CPU, `df=1`, reproducible mode:
+
+| Workload | 1.3.0 buffered | 1.4.0 fused | Result |
+|---|---:|---:|---:|
+| 6000 cells × 50 iterations, warm median of 3 | 3.414 s | 2.445 s | 1.40× |
+| Cold process median | 2.30 s | 1.80 s | 1.28× |
+| Peak process RSS | 653,088 KiB | 372,632 KiB | 42.9% lower |
+| Approx. kernel scratch | 287.6 MiB | 12.9 MiB | 95.5% lower |
+| Max absolute Y/cost error | — | 0 | bitwise identical |
+
+At smaller random-affinity workloads, speedup is 1.04× (2000) and 1.17×
+(3000), as expected before memory traffic dominates. Independent 6000-cell
+20-iteration repeats gave 1.33× and 1.40×. The 50-iteration result
+meets the 1.3× criterion, and the independently measured 42.9% process-RSS
+reduction also meets the significant-memory criterion.
+
+Reproduction script and raw timings are under `benchmarks/`.
+
 ## Scope
 
 Exact-equivalent CPU/OpenMP and optional CUDA FP64 optimization of

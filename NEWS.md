@@ -1,3 +1,22 @@
+# CSOmapR 1.4.0 (2026-08-30)
+
+## Fused exact symmetric CPU kernel
+
+- Replaced the CPU `df=1` symmetric kernel's full `N x N` distance/Q
+  workspace with two streaming pair passes: one computes the exact Q
+  normalizer and one immediately fuses recomputed Q into gradient updates.
+- The objective, pair order, strict IEEE-754 operations, and fixed-chunk
+  reproducible reductions are unchanged. `CSOMAP_FUSED_KERNEL=0` retains
+  the buffered kernel for regression and benchmarking.
+- Buffered and fused outputs are bitwise identical in reproducible and fast
+  modes, including costs and optimizer trajectories.
+- At 6000 cells / 50 iterations / 8 threads, warm median CPU runtime improves
+  from 3.414 s to 2.445 s (1.40x). Peak process RSS (20-iteration run) falls from 653,088 KiB
+  to 372,632 KiB (42.9%); kernel scratch falls approximately 95.5%.
+- Expanded regression coverage for buffered/fused equivalence, thread-count
+  invariance, asymmetric and non-default-df fallbacks, tiny matrices, and
+  uniform/tied affinities.
+
 # CSOmapR 1.3.0 (2026-08-27)
 
 ## CUDA FP64 backend (optional)

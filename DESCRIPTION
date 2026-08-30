@@ -1,8 +1,8 @@
 Package: CSOmapR
 Type: Package
 Title: CSOmap-Fast (exact-equivalent CSOmapR)
-Version: 1.3.0
-Date: 2026-08-27
+Version: 1.4.0
+Date: 2026-08-30
 Authors@R: 
     person(given = "Jason",
            family = "Li",
@@ -12,9 +12,9 @@ Authors@R:
 Description: 
     CSOmap-Fast: exact-equivalent optimization of CSOmapR (GitHub:
     E1-Exploer/CSOmap-Fast). Keeps affinity / exact t-SNE / significance
-    definitions while adding OpenMP, a symmetric df=1 kernel, optional CUDA
-    FP64 (backend='gpu'), parallel denoise, blocked significance, and
-    optimizer checkpoints. Not a new biological model.
+    definitions while adding OpenMP, a fused scratch-free symmetric df=1
+    kernel, optional CUDA FP64 (backend='gpu'), parallel denoise, blocked
+    significance, and optimizer checkpoints. Not a new biological model.
 Encoding: UTF-8
 License: GPL-3
 SystemRequirements: OpenMP, CUDA (>= 11.0) toolkit (optional; auto-detected)

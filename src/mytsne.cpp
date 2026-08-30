@@ -164,6 +164,22 @@ static bool affinity_is_symmetric(const double *P, int N) {
     return asymmetric == 0;
 }
 
+static inline double pair_q_df1(const double *Y, int i, int j, int D) {
+    const double *yi = Y + static_cast<std::size_t>(i) * D;
+    const double *yj = Y + static_cast<std::size_t>(j) * D;
+    double dist = 0.0;
+    for (int d = 0; d < D; ++d) {
+        const double diff = yi[d] - yj[d];
+        dist += diff * diff;
+    }
+    return 1.0 / (1.0 + dist);
+}
+
+static bool fused_symmetric_enabled() {
+    const char *env = std::getenv("CSOMAP_FUSED_KERNEL");
+    return env == nullptr || std::strcmp(env, "0") != 0;
+}
+
 // Perform t-SNE
 int runExactTSNE(double* P, int N, int D, double* Y, int no_dims, int rand_seed,
               bool skip_random_init, int max_iter, int mom_switch_iter,
@@ -330,6 +346,120 @@ void computeExactGradient(double* P, double* Y, int N, int D, double* dC, double
     for (int i = 0; i < N * D; i++) dC[i] = 0.0;
 
     if (ws.use_symmetric_kernel) {
+      if (fused_symmetric_enabled()) {
+        // Two streaming pair passes avoid the N x N distance/Q buffer.
+        // The first computes the exact normalizer; the second recomputes the
+        // same q values and immediately fuses them into gradient updates.
+        const int mode = csomap_reduction_mode();
+        const int ROW_CHUNK = 64;
+        const int nchunks = (N + ROW_CHUNK - 1) / ROW_CHUNK;
+        double sum_Q = 0.0;
+        if (mode == 1) {
+          std::vector<double> partial(static_cast<std::size_t>(nchunks), 0.0);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+          for (int c = 0; c < nchunks; ++c) {
+            const int i0 = c * ROW_CHUNK;
+            const int i1 = std::min(i0 + ROW_CHUNK, N);
+            double local_sum = 0.0;
+            for (int i = i0; i < i1; ++i)
+              for (int j = i + 1; j < N; ++j)
+                local_sum += 2.0 * pair_q_df1(Y, i, j, D);
+            partial[static_cast<std::size_t>(c)] = local_sum;
+          }
+          sum_Q = ordered_chunk_sum(partial);
+        } else {
+#ifdef _OPENMP
+#pragma omp parallel for reduction(+:sum_Q) schedule(static)
+#endif
+          for (int i = 0; i < N; ++i)
+            for (int j = i + 1; j < N; ++j)
+              sum_Q += 2.0 * pair_q_df1(Y, i, j, D);
+        }
+
+        const int ND = N * D;
+        const int slots = mode == 1 ? nchunks : csomap_omp_threads();
+        ws.gradient_partials.assign(
+            static_cast<std::size_t>(slots) * static_cast<std::size_t>(ND), 0.0);
+        if (mode == 1) {
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+          for (int c = 0; c < nchunks; ++c) {
+            double *local = ws.gradient_partials.data() +
+                            static_cast<std::size_t>(c) * ND;
+            const int i0 = c * ROW_CHUNK;
+            const int i1 = std::min(i0 + ROW_CHUNK, N);
+            for (int i = i0; i < i1; ++i) {
+              const int iN = i * N;
+              const int iD = i * D;
+              for (int j = i + 1; j < N; ++j) {
+                const int jD = j * D;
+                const double q = pair_q_df1(Y, i, j, D);
+                const double mult = (P[iN + j] - q / sum_Q) * q;
+                for (int d = 0; d < D; ++d) {
+                  const double g = (Y[iD + d] - Y[jD + d]) * mult;
+                  local[iD + d] += g;
+                  local[jD + d] -= g;
+                }
+              }
+            }
+          }
+        } else {
+#ifdef _OPENMP
+#pragma omp parallel
+          {
+            const int tid = omp_get_thread_num();
+            double *local = ws.gradient_partials.data() +
+                            static_cast<std::size_t>(tid) * ND;
+#pragma omp for schedule(static)
+            for (int i = 0; i < N; ++i) {
+              const int iN = i * N;
+              const int iD = i * D;
+              for (int j = i + 1; j < N; ++j) {
+                const int jD = j * D;
+                const double q = pair_q_df1(Y, i, j, D);
+                const double mult = (P[iN + j] - q / sum_Q) * q;
+                for (int d = 0; d < D; ++d) {
+                  const double g = (Y[iD + d] - Y[jD + d]) * mult;
+                  local[iD + d] += g;
+                  local[jD + d] -= g;
+                }
+              }
+            }
+          }
+#else
+          double *local = ws.gradient_partials.data();
+          for (int i = 0; i < N; ++i) {
+            const int iN = i * N;
+            const int iD = i * D;
+            for (int j = i + 1; j < N; ++j) {
+              const int jD = j * D;
+              const double q = pair_q_df1(Y, i, j, D);
+              const double mult = (P[iN + j] - q / sum_Q) * q;
+              for (int d = 0; d < D; ++d) {
+                const double g = (Y[iD + d] - Y[jD + d]) * mult;
+                local[iD + d] += g;
+                local[jD + d] -= g;
+              }
+            }
+          }
+#endif
+        }
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+        for (int idx = 0; idx < ND; ++idx) {
+          double value = 0.0;
+          for (int s = 0; s < slots; ++s)
+            value += ws.gradient_partials[
+                static_cast<std::size_t>(s) * ND + idx];
+          dC[idx] = value;
+        }
+        return;
+      }
+
       // For df=1, Qpow == Q. Store Q in DD in place and evaluate each
       // unordered pair once. This preserves the exact objective while reducing
       // N^2 workspace from three matrices to one.
@@ -557,6 +687,78 @@ void computeExactGradient(double* P, double* Y, int N, int D, double* dC, double
 double evaluateError(double* P, double* Y, int N, int D, double df, bool verbose,
                      ExactTSNEWorkspace& ws) {
     if (ws.use_symmetric_kernel) {
+      if (fused_symmetric_enabled()) {
+        const int mode = csomap_reduction_mode();
+        const int ROW_CHUNK = 64;
+        const int nchunks = (N + ROW_CHUNK - 1) / ROW_CHUNK;
+        double sum_Q = DBL_MIN;
+        if (mode == 1) {
+          std::vector<double> partial(static_cast<std::size_t>(nchunks), 0.0);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+          for (int c = 0; c < nchunks; ++c) {
+            const int i0 = c * ROW_CHUNK;
+            const int i1 = std::min(i0 + ROW_CHUNK, N);
+            double local_sum = 0.0;
+            for (int i = i0; i < i1; ++i)
+              for (int j = i + 1; j < N; ++j)
+                local_sum += 2.0 * pair_q_df1(Y, i, j, D);
+            partial[static_cast<std::size_t>(c)] = local_sum;
+          }
+          sum_Q += ordered_chunk_sum(partial);
+        } else {
+#ifdef _OPENMP
+#pragma omp parallel for reduction(+:sum_Q) schedule(static)
+#endif
+          for (int i = 0; i < N; ++i)
+            for (int j = i + 1; j < N; ++j)
+              sum_Q += 2.0 * pair_q_df1(Y, i, j, D);
+        }
+
+        double C = 0.0;
+        if (mode == 1) {
+          std::vector<double> partial(static_cast<std::size_t>(nchunks), 0.0);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+          for (int c = 0; c < nchunks; ++c) {
+            const int i0 = c * ROW_CHUNK;
+            const int i1 = std::min(i0 + ROW_CHUNK, N);
+            double local_cost = 0.0;
+            for (int i = i0; i < i1; ++i) {
+              const int iN = i * N;
+              const double qdiag = DBL_MIN / sum_Q;
+              local_cost += P[iN + i] *
+                  log((P[iN + i] + FLT_MIN) / (qdiag + FLT_MIN));
+              for (int j = i + 1; j < N; ++j) {
+                const double q = pair_q_df1(Y, i, j, D) / sum_Q;
+                local_cost += 2.0 * P[iN + j] *
+                    log((P[iN + j] + FLT_MIN) / (q + FLT_MIN));
+              }
+            }
+            partial[static_cast<std::size_t>(c)] = local_cost;
+          }
+          C = ordered_chunk_sum(partial);
+        } else {
+#ifdef _OPENMP
+#pragma omp parallel for reduction(+:C) schedule(static)
+#endif
+          for (int i = 0; i < N; ++i) {
+            const int iN = i * N;
+            const double qdiag = DBL_MIN / sum_Q;
+            C += P[iN + i] *
+                log((P[iN + i] + FLT_MIN) / (qdiag + FLT_MIN));
+            for (int j = i + 1; j < N; ++j) {
+              const double q = pair_q_df1(Y, i, j, D) / sum_Q;
+              C += 2.0 * P[iN + j] *
+                  log((P[iN + j] + FLT_MIN) / (q + FLT_MIN));
+            }
+          }
+        }
+        return C;
+      }
+
       ws.ensure(N, true);
       double *Q = ws.DD;
       computeSquaredEuclideanDistance(Y, N, D, Q);
