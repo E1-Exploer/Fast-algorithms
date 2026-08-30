@@ -1,45 +1,45 @@
 # Arboreto-Fast
 
-**Shared-plan depth-1 ExtraTrees 风格树桩**重要性的批量估计器（探索性 GRN 排序）。
+Batch importance for **shared-plan depth-1 ExtraTrees-style stumps** — handy for exploratory GRN ranking. Fast on purpose. Not a silent GENIE3 clone.
 
-## 加速方法与效果
+## How we go faster
 
-### 方法
+### Trick
 
-对固定的 `StumpPlan`（共享根候选列与阈值），一次扫 `X` 对全部靶计算 MSE 下降并累加重要性；禁止自 TF 输出。
+Fix a `StumpPlan` (shared root candidate columns + thresholds), then sweep `X` once and accumulate MSE drop for every target. Self-TF outputs stay suppressed.
 
-### 效果（`pytest` 8 passed）
+### Numbers (`pytest` 8 passed)
 
-| 对比 | 结果 |
+| Check | Result |
 |---|---|
-| 默认输出 vs 0.1.0 | **逐位相同** |
-| 固定 plan 批量 vs 同 plan 标量循环 | 误差 `3.7×10⁻¹⁵`，**99.1×**（200×25×60×80） |
-| 历史 ~280× | **仅**相对「不同 RNG」的 sklearn 逐靶 `max_depth=1` 循环的**性能**比较，**不是等价声明** |
+| Default output vs 0.1.0 | **Bit-identical** |
+| Fixed-plan batch vs same-plan scalar loop | error `3.7×10⁻¹⁵`, **99.1×** (200×25×60×80) |
+| Historical ~280× | **Performance-only** vs a different-RNG sklearn per-target `max_depth=1` loop — **not** an equivalence claim |
 
-## 与原方法的差异
+## Vs the original
 
-| 项目 | arboreto / GENIE3 / GRNBoost2 / sklearn ET | 本仓库 |
+| | arboreto / GENIE3 / GRNBoost2 / sklearn ET | This repo |
 |---|---|---|
-| 模型 | 每靶完整森林 / GBM | **仅 depth-1、共享候选 plan 的树桩** |
-| 是否精确加速原算法 | — | **否**；不得引用为 GENIE3/GRNBoost2/完整 ET 的精确加速 |
-| RNG | 每靶独立流 | **共享** plan；与 sklearn 默认**不同** |
-| 自环 | arboreto `clean()` 拟合前删自预测 | 在共享 plan 内抑制自候选/输出 |
-| Dask / CLI | arboreto 有 | **无** |
-| API 请求 `genie3`/`grnboost2` | — | **显式 `NotImplementedError`**，避免静默改语义 |
-| 唯一合法后端名 | — | `backend="stumps"` |
+| Model | Full forest / GBM per target | **Depth-1 stumps on a shared candidate plan only** |
+| Exact upstream acceleration? | — | **No** — please don't cite this as GENIE3 / GRNBoost2 / full ET |
+| RNG | Independent stream per target | **Shared** plan; ≠ sklearn defaults |
+| Self-loops | arboreto `clean()` drops self-predictors | Suppressed inside the shared plan |
+| Dask / CLI | arboreto has them | **None here** |
+| Requests for `genie3` / `grnboost2` | — | Explicit `NotImplementedError` (no quiet semantic swap) |
+| Only legal backend name | — | `backend="stumps"` |
 
 ---
 
 ## Installation
 
-Python ≥ 3.10. From this folder (PowerShell on Windows, bash on Linux/macOS):
+Python ≥ 3.10. From this folder:
 
 ```bash
 python -m pip install -e ".[test]"
 python -m pytest
 ```
 
-`pip install .` also works. Optional comparison extras: `scikit-learn`.
+`pip install .` works. Optional comparison extras: `scikit-learn`.
 
 ## Usage
 
@@ -48,5 +48,5 @@ from arboretofast import infer_grn, make_stump_plan, batched_stump_importance
 links = infer_grn(expression, gene_names, tf_names, backend="stumps", n_estimators=100, seed=666)
 ```
 
-Cite Huynh-Thu (GENIE3) / Moerman (arboreto) 作科学背景，并写明本实现是 shared-plan depth-1 stumps。  
-细节见 `OPTIMIZATION_REPORT.md`。
+Cite Huynh-Thu (GENIE3) / Moerman (arboreto) for the science — and say out loud that this build is shared-plan depth-1 stumps.  
+Details: `OPTIMIZATION_REPORT.md`.
