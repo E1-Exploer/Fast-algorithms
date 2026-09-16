@@ -3,21 +3,23 @@ from __future__ import annotations
 import os
 import subprocess
 import uuid
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from cellchatfast import bootstrap_pvalues, communication_prob, hill, tri_mean
 
-from conftest import RSCRIPT as Rscript, TMP, r_library_available, r_path, rscript_available
+Rscript = "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
+TMP = Path("/root/data/algorithm_opt_pipeline/tmp")
 
 
 def _run_r(code: str) -> None:
     TMP.mkdir(parents=True, exist_ok=True)
     path = TMP / f"cc_prob_{uuid.uuid4().hex}.R"
-    path.write_text(code, encoding="utf-8")
+    path.write_text(code)
     env = os.environ.copy()
-    env["OMP_NUM_THREADS"] = "2"
+    env["OMP_NUM_THREADS"] = str(os.cpu_count() or 1)
     proc = subprocess.run(
         [Rscript, "--vanilla", str(path)],
         check=False,
@@ -118,7 +120,7 @@ def test_bootstrap_batch_validation():
         bootstrap_pvalues(lig, lig, boot, boot[:, :1])
 
 
-@pytest.mark.skipif(not rscript_available(), reason="Rscript missing")
+@pytest.mark.skipif(not Path(Rscript).is_file(), reason="R missing")
 def test_hill_matches_cellchat_formula():
     TMP.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(3)
@@ -129,10 +131,10 @@ def test_hill_matches_cellchat_formula():
     np.savetxt(f"{pfx}_prod.csv", product.reshape(6, 9), delimiter=",")
     _run_r(
         f"""
-        P <- as.matrix(read.csv('{r_path(str(pfx) + "_prod.csv")}', header=FALSE))
+        P <- as.matrix(read.csv('{pfx}_prod.csv', header=FALSE))
         Kh <- 0.5; n <- 1
         H <- P^n / (Kh^n + P^n)
-        write.csv(H, '{r_path(str(pfx) + "_hill.csv")}', row.names=FALSE)
+        write.csv(H, '{pfx}_hill.csv', row.names=FALSE)
         """
     )
     r = np.loadtxt(f"{pfx}_hill.csv", delimiter=",", skiprows=1).reshape(6, 3, 3)
@@ -140,7 +142,7 @@ def test_hill_matches_cellchat_formula():
     assert float(np.max(np.abs(py - r))) < 1e-12
 
 
-@pytest.mark.skipif(not r_library_available("CellChat"), reason="R CellChat missing")
+@pytest.mark.skipif(not Path(Rscript).is_file(), reason="R missing")
 def test_trimean_matches_r():
     TMP.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(4)
@@ -151,7 +153,7 @@ def test_trimean_matches_r():
         f"""
         suppressPackageStartupMessages(library(CellChat))
         x <- c({vec})
-        write.csv(triMean(x), '{r_path(out)}', row.names=FALSE)
+        write.csv(triMean(x), '{out}', row.names=FALSE)
         """
     )
     r = float(np.loadtxt(out, delimiter=",", skiprows=1))
@@ -160,7 +162,7 @@ def test_trimean_matches_r():
     out.unlink(missing_ok=True)
 
 
-@pytest.mark.skipif(not rscript_available(), reason="Rscript missing")
+@pytest.mark.skipif(not Path(Rscript).is_file(), reason="R missing")
 def test_bootstrap_p_matches_r_loop():
     TMP.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(5)
@@ -177,10 +179,10 @@ def test_bootstrap_p_matches_r_loop():
     _run_r(
         f"""
         Kh <- 0.5; n <- 1
-        L <- as.matrix(read.csv('{r_path(str(pfx) + "_L.csv")}', header=FALSE))
-        R <- as.matrix(read.csv('{r_path(str(pfx) + "_R.csv")}', header=FALSE))
-        Lb <- as.matrix(read.csv('{r_path(str(pfx) + "_Lb.csv")}', header=FALSE))
-        Rb <- as.matrix(read.csv('{r_path(str(pfx) + "_Rb.csv")}', header=FALSE))
+        L <- as.matrix(read.csv('{pfx}_L.csv', header=FALSE))
+        R <- as.matrix(read.csv('{pfx}_R.csv', header=FALSE))
+        Lb <- as.matrix(read.csv('{pfx}_Lb.csv', header=FALSE))
+        Rb <- as.matrix(read.csv('{pfx}_Rb.csv', header=FALSE))
         nLR <- nrow(L); nC <- ncol(L); nboot <- {n_boot}
         Prob <- array(0, c(nC, nC, nLR))
         Pval <- array(0, c(nC, nC, nLR))
@@ -200,8 +202,8 @@ def test_bootstrap_p_matches_r_loop():
         }}
         Pval[Prob == 0] <- 1
         for (i in 1:nLR) {{
-          write.csv(Prob[,,i], paste0('{r_path(pfx)}_prob_', i, '.csv'), row.names=FALSE)
-          write.csv(Pval[,,i], paste0('{r_path(pfx)}_pval_', i, '.csv'), row.names=FALSE)
+          write.csv(Prob[,,i], paste0('{pfx}_prob_', i, '.csv'), row.names=FALSE)
+          write.csv(Pval[,,i], paste0('{pfx}_pval_', i, '.csv'), row.names=FALSE)
         }}
         """
     )

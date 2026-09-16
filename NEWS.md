@@ -1,5 +1,21 @@
+# CellChat-Fast 0.3.1
+
+- Version bump marking the fused-triMean + boot-parallel `cluster_means`
+  so testers can distinguish it from 0.3.0. The CellChat quantile
+  definition is unchanged (mean of 0.25, 0.5, 0.5, 0.75).
+- `cluster_means` gathers cells by argsort and fuses cluster `triMean`
+  (no per-cluster boolean-mask copies). `sample.int` permutations are
+  still drawn serially with the R 4.x MT port; only the triMean work
+  is parallelized along the bootstrap axis (`ThreadPool`,
+  `os.cpu_count()` workers).
+
 # CellChat-Fast 0.3.0
 
+- `cluster_means` now draws the same global cell index permutations as
+  CellChat 2.2 `computeCommunProb`: `set.seed(seed.use)` then
+  `replicate(nboot, sample.int(nC, size = nC))` (without replacement,
+  R 4.x Mersenne-Twister + Rejection `sample.kind`). NumPy
+  `Generator.permutation` is no longer used for this step.
 - Iteration-v2 kernel: bootstrap probabilities are now reduced in
   cache-sized boot tiles instead of materializing the complete
   `(n_boot, n_lr, n_cluster, n_cluster)` cube.
@@ -12,7 +28,7 @@
   cells × 20 clusters retained similar runtime (4.06 vs 3.99 s) but reduced
   peak RSS from 687,760 KiB to 103,336 KiB (85.0%).
 - Added chunk-invariance, frozen-v1, modifier, zero-input, and validation
-  regression tests; 11 tests pass including local CellChat R goldens.
+  regression tests plus R `set.seed`/`sample.int` goldens; 16 tests pass.
 
 # CellChat-Fast 0.2.0
 

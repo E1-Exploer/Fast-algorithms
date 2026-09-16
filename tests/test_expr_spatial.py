@@ -19,16 +19,18 @@ from cellchatfast import (
     spatial_kernel,
 )
 
-from conftest import RSCRIPT as Rscript, TMP, r_library_available, r_path, rscript_available
+Rscript = "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
+TMP = Path("/root/data/algorithm_opt_pipeline/tmp")
 
 
 def _run_r(code: str, timeout: int = 90, script_name: str | None = None) -> str:
     TMP.mkdir(parents=True, exist_ok=True)
     path = TMP / (script_name or f"cc_ext_{uuid.uuid4().hex}.R")
-    path.write_text(code, encoding="utf-8")
+    path.write_text(code)
     env = os.environ.copy()
-    env["OMP_NUM_THREADS"] = "2"
-    env["OPENBLAS_NUM_THREADS"] = "1"
+    n = str(os.cpu_count() or 1)
+    env["OMP_NUM_THREADS"] = n
+    env["OPENBLAS_NUM_THREADS"] = n
     proc = subprocess.run(
         [Rscript, "--vanilla", str(path)],
         check=False,
@@ -57,7 +59,7 @@ def test_geometric_mean_matches_formula():
     np.testing.assert_allclose(py, ref, atol=1e-15)
 
 
-@pytest.mark.skipif(not r_library_available("CellChat"), reason="R CellChat missing")
+@pytest.mark.skipif(not Path(Rscript).is_file(), reason="R missing")
 def test_expr_lr_complex_coreceptor_modulators_vs_cellchat():
     TMP.mkdir(parents=True, exist_ok=True)
     pfx = TMP / f"expr_{uuid.uuid4().hex}"
@@ -68,7 +70,7 @@ def test_expr_lr_complex_coreceptor_modulators_vs_cellchat():
     _run_r(
         f"""
         suppressPackageStartupMessages(library(CellChat))
-        data.use <- as.matrix(read.csv('{r_path(str(pfx) + "_data.csv")}', header=FALSE))
+        data.use <- as.matrix(read.csv('{pfx}_data.csv', header=FALSE))
         rownames(data.use) <- c("G1","G2","G3","G4","G5","G6")
         colnames(data.use) <- paste0("C", 1:4)
         complex_input <- data.frame(
@@ -82,8 +84,8 @@ def test_expr_lr_complex_coreceptor_modulators_vs_cellchat():
         geneR <- c("G6","CX2")
         dataL <- computeExpr_LR(geneL, data.use, complex_input)
         dataR <- computeExpr_LR(geneR, data.use, complex_input)
-        write.csv(dataL, '{r_path(str(pfx) + "_dataL.csv")}', row.names=FALSE)
-        write.csv(dataR, '{r_path(str(pfx) + "_dataR.csv")}', row.names=FALSE)
+        write.csv(dataL, '{pfx}_dataL.csv', row.names=FALSE)
+        write.csv(dataR, '{pfx}_dataR.csv', row.names=FALSE)
 
         cofactor_input <- data.frame(
           cofactor1 = c("G5","G5"),
@@ -102,10 +104,10 @@ def test_expr_lr_complex_coreceptor_modulators_vs_cellchat():
         coI <- computeExpr_coreceptor(cofactor_input, data.use, pair, type="I")
         ago <- computeExpr_agonist(data.use, pair, cofactor_input, index.agonist=1, Kh=0.5, n=1)
         ant <- computeExpr_antagonist(data.use, pair, cofactor_input, index.antagonist=2, Kh=0.5, n=1)
-        write.csv(coA, '{r_path(str(pfx) + "_coA.csv")}', row.names=FALSE)
-        write.csv(coI, '{r_path(str(pfx) + "_coI.csv")}', row.names=FALSE)
-        write.csv(ago, '{r_path(str(pfx) + "_ago.csv")}', row.names=FALSE)
-        write.csv(ant, '{r_path(str(pfx) + "_ant.csv")}', row.names=FALSE)
+        write.csv(coA, '{pfx}_coA.csv', row.names=FALSE)
+        write.csv(coI, '{pfx}_coI.csv', row.names=FALSE)
+        write.csv(ago, '{pfx}_ago.csv', row.names=FALSE)
+        write.csv(ant, '{pfx}_ant.csv', row.names=FALSE)
         """
     )
     subunits = {"CX1": ["G1", "G2"], "CX2": ["G3", "G4"]}
@@ -138,7 +140,7 @@ def test_expr_lr_complex_coreceptor_modulators_vs_cellchat():
         path.unlink(missing_ok=True)
 
 
-@pytest.mark.skipif(not rscript_available(), reason="Rscript missing")
+@pytest.mark.skipif(not Path(Rscript).is_file(), reason="R missing")
 def test_spatial_kernel_and_compose_vs_r():
     TMP.mkdir(parents=True, exist_ok=True)
     d = np.array(
@@ -174,8 +176,8 @@ def test_spatial_kernel_and_compose_vs_r():
     np.savetxt(f"{pfx}_pop.csv", pop, delimiter=",")
     _run_r(
         f"""
-        d <- as.matrix(read.csv('{r_path(str(pfx) + "_d.csv")}', header=FALSE))
-        adj <- as.matrix(read.csv('{r_path(str(pfx) + "_adj.csv")}', header=FALSE))
+        d <- as.matrix(read.csv('{pfx}_d.csv', header=FALSE))
+        adj <- as.matrix(read.csv('{pfx}_adj.csv', header=FALSE))
         scale.distance <- 0.01
         d.s <- d * scale.distance
         diag(d.s) <- NaN
@@ -183,14 +185,14 @@ def test_spatial_kernel_and_compose_vs_r():
         P.spatial[is.na(d.s)] <- 0
         diag(P.spatial) <- max(P.spatial)
         P.spatial <- P.spatial * adj
-        write.csv(P.spatial, '{r_path(str(pfx) + "_Pspatial.csv")}', row.names=FALSE)
+        write.csv(P.spatial, '{pfx}_Pspatial.csv', row.names=FALSE)
 
         Kh <- 0.5; n <- 1
-        L <- as.matrix(read.csv('{r_path(str(pfx) + "_L.csv")}', header=FALSE))
-        R <- as.matrix(read.csv('{r_path(str(pfx) + "_R.csv")}', header=FALSE))
-        ago <- as.matrix(read.csv('{r_path(str(pfx) + "_ago.csv")}', header=FALSE))
-        ant <- as.matrix(read.csv('{r_path(str(pfx) + "_ant.csv")}', header=FALSE))
-        pop <- as.numeric(read.csv('{r_path(str(pfx) + "_pop.csv")}', header=FALSE)[,1])
+        L <- as.matrix(read.csv('{pfx}_L.csv', header=FALSE))
+        R <- as.matrix(read.csv('{pfx}_R.csv', header=FALSE))
+        ago <- as.matrix(read.csv('{pfx}_ago.csv', header=FALSE))
+        ant <- as.matrix(read.csv('{pfx}_ant.csv', header=FALSE))
+        pop <- as.numeric(read.csv('{pfx}_pop.csv', header=FALSE)[,1])
         for (i in 1:nrow(L)) {{
           dataLR <- crossprod(matrix(L[i,], nrow=1), matrix(R[i,], nrow=1))
           P1 <- dataLR^n / (Kh^n + dataLR^n)
@@ -198,7 +200,7 @@ def test_spatial_kernel_and_compose_vs_r():
           P3 <- crossprod(matrix(ant[i,], nrow=1))
           P4 <- crossprod(matrix(pop, nrow=1))
           Pnull <- P1 * P2 * P3 * P4 * P.spatial
-          write.csv(Pnull, paste0('{r_path(pfx)}_Pnull_', i, '.csv'), row.names=FALSE)
+          write.csv(Pnull, paste0('{pfx}_Pnull_', i, '.csv'), row.names=FALSE)
         }}
         """
     )
@@ -216,7 +218,7 @@ def test_spatial_kernel_and_compose_vs_r():
         path.unlink(missing_ok=True)
 
 
-@pytest.mark.skipif(not rscript_available(), reason="Rscript missing")
+@pytest.mark.skipif(not Path(Rscript).is_file(), reason="R missing")
 def test_region_distance_trimmed_mean_and_1nn():
     rng = np.random.default_rng(14)
     coords = []
@@ -259,8 +261,8 @@ def test_region_distance_trimmed_mean_and_1nn():
     np.savetxt(f"{pfx}_nn.csv", nn, delimiter=",")
     _run_r(
         f"""
-        x <- as.numeric(read.csv('{r_path(str(pfx) + "_nn.csv")}', header=FALSE)[,1])
-        write.csv(mean(x, trim=0.1), '{r_path(str(pfx) + "_trim.csv")}', row.names=FALSE)
+        x <- as.numeric(read.csv('{pfx}_nn.csv', header=FALSE)[,1])
+        write.csv(mean(x, trim=0.1), '{pfx}_trim.csv', row.names=FALSE)
         """
     )
     r_trim = float(np.loadtxt(f"{pfx}_trim.csv", delimiter=",", skiprows=1))

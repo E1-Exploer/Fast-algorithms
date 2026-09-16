@@ -39,8 +39,11 @@ is reordered. The default targets about one million float64 elements
 
 ### Fair benchmark
 
-Fixed seed 21; float64; `OMP_NUM_THREADS=8`; BLAS threads 1; same arrays in
-one process; median of seven warm runs:
+Fixed seed 21; float64; same arrays in one process; median of seven warm
+runs. The numbers below were measured with `OMP_NUM_THREADS=8` and BLAS
+threads 1 on the Linux GPU box; the gift-pack runner no longer pins to 8
+and instead uses this host’s logical core count (`nproc` /
+`os.cpu_count()`):
 
 | Workload | 0.2.0 full cube | 0.3.0 tiled | Result |
 |---|---:|---:|---:|
@@ -123,7 +126,7 @@ CellChat 2.2.0.9001, NumPy 2.4.6. `pytest`: **8 passed**.
 
 ## Limitations
 
-Not an S4 drop-in. `cluster_means` RNG ≠ `sample.int`. Annoy 1-NN
+Not an S4 drop-in. Annoy 1-NN
 can differ from exact 1-NN on large noisy clouds; the 1-NN
 trimmed-mean estimator matches R `mean(, trim=0.1)`. Contact-dependent
 L–R pairs need the caller to pass `spatial * adj_contact`.

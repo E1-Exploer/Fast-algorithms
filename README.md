@@ -9,6 +9,7 @@ The arithmetic inside CellChat 2.2 `computeCommunProb` — same answers, less co
 - Batched Hill, complex geometric means, cofactors, population outer products, `P.spatial`
 - Exact 1-NN region distances (same *estimator* as Annoy k=1, different implementation)
 - **0.3.0**: cache-sized bootstrap integer counts — no full 4D probability cube
+- **0.3.1**: fused-triMean + boot-parallel `cluster_means` (`os.cpu_count()`); R 4.x `sample.int` still serial
 
 ### Numbers (`pytest` 11 passed)
 

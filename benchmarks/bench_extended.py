@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
+import os
 import time
+
+_n = str(os.cpu_count() or 1)
+for _k in (
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+):
+    os.environ[_k] = _n
 
 import numpy as np
 

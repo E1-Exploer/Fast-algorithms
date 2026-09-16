@@ -15,9 +15,16 @@ which is one broadcasted Hill on ``(n_lr, n_cluster, n_cluster)`` and
 
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
+
+from .r_rng import RGenerator
+
+# CellChat triMean: mean(quantile(x, c(0.25, 0.5, 0.5, 0.75))).
+_TRI_PROBS = (0.25, 0.5, 0.5, 0.75)
 
 
 def hill(product: np.ndarray, *, kh: float = 0.5, n: float = 1.0) -> np.ndarray:
@@ -159,8 +166,88 @@ def bootstrap_pvalues(
 
 def tri_mean(x: np.ndarray, axis: int = 0) -> np.ndarray:
     """CellChat ``triMean``: mean of quantiles 0.25, 0.5, 0.5, 0.75."""
-    q = np.quantile(np.asarray(x, dtype=np.float64), [0.25, 0.5, 0.5, 0.75], axis=axis)
+    q = np.quantile(np.asarray(x, dtype=np.float64), _TRI_PROBS, axis=axis)
     return np.mean(q, axis=0)
+
+
+def _tri_mean_axis(arr: np.ndarray, axis: int) -> np.ndarray:
+    """Same estimator as ``tri_mean``, kept as a tight inner helper."""
+    q = np.quantile(arr, _TRI_PROBS, axis=axis)
+    return np.mean(q, axis=0)
+
+
+def _cluster_trimeans(data: np.ndarray, labels: np.ndarray, n_c: int) -> np.ndarray:
+    """Fused cluster triMeans without per-cluster boolean-mask copies.
+
+    ``data`` is genes × cells. ``labels`` is ``(n_boot, n_cells)`` integer
+    codes ``0 .. n_c-1``. Every row must share the same label multiset
+    (true for observed labels and for global ``sample.int`` shuffles).
+
+    Returns ``(n_boot, n_g, n_c)``. Cells are gathered once per batch by
+    argsort, then one quantile runs over a contiguous ``(gene, boot,
+    cluster, cell)`` block when sizes are equal, or over each cluster's
+    slice when sizes differ.
+    """
+    lab = np.asarray(labels, dtype=np.intp)
+    if lab.ndim != 2:
+        raise ValueError("labels must be (n_boot, n_cells)")
+    n_boot, n_cells = lab.shape
+    n_g = data.shape[0]
+    if n_boot == 0:
+        return np.empty((0, n_g, n_c), dtype=np.float64)
+    counts = np.bincount(lab[0], minlength=int(n_c))
+    order = np.argsort(lab, axis=1)
+    grouped = data[:, order]
+    min_n = int(counts.min()) if counts.size else 0
+    max_n = int(counts.max()) if counts.size else 0
+    if min_n == max_n and max_n > 0 and int(counts.size) == int(n_c):
+        block = grouped.reshape(n_g, n_boot, int(n_c), max_n)
+        return np.moveaxis(_tri_mean_axis(block, axis=3), 1, 0)
+    out = np.empty((n_boot, n_g, int(n_c)), dtype=np.float64)
+    start = 0
+    for c in range(int(n_c)):
+        n = int(counts[c]) if c < counts.size else 0
+        if n == 0:
+            out[:, :, c] = np.nan
+            continue
+        sl = grouped[:, :, start : start + n]
+        out[:, :, c] = np.moveaxis(_tri_mean_axis(sl, axis=2), 1, 0)
+        start += n
+    return out
+
+
+def _boot_batch_size(n_g: int, n_cells: int, n_boot: int) -> int:
+    """Keep the gather tile around 64 MiB so Large does not materialize 100 boots."""
+    bytes_per_boot = max(1, int(n_g) * int(n_cells) * 8)
+    return max(1, min(int(n_boot), (64 * 1024 * 1024) // bytes_per_boot))
+
+
+def _cluster_trimeans_chunked(
+    data: np.ndarray, labels: np.ndarray, n_c: int
+) -> np.ndarray:
+    n_boot = int(labels.shape[0])
+    batch = _boot_batch_size(data.shape[0], data.shape[1], n_boot)
+    if n_boot <= batch:
+        return _cluster_trimeans(data, labels, n_c)
+    parts = [
+        _cluster_trimeans(data, labels[start : start + batch], n_c)
+        for start in range(0, n_boot, batch)
+    ]
+    return np.concatenate(parts, axis=0)
+
+
+def cluster_means_threadpool_workers(n_boot: int) -> int:
+    """Bootstrap-axis ``ThreadPoolExecutor`` size ``cluster_means`` will use.
+
+    Host logical cores (``os.cpu_count()``), capped at ``n_boot``. Zero when
+    there is no bootstrap work. This is the Fast max-core policy.
+    """
+    n_boot_i = int(n_boot)
+    if n_boot_i <= 0:
+        return 0
+    n_jobs = os.cpu_count() or 1
+    n_jobs = max(1, int(n_jobs))
+    return min(n_jobs, n_boot_i)
 
 
 def cluster_means(
@@ -174,21 +261,56 @@ def cluster_means(
 
     ``expression`` is genes × cells. Returns
     ``(obs_g_by_c, boot_b_g_c, cluster_names)``.
+
+    Cell resampling matches CellChat 2.2 ``computeCommunProb``:
+
+        set.seed(seed.use)
+        permutation <- replicate(nboot, sample.int(nC, size = nC))
+        groupboot <- group[permutation[, nE]]
+
+    Global permutation of cell indices (``replace=FALSE``), not
+    within-group resampling. ``seed`` is the same integer as
+    ``seed.use`` (CellChat default 1L; this test pack uses 21).
+
+    All ``sample.int`` draws stay serial (R 4.x MT sequence). Only the
+    subsequent triMean work is vectorized and, when useful, threaded
+    along the bootstrap axis with ``os.cpu_count()`` workers.
     """
-    data = np.asarray(expression, dtype=np.float64)
+    data = np.ascontiguousarray(np.asarray(expression, dtype=np.float64))
     groups = np.asarray(labels)
     names, inverse = np.unique(groups, return_inverse=True)
-    n_c = names.size
+    inverse = np.asarray(inverse, dtype=np.intp)
+    n_c = int(names.size)
     n_g, n_cells = data.shape
-    obs = np.empty((n_g, n_c), dtype=np.float64)
-    for c in range(n_c):
-        obs[:, c] = tri_mean(data[:, inverse == c], axis=1)
-    rng = np.random.default_rng(seed)
-    boot = np.empty((int(n_boot), n_g, n_c), dtype=np.float64)
-    for b in range(int(n_boot)):
-        shuffled = rng.permutation(inverse)
-        for c in range(n_c):
-            boot[b, :, c] = tri_mean(data[:, shuffled == c], axis=1)
+    obs = _cluster_trimeans(data, inverse[None, :], n_c)[0]
+    n_boot_i = int(n_boot)
+    if n_boot_i < 0:
+        raise ValueError("n_boot must be >= 0")
+    rng = RGenerator(int(seed))
+    perms = np.empty((n_boot_i, n_cells), dtype=np.int64)
+    for b in range(n_boot_i):
+        perms[b] = rng.sample_int(n_cells, n_cells)
+    if n_boot_i == 0:
+        return obs, np.empty((0, n_g, n_c), dtype=np.float64), names
+    n_workers = cluster_means_threadpool_workers(n_boot_i)
+    if n_workers <= 1:
+        boot = _cluster_trimeans_chunked(data, inverse[perms], n_c)
+        return obs, boot, names
+
+    bounds = np.linspace(0, n_boot_i, n_workers + 1, dtype=np.int64)
+    spans = [
+        (int(bounds[i]), int(bounds[i + 1]))
+        for i in range(n_workers)
+        if int(bounds[i + 1]) > int(bounds[i])
+    ]
+
+    def _boot_span(span: tuple[int, int]) -> np.ndarray:
+        start, stop = span
+        return _cluster_trimeans_chunked(data, inverse[perms[start:stop]], n_c)
+
+    with ThreadPoolExecutor(max_workers=len(spans)) as pool:
+        parts = list(pool.map(_boot_span, spans))
+    boot = np.concatenate(parts, axis=0)
     return obs, boot, names
 
 
