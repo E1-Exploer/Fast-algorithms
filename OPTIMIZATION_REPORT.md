@@ -1,5 +1,26 @@
 # scTenifoldKnk-Fast optimization report
 
+## Iteration 0.2.1: host-core network and knockout pools
+
+### Change
+
+`make_networks` pre-draws every subsample (same RNG order as the serial
+loop) and runs independent pcNet jobs on `os.cpu_count()` workers
+(`make_networks_threadpool_workers`; `SCTENIFOLDKNK_NET_JOBS`). Each
+worker pins BLAS to 1. GPU pcNet stays serial. `sc_tenifold_knk_many`
+scores knockouts on `os.cpu_count()` (`knockout_threadpool_workers`).
+Never a hardcoded 8.
+
+Optional `td_init=` forwards a shared CP factor triple into
+`tensor_decomposition_fast` so official-vs-Fast packs can replay R
+`rnorm` init without changing the default seed path.
+
+### Validation
+
+- 15 tests passed (threaded nets bitwise vs serial; multi-KO sign-aligned).
+- Medium 200×100, 8 nets × 50 cells, 1 KO vs frozen 0.2.0: 0.3119→0.1419 s
+  (**2.20×**); WT/KO max abs **0**; distance **5.77×10⁻¹⁶**.
+
 ## Iteration v2: sparse networks + cached manifold (0.2.0)
 
 ### Amdahl audit

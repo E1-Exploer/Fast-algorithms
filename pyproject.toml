@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sctenifoldknkfast"
-version = "0.2.0"
-description = "scTenifoldKnk 1.1 pipeline with sparse networks and cached manifold matvecs"
+version = "0.2.1"
+description = "scTenifoldKnk 1.1 pipeline with os.cpu_count() network and knockout pools"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
@@ -13,7 +13,8 @@ authors = [{name = "Zyeeee"}]
 dependencies = [
   "numpy>=1.23",
   "scipy>=1.9",
-  "sctenifoldfast>=0.2.0",
+  "sctenifoldfast>=0.3.1",
+  "threadpoolctl>=3.0",
 ]
 
 [project.optional-dependencies]

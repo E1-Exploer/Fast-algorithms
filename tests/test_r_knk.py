@@ -18,17 +18,18 @@ from sctenifoldknkfast import (
     strict_direction,
 )
 
-from conftest import RSCRIPT as Rscript, TMP, r_library_available, r_path
+Rscript = "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
+TMP = Path("/root/data/algorithm_opt_pipeline/tmp")
 
 
 def _r_ok() -> bool:
-    return r_library_available("scTenifoldKnk", "scTenifoldNet")
+    return Path(Rscript).is_file()
 
 
 def _run_r(code: str, timeout: int = 90) -> subprocess.CompletedProcess:
     TMP.mkdir(parents=True, exist_ok=True)
     script = TMP / f"knk_golden_{os.getpid()}_{np.random.randint(1_000_000_000)}.R"
-    script.write_text(code, encoding="utf-8")
+    script.write_text(code)
     env = os.environ.copy()
     env["OMP_NUM_THREADS"] = "2"
     env["OPENBLAS_NUM_THREADS"] = "1"
@@ -54,13 +55,13 @@ def test_strict_direction_matches_r():
     _run_r(
         f"""
         suppressPackageStartupMessages(library(scTenifoldKnk))
-        X <- as.matrix(read.csv('{r_path(TMP / "dir_in.csv")}', header=FALSE))
+        X <- as.matrix(read.csv('{TMP / "dir_in.csv"}', header=FALSE))
         write.csv(as.matrix(scTenifoldKnk:::strictDirection(X, lambda=0)),
-                  '{r_path(TMP / "dir0.csv")}', row.names=FALSE)
+                  '{TMP / "dir0.csv"}', row.names=FALSE)
         write.csv(as.matrix(scTenifoldKnk:::strictDirection(X, lambda=1)),
-                  '{r_path(TMP / "dir1.csv")}', row.names=FALSE)
+                  '{TMP / "dir1.csv"}', row.names=FALSE)
         write.csv(as.matrix(scTenifoldKnk:::strictDirection(X, lambda=0.4)),
-                  '{r_path(TMP / "dir4.csv")}', row.names=FALSE)
+                  '{TMP / "dir4.csv"}', row.names=FALSE)
         """
     )
     for lam, name in ((0.0, "dir0.csv"), (1.0, "dir1.csv"), (0.4, "dir4.csv")):
@@ -80,8 +81,8 @@ def test_cpm_matches_r():
     _run_r(
         f"""
         suppressPackageStartupMessages(library(scTenifoldNet))
-        X <- as.matrix(read.csv('{r_path(TMP / "cpm_in.csv")}', header=FALSE))
-        write.csv(as.matrix(cpmNormalization(X)), '{r_path(TMP / "cpm_out.csv")}',
+        X <- as.matrix(read.csv('{TMP / "cpm_in.csv"}', header=FALSE))
+        write.csv(as.matrix(cpmNormalization(X)), '{TMP / "cpm_out.csv"}',
                   row.names=FALSE)
         """
     )
@@ -104,19 +105,19 @@ def test_knockout_and_downstream_match_r():
         f"""
         suppressPackageStartupMessages(library(scTenifoldKnk))
         suppressPackageStartupMessages(library(scTenifoldNet))
-        WT <- as.matrix(read.csv('{r_path(TMP / "wt.csv")}', header=FALSE))
+        WT <- as.matrix(read.csv('{TMP / "wt.csv"}', header=FALSE))
         rownames(WT) <- colnames(WT) <- paste0('g', 0:{n - 1})
         WT <- as.matrix(scTenifoldKnk:::strictDirection(WT, lambda=1))
         diag(WT) <- 0
         WT <- t(WT)
         KO <- WT
         KO['g3', ] <- 0
-        write.csv(WT, '{r_path(TMP / "wt_post.csv")}', row.names=FALSE)
-        write.csv(KO, '{r_path(TMP / "ko.csv")}', row.names=FALSE)
+        write.csv(WT, '{TMP / "wt_post.csv"}', row.names=FALSE)
+        write.csv(KO, '{TMP / "ko.csv"}', row.names=FALSE)
         MA <- manifoldAlignment(WT, KO, d={d}, nCores=1)
-        write.csv(MA, '{r_path(TMP / "ma.csv")}', row.names=TRUE)
+        write.csv(MA, '{TMP / "ma.csv"}', row.names=TRUE)
         DR <- dRegulation(MA)
-        write.csv(DR, '{r_path(TMP / "dr.csv")}', row.names=FALSE)
+        write.csv(DR, '{TMP / "dr.csv"}', row.names=FALSE)
         """
     )
     r_wt = np.loadtxt(TMP / "wt_post.csv", delimiter=",", skiprows=1)
@@ -158,15 +159,15 @@ def test_make_networks_fixed_cells_matches_r_pcnet():
     _run_r(
         f"""
         suppressPackageStartupMessages(library(scTenifoldNet))
-        X <- as.matrix(read.csv('{r_path(TMP / "counts.csv")}', header=FALSE))
+        X <- as.matrix(read.csv('{TMP / "counts.csv"}', header=FALSE))
         rownames(X) <- paste0('g', 0:{genes - 1})
-        idx <- as.integer(read.csv('{r_path(TMP / "idx.csv")}', header=FALSE)[,1])
+        idx <- as.integer(read.csv('{TMP / "idx.csv"}', header=FALSE)[,1])
         Z <- as.matrix(X[, idx])
         Z <- Z[apply(Z, 1, sum) > 0, ]
         net <- pcNet(Z, nComp=3, scaleScores=TRUE, symmetric=FALSE, q=0.8,
                      useRcpp=FALSE, nCores=1)
-        write.csv(as.matrix(net), '{r_path(TMP / "pcnet.csv")}', row.names=FALSE)
-        write.csv(rownames(net), '{r_path(TMP / "pcnet_genes.csv")}', row.names=FALSE)
+        write.csv(as.matrix(net), '{TMP / "pcnet.csv"}', row.names=FALSE)
+        write.csv(rownames(net), '{TMP / "pcnet_genes.csv"}', row.names=FALSE)
         """
     )
     py_list = make_networks(

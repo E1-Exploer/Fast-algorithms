@@ -1,3 +1,15 @@
+# scTenifoldKnk-Fast 0.2.1
+
+- `make_networks` pre-draws cell indices then runs nets on `os.cpu_count()`
+  workers (`make_networks_threadpool_workers`). Each worker pins BLAS to 1.
+  Never a hardcoded 8. `SCTENIFOLDKNK_NET_JOBS` overrides.
+- `sc_tenifold_knk_many` scores independent knockouts on `os.cpu_count()`
+  workers (`knockout_threadpool_workers`). `SCTENIFOLDKNK_KO_JOBS` overrides.
+- Threaded vs serial 4-net CSR embedding is bitwise identical. Multi-KO
+  distances match after sign alignment (`<1e-10`).
+- Medium 200×100, 8 nets × 50 cells, 1 KO vs frozen 0.2.0: 0.312→0.142 s
+  (**2.20×**); WT/KO max abs `0`; distance `5.77×10⁻¹⁶`.
+
 # scTenifoldKnk-Fast 0.2.0
 
 - Sparse CSR `make_networks`: keep quantile-sparse pcNet factors instead of

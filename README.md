@@ -9,6 +9,7 @@
 - No reinvented secular PCR — `makeNetworks` calls Fast `pcNet`
 - Vectorized `strictDirection` / row-zero KO
 - **0.2.0**: CSR sparse nets; cached manifold degrees; `sc_tenifold_knk_many` **shares the WT tensor**
+- **0.2.1**: `make_networks` and multi-KO scoring on `os.cpu_count()` workers (BLAS pinned to 1 per net)
 
 ### Numbers (`pytest` 11 passed)
 

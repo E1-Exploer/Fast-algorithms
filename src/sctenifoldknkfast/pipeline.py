@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 import numpy as np
@@ -12,6 +15,11 @@ from sctenifoldfast.dregulation import DRegulationResult
 from .direction import apply_knockout, strict_direction
 from .manifold_knk import manifold_alignment_knk
 from .preprocess import cpm_normalization, make_networks, sc_qc
+
+try:
+    from threadpoolctl import threadpool_limits
+except ImportError:  # pragma: no cover
+    threadpool_limits = None
 
 
 @dataclass(frozen=True)
@@ -34,6 +42,7 @@ def _prepare_wild_type(
     td_max_iter: int,
     td_max_error: float,
     seed: int | None,
+    td_init: tuple | None = None,
 ) -> np.ndarray:
     wild = tensor_decomposition_fast(
         networks,
@@ -41,6 +50,7 @@ def _prepare_wild_type(
         max_iter=int(td_max_iter),
         tol=float(td_max_error),
         n_decimal=int(td_n_decimal),
+        init=td_init,
         seed=seed,
     )
     if float(nc_lambda) != 0.0:
@@ -100,6 +110,8 @@ def sc_tenifold_knk(
     cell_indices: list[np.ndarray] | None = None,
     networks: list | None = None,
     keep_networks: bool = False,
+    n_jobs: int | None = None,
+    td_init: tuple | None = None,
 ) -> KnkResult:
     """Virtual knockout after a Fast scTenifoldNet construction.
 
@@ -147,6 +159,7 @@ def sc_tenifold_knk(
             backend=pcnet_backend,
             seed=seed,
             cell_indices=cell_indices,
+            n_jobs=n_jobs,
         )
     wild = _prepare_wild_type(
         networks,
@@ -156,6 +169,7 @@ def sc_tenifold_knk(
         td_max_iter=td_max_iter,
         td_max_error=td_max_error,
         seed=seed,
+        td_init=td_init,
     )
     knocked, coords, info, regulation = _knockout_and_score(
         wild,
@@ -204,12 +218,15 @@ def sc_tenifold_knk_many(
     cell_indices: list[np.ndarray] | None = None,
     networks: list | None = None,
     keep_networks: bool = False,
+    n_jobs: int | None = None,
+    td_init: tuple | None = None,
 ) -> list[KnkResult]:
     """Run many virtual knockouts while rebuilding the WT tensor only once.
 
     Each result matches ``sc_tenifold_knk`` for the same gene when the same
     seed / ``networks`` / ``cell_indices`` are supplied. The expensive
     CPM → ``makeNetworks`` → CP path is shared across the gene list.
+    Knockout scoring uses ``os.cpu_count()`` workers (never a hardcoded 8).
     """
     kos = [str(gene) for gene in np.asarray(gene_kos).tolist()]
     if not kos:
@@ -253,6 +270,7 @@ def sc_tenifold_knk_many(
             backend=pcnet_backend,
             seed=seed,
             cell_indices=cell_indices,
+            n_jobs=n_jobs,
         )
     wild = _prepare_wild_type(
         networks,
@@ -262,10 +280,17 @@ def sc_tenifold_knk_many(
         td_max_iter=td_max_iter,
         td_max_error=td_max_error,
         seed=seed,
+        td_init=td_init,
     )
-    results: list[KnkResult] = []
     shared_networks = networks if keep_networks else None
-    for gene in kos:
+    n_ko = len(kos)
+    ko_workers = (
+        knockout_threadpool_workers(n_ko)
+        if n_jobs is None
+        else max(1, min(int(n_jobs), n_ko))
+    )
+
+    def _one_ko(gene: str) -> KnkResult:
         knocked, coords, info, regulation = _knockout_and_score(
             wild,
             gene,
@@ -273,15 +298,44 @@ def sc_tenifold_knk_many(
             ma_n_dim=ma_n_dim,
             manifold_backend=manifold_backend,
         )
-        results.append(
-            KnkResult(
-                wild_type=wild,
-                knockout=knocked,
-                manifold=coords,
-                regulation=regulation,
-                gene_names=names,
-                manifold_info=info,
-                networks=shared_networks,
-            )
+        return KnkResult(
+            wild_type=wild,
+            knockout=knocked,
+            manifold=coords,
+            regulation=regulation,
+            gene_names=names,
+            manifold_info=info,
+            networks=shared_networks,
         )
-    return results
+
+    if ko_workers <= 1 or n_ko <= 1:
+        return [_one_ko(gene) for gene in kos]
+    np.linalg.eigh(np.eye(2, dtype=np.float64))
+    ctx = (
+        threadpool_limits(limits=1)
+        if threadpool_limits is not None
+        else nullcontext()
+    )
+    with ctx:
+        with ThreadPoolExecutor(max_workers=ko_workers) as pool:
+            return list(pool.map(_one_ko, kos))
+
+
+def knockout_threadpool_workers(n_ko: int) -> int:
+    """Workers for independent virtual knockouts after a shared WT tensor.
+
+    Host logical cores (``os.cpu_count()``), capped at ``n_ko``. Never a
+    hardcoded 8. ``SCTENIFOLDKNK_KO_JOBS`` overrides the host count.
+    """
+    n = int(n_ko)
+    if n <= 0:
+        return 0
+    raw = os.environ.get("SCTENIFOLDKNK_KO_JOBS")
+    if raw is not None and raw != "":
+        try:
+            host = int(raw)
+        except (TypeError, ValueError):
+            host = os.cpu_count() or 1
+    else:
+        host = os.cpu_count() or 1
+    return max(1, min(int(host), n))
