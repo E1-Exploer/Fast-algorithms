@@ -1,5 +1,22 @@
 # WGCNA-Fast optimization report
 
+## Iteration 0.2.1: chunked denominator fill
+
+### Change
+
+Replace the remaining Python row walk that filled `min(k_i,k_j)-A`
+with chunked broadcasts on `os.cpu_count()` workers
+(`tom_threadpool_workers`; `WGCNAFAST_TOM_JOBS`). Extra memory is
+`chunk×n`, not another full `n×n`. Never a hardcoded 8.
+
+### Validation
+
+- 20 tests passed.
+- n=4000 unsigned/min vs frozen 0.2.0: 0.2922→0.2408 s (**1.21×**),
+  max abs **0**.
+- Official WGCNA 1.74 n=400: 0.2520 s vs Fast 0.0035 s (**72.8×**),
+  max abs **5.55×10⁻¹⁶**.
+
 ## Iteration v2: in-place exact normalization (0.2.0)
 
 ### Amdahl/memory audit

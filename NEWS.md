@@ -1,3 +1,12 @@
+# WGCNA-Fast 0.2.1
+
+- Replace the remaining Python row walk that filled `min(k_i,k_j)-A_ij`
+  with chunked broadcasts on `os.cpu_count()` workers
+  (`tom_threadpool_workers`). Extra memory is `chunk×n`, not another
+  full `n×n`. Never a hardcoded 8. `WGCNAFAST_TOM_JOBS` overrides.
+- n=4000 unsigned/min vs frozen 0.2.0: 0.292→0.241 s (**1.21×**), max abs
+  `0`. vs WGCNA 1.74 at n=400: 0.252→0.0035 s (**73×**), `5.55×10⁻¹⁶`.
+
 # WGCNA-Fast 0.2.0
 
 - Reworked TOM normalization as an in-place pipeline over the GEMM result.

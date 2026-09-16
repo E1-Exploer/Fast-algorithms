@@ -9,6 +9,7 @@ Exact-equivalent turbo for [WGCNA](https://cran.r-project.org/package=WGCNA) `TO
 - Same closed form as 1.74: `diag←1`, connectivity, `AAᵀ`, five `TOMType` × `TOMDenom`
 - One GEMM + broadcast normalize — no C pairwise loops
 - **0.2.0**: write TOM **in-place** over the Gram; reuse the private adjacency as the denominator (fewer N×N temps)
+- **0.2.1**: chunked broadcasts on `os.cpu_count()` workers for `min(k_i,k_j)-A_ij` (no extra full N×N)
 
 ### Numbers (`pytest` 19 passed)
 

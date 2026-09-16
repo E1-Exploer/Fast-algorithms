@@ -1,12 +1,14 @@
 import os
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from wgcnafast import tom_similarity
 
-from conftest import RSCRIPT as Rscript, TMP, r_library_available, r_path
+Rscript = "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
+TMP = Path("/root/data/algorithm_opt_pipeline/tmp")
 
 
 def _random_adj(n=24, seed=3, signed=False):
@@ -123,6 +125,17 @@ def test_inplace_kernel_is_exactly_v1(tom_type, tom_denom):
     np.testing.assert_array_equal(adjacency, original)
 
 
+def test_threadpool_denom_matches_serial():
+    adjacency = _random_adj(80, seed=31, signed=True)
+    serial = tom_similarity(adjacency, n_jobs=1)
+    pooled = tom_similarity(adjacency, n_jobs=None)
+    np.testing.assert_array_equal(serial, pooled)
+    from wgcnafast import tom_threadpool_workers
+
+    assert tom_threadpool_workers(80) >= 1
+    assert tom_threadpool_workers(80) <= 80
+
+
 def test_isolated_nodes_and_zero_denominators():
     adjacency = np.zeros((5, 5))
     np.testing.assert_array_equal(
@@ -134,7 +147,7 @@ def test_isolated_nodes_and_zero_denominators():
     )
 
 
-@pytest.mark.skipif(not r_library_available("WGCNA"), reason="R WGCNA missing")
+@pytest.mark.skipif(not Path(Rscript).is_file(), reason="R WGCNA missing")
 @pytest.mark.parametrize(
     "tom_type,signed",
     [
@@ -153,9 +166,9 @@ def test_matches_wgcna_174(tom_type, signed):
     np.savetxt(x_path, adj, delimiter=",")
     code = f"""
     suppressPackageStartupMessages(library(WGCNA))
-    A <- as.matrix(read.csv('{r_path(x_path)}', header=FALSE))
+    A <- as.matrix(read.csv('{x_path}', header=FALSE))
     tom <- TOMsimilarity(A, TOMType='{tom_type}', TOMDenom='min', verbose=0)
-    write.csv(tom, '{r_path(y_path)}', row.names=FALSE)
+    write.csv(tom, '{y_path}', row.names=FALSE)
     """
     env = os.environ.copy()
     env["OMP_NUM_THREADS"] = "2"
