@@ -1,5 +1,44 @@
 # CellOracle-Fast optimization report
 
+## 0.2.1: occupancy-aware GPU tiles + host-core schedule
+
+### Amdahl audit
+
+On Medium (200 targets × 2,000 cells × 100 predictors × 200 bags) the
+warm 0.2.0 GPU path was 0.635 s. Stage split on a 32-target slice showed
+centering + Gram + Cholesky at ~70% and the Python gather loop / per-batch
+host transfers as the rest. Summary statistics were already cheap after
+0.2.0.
+
+### Changes (same estimator)
+
+- Default GPU tiles 32 targets × 16 bags instead of 8 × 32. Same
+  centered Cholesky; chunk invariance already holds at `2e-6` float32.
+- Upload stacked `X`, `y`, and the shared schedule once; scatter
+  coefficients on device; one download.
+- `first_seen_feature_order` uses `numpy.unique` first-occurrence indices.
+- Independent bag-index draws run on `os.cpu_count()` threads after the
+  sequential `random_state=123` seed vector.
+- `bagging_ridge_cpu_many`: `n_jobs=-1` stays sklearn bag-parallel (old
+  Fast); positive `n_jobs` threads over targets with BLAS threads 1.
+
+### Validation
+
+`pytest -q`: **13 passed**.
+
+Medium seed 21, three-run warm median, RTX 4090:
+
+| 200×2000×100×200 | 0.2.0 | 0.2.1 | Speedup |
+|---|---:|---:|---:|
+| warm GPU coefficients | 0.635 s | 0.447 s | **1.42×** |
+
+- coefficients vs frozen 0.2.0: `5.22e-8`
+- summary p vs frozen 0.2.0: `5.36e-7`
+- schedule feature/sample indices: exact match
+
+Official CellOracle was not re-run (pins / not installed). Primary
+control is frozen Fast 0.2.0.
+
 ## 0.2.0 iteration-v2: vectorized exact summary statistic
 
 ### Amdahl audit
@@ -126,6 +165,19 @@ Synthetic benchmark with 16 targets, 1,000 cells, 50 predictors, and 200 bags:
 
 The first CUDA call has lazy linear-algebra initialization overhead.
 Multi-target and multi-cluster fitting amortizes this cost.
+
+## Windows
+
+CellOracle-Fast itself is pure Python (`numpy` / `pandas` / `scipy` /
+`scikit-learn` wheels; optional `torch`). There is no Cython, no shipped
+`.so`/`.pyd`, no R, and no scanpy pin. The CPU bagging-ridge path can
+run on native Windows. The GPU path needs a Windows CUDA PyTorch build.
+
+Official CellOracle 0.18 docs state it **cannot be installed on Windows**
+because dependencies (velocyto, pybedtools/bedtools, gimmemotifs, …)
+do not build there. WSL is possible but unsupported and often very slow.
+Full GUI / GRN tutorials therefore need Linux, macOS, or the Ubuntu
+Docker image—not native Windows.
 
 ## Current limitations
 

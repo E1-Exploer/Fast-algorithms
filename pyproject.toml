@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "celloraclefast"
-version = "0.2.0"
+version = "0.2.1"
 description = "Exact-algorithm GPU ridge and fused summary acceleration for CellOracle"
 readme = "README.md"
 requires-python = ">=3.10"

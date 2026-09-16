@@ -3,6 +3,7 @@ from sklearn.ensemble import BaggingRegressor
 from sklearn.linear_model import Ridge
 
 from celloraclefast import generate_bagging_schedule
+from celloraclefast.sampling import first_seen_feature_order
 
 
 def test_schedule_matches_sklearn_bagging():
@@ -23,3 +24,18 @@ def test_schedule_matches_sklearn_bagging():
         schedule.features, np.stack(model.estimators_features_)
     )
     np.testing.assert_array_equal(schedule.samples, np.stack(model.estimators_samples_))
+
+
+def test_first_seen_order_matches_python_scan():
+    schedule = generate_bagging_schedule(40, 15, 11)
+    seen: set[int] = set()
+    expected: list[int] = []
+    for row in schedule.features:
+        for value in row:
+            index = int(value)
+            if index not in seen:
+                seen.add(index)
+                expected.append(index)
+    np.testing.assert_array_equal(
+        first_seen_feature_order(schedule), np.asarray(expected, dtype=np.int64)
+    )

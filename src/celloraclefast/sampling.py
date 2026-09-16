@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import inspect
+import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
@@ -10,6 +12,11 @@ from sklearn.ensemble import _bagging
 from sklearn.utils import check_random_state
 
 MAX_INT = np.iinfo(np.int32).max
+
+
+def host_thread_count() -> int:
+    """Logical host cores for Fast thread pools. Never a hardcoded 8."""
+    return max(1, int(os.cpu_count() or 1))
 
 
 @dataclass(frozen=True)
@@ -57,12 +64,10 @@ def generate_bagging_schedule(
 
     rng = check_random_state(random_state)
     seeds = rng.randint(MAX_INT, size=n_estimators)
-    feature_rows: list[np.ndarray] = []
-    sample_rows: list[np.ndarray] = []
-
     generator = _bagging._generate_bagging_indices
     has_sample_weight = "sample_weight" in inspect.signature(generator).parameters
-    for seed in seeds:
+
+    def _indices_for_seed(seed: int) -> tuple[np.ndarray, np.ndarray]:
         args = (
             int(seed),
             False,  # bootstrap_features
@@ -76,24 +81,33 @@ def generate_bagging_schedule(
             feature_idx, sample_idx = generator(*args, None)
         else:
             feature_idx, sample_idx = generator(*args)
-        feature_rows.append(np.asarray(feature_idx, dtype=np.int64))
-        sample_rows.append(np.asarray(sample_idx, dtype=np.int64))
+        return (
+            np.asarray(feature_idx, dtype=np.int64),
+            np.asarray(sample_idx, dtype=np.int64),
+        )
+
+    workers = min(host_thread_count(), int(n_estimators))
+    if workers <= 1:
+        pairs = [_indices_for_seed(int(seed)) for seed in seeds]
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            pairs = list(pool.map(_indices_for_seed, (int(seed) for seed in seeds)))
 
     return BaggingSchedule(
-        features=np.stack(feature_rows),
-        samples=np.stack(sample_rows),
+        features=np.stack([pair[0] for pair in pairs]),
+        samples=np.stack([pair[1] for pair in pairs]),
         seeds=np.asarray(seeds),
     )
 
 
 def first_seen_feature_order(schedule: BaggingSchedule) -> np.ndarray:
-    """Return feature indices in pandas-concat first-seen order."""
-    seen: set[int] = set()
-    order: list[int] = []
-    for row in schedule.features:
-        for value in row:
-            index = int(value)
-            if index not in seen:
-                seen.add(index)
-                order.append(index)
-    return np.asarray(order, dtype=np.int64)
+    """Return feature indices in pandas-concat first-seen order.
+
+    Equivalent to a left-to-right scan of ``schedule.features``, but uses
+    ``numpy.unique`` first-occurrence indices instead of a Python loop.
+    """
+    flat = np.asarray(schedule.features, dtype=np.int64).reshape(-1)
+    if flat.size == 0:
+        return np.asarray([], dtype=np.int64)
+    values, first_idx = np.unique(flat, return_index=True)
+    return values[np.argsort(first_idx, kind="stable")].astype(np.int64, copy=False)

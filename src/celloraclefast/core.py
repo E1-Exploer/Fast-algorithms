@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Literal
 
@@ -16,6 +17,7 @@ from .sampling import (
     BaggingSchedule,
     first_seen_feature_order,
     generate_bagging_schedule,
+    host_thread_count,
 )
 
 Backend = Literal["auto", "cpu", "gpu"]
@@ -155,6 +157,73 @@ def bagging_ridge_cpu(
     return pd.concat(coef_rows, axis=1, sort=False).transpose()
 
 
+def bagging_ridge_cpu_many(
+    X: Sequence[np.ndarray],
+    y: Sequence[np.ndarray],
+    *,
+    feature_names: Sequence[Sequence[str] | None] | None = None,
+    n_estimators: int = 200,
+    alpha: float = 1.0,
+    n_jobs: int | None = -1,
+    solver: str = "auto",
+) -> list[pd.DataFrame]:
+    """Fit independent targets with the sklearn CPU definition.
+
+    Each target still uses CellOracle's ``random_state=123`` bagging ridge.
+    Targets are independent, so the loop is threaded over
+    ``os.cpu_count()`` workers.  Each worker keeps ``n_jobs=1`` inside
+    sklearn to avoid BLAS oversubscription.
+    """
+    if len(X) == 0:
+        return []
+    if feature_names is None:
+        feature_names = [None] * len(X)
+    if len(X) != len(y) or len(X) != len(feature_names):
+        raise ValueError("X, y and feature_names must have equal lengths")
+    validated = [
+        _validate_inputs(Xi, yi, names, n_estimators, alpha)
+        for Xi, yi, names in zip(X, y, feature_names, strict=True)
+    ]
+    # n_jobs=-1 keeps sklearn's bag-level parallelism (old Fast CPU).
+    # A positive n_jobs means that many target threads, each with n_jobs=1.
+    if n_jobs in (None, -1) or len(validated) == 1:
+        return [
+            bagging_ridge_cpu(
+                Xi,
+                yi,
+                feature_names=names,
+                n_estimators=n_estimators,
+                alpha=alpha,
+                n_jobs=-1 if n_jobs in (None, -1) else 1,
+                solver=solver,
+            )
+            for Xi, yi, names in validated
+        ]
+
+    workers = min(max(1, int(n_jobs)), len(validated), host_thread_count())
+
+    def _one(item: tuple[np.ndarray, np.ndarray, np.ndarray]) -> pd.DataFrame:
+        Xi, yi, names = item
+        return bagging_ridge_cpu(
+            Xi,
+            yi,
+            feature_names=names,
+            n_estimators=n_estimators,
+            alpha=alpha,
+            n_jobs=1,
+            solver=solver,
+        )
+
+    try:
+        from threadpoolctl import threadpool_limits
+    except ImportError:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return list(pool.map(_one, validated))
+    with threadpool_limits(limits=1):
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return list(pool.map(_one, validated))
+
+
 def _gpu_coefficients(
     X: np.ndarray,
     y: np.ndarray,
@@ -213,8 +282,8 @@ def bagging_ridge_gpu_many(
     feature_names: Sequence[Sequence[str] | None] | None = None,
     n_estimators: int = 200,
     alpha: float = 1.0,
-    bag_batch_size: int = 32,
-    target_batch_size: int = 8,
+    bag_batch_size: int = 16,
+    target_batch_size: int = 32,
     device: str | int = "cuda",
     schedule: BaggingSchedule | None = None,
 ) -> list[pd.DataFrame]:
@@ -259,37 +328,43 @@ def bagging_ridge_gpu_many(
     torch_device = torch.device(device)
     torch_dtype = torch.float32 if dtype == np.float32 else torch.float64
     identity = torch.eye(schedule.max_features, dtype=torch_dtype, device=torch_device)
-    output = np.full(
-        (len(validated), schedule.n_estimators, shape[1]), np.nan, dtype=dtype
+    # Upload expression, responses, and the shared bagging schedule once.
+    X_all = torch.as_tensor(
+        np.stack([item[0] for item in validated]),
+        dtype=torch_dtype,
+        device=torch_device,
     )
+    y_all = torch.as_tensor(
+        np.stack([item[1] for item in validated]),
+        dtype=torch_dtype,
+        device=torch_device,
+    )
+    feat_all = torch.as_tensor(
+        schedule.features, dtype=torch.long, device=torch_device
+    )
+    samp_all = torch.as_tensor(
+        schedule.samples, dtype=torch.long, device=torch_device
+    )
+    output = torch.full(
+        (len(validated), schedule.n_estimators, shape[1]),
+        float("nan"),
+        dtype=torch_dtype,
+        device=torch_device,
+    )
+    bag_bs = int(bag_batch_size)
+    tgt_bs = int(target_batch_size)
 
-    for target_start in range(0, len(validated), int(target_batch_size)):
-        target_stop = min(target_start + int(target_batch_size), len(validated))
-        X_device = torch.as_tensor(
-            np.stack([item[0] for item in validated[target_start:target_stop]]),
-            dtype=torch_dtype,
-            device=torch_device,
-        )
-        y_device = torch.as_tensor(
-            np.stack([item[1] for item in validated[target_start:target_stop]]),
-            dtype=torch_dtype,
-            device=torch_device,
-        )
+    for target_start in range(0, len(validated), tgt_bs):
+        target_stop = min(target_start + tgt_bs, len(validated))
+        X_device = X_all[target_start:target_stop]
+        y_device = y_all[target_start:target_stop]
         n_targets = target_stop - target_start
 
-        for bag_start in range(0, schedule.n_estimators, int(bag_batch_size)):
-            bag_stop = min(bag_start + int(bag_batch_size), schedule.n_estimators)
-            features = torch.as_tensor(
-                schedule.features[bag_start:bag_stop],
-                dtype=torch.long,
-                device=torch_device,
-            )
-            samples = torch.as_tensor(
-                schedule.samples[bag_start:bag_stop],
-                dtype=torch.long,
-                device=torch_device,
-            )
-            # Avoid materializing target x bag x sample x all_features.
+        for bag_start in range(0, schedule.n_estimators, bag_bs):
+            bag_stop = min(bag_start + bag_bs, schedule.n_estimators)
+            features = feat_all[bag_start:bag_stop]
+            samples = samp_all[bag_start:bag_stop]
+            # Same per-target gather as 0.2.0; schedule tensors stay on device.
             X_boot = torch.stack(
                 [
                     X_device[t][samples.unsqueeze(-1), features.unsqueeze(1)]
@@ -311,25 +386,22 @@ def bagging_ridge_gpu_many(
                 ).solution.squeeze(-1)
             else:
                 coefficients = torch.cholesky_solve(rhs, factor).squeeze(-1)
-            coefficients_cpu = (
-                coefficients.reshape(
-                    n_targets, bag_stop - bag_start, schedule.max_features
-                )
-                .detach()
-                .cpu()
-                .numpy()
+            coef = coefficients.reshape(
+                n_targets, bag_stop - bag_start, schedule.max_features
             )
-            block = output[target_start:target_stop, bag_start:bag_stop, :]
-            np.put_along_axis(
-                block,
-                schedule.features[bag_start:bag_stop][None, :, :],
-                coefficients_cpu,
-                axis=2,
-            )
+            t_idx = torch.arange(
+                target_start, target_stop, device=torch_device
+            )[:, None, None]
+            b_idx = torch.arange(bag_start, bag_stop, device=torch_device)[
+                None, :, None
+            ]
+            output[t_idx, b_idx, features.unsqueeze(0)] = coef
 
     order = first_seen_feature_order(schedule)
+    order_t = torch.as_tensor(order, dtype=torch.long, device=torch_device)
+    output_cpu = output[:, :, order_t].detach().cpu().numpy()
     return [
-        pd.DataFrame(output[i][:, order], columns=validated[i][2][order])
+        pd.DataFrame(output_cpu[i], columns=validated[i][2][order])
         for i in range(len(validated))
     ]
 
@@ -387,7 +459,7 @@ def bagging_ridge(
     alpha: float = 1.0,
     backend: Backend = "auto",
     n_jobs: int | None = -1,
-    bag_batch_size: int = 32,
+    bag_batch_size: int = 16,
     device: str | int = "cuda",
     auto_min_work: int = 1_000_000,
 ) -> tuple[pd.DataFrame, BackendInfo]:

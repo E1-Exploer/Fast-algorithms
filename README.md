@@ -9,6 +9,7 @@ Exact-equivalent CPU/GPU turbo for CellOracle `bagging_ridge`. Coefficients stay
 1. Reproduce sklearn bagging draws exactly and cache them
 2. GPU batched Gram + Cholesky ridge
 3. v2: vectorized mean / one-sample t-test sufficient stats (coefficient kernel unchanged)
+4. **0.2.1**: GPU many-target tiles 32×16; host `os.cpu_count()` bag-index pool; `bagging_ridge_cpu_many`
 
 ### Numbers (16×1000×50×200; `pytest` 11 passed)
 

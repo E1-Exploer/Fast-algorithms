@@ -5,6 +5,7 @@ from scipy.stats import ttest_1samp
 
 from celloraclefast import (
     bagging_ridge_cpu,
+    bagging_ridge_cpu_many,
     bagging_ridge_gpu,
     bagging_ridge_gpu_many,
     cuda_available,
@@ -89,6 +90,24 @@ def test_multi_target_gpu_matches_individual_calls():
     for left, right in zip(expected, observed, strict=True):
         assert list(left.columns) == list(right.columns)
         np.testing.assert_allclose(left, right, atol=2e-6, rtol=2e-6, equal_nan=True)
+
+
+def test_cpu_many_matches_serial_cpu():
+    rng = np.random.RandomState(11)
+    matrices = [rng.normal(size=(71, 9)).astype(np.float32) for _ in range(6)]
+    responses = [rng.normal(size=71).astype(np.float32) for _ in range(6)]
+    names = [[f"tf{t}_{j}" for j in range(9)] for t in range(6)]
+    serial = [
+        bagging_ridge_cpu(X, y, feature_names=nm, n_estimators=13, n_jobs=1)
+        for X, y, nm in zip(matrices, responses, names, strict=True)
+    ]
+    for jobs in (-1, 4):
+        observed = bagging_ridge_cpu_many(
+            matrices, responses, feature_names=names, n_estimators=13, n_jobs=jobs
+        )
+        for left, right in zip(serial, observed, strict=True):
+            assert list(left.columns) == list(right.columns)
+            np.testing.assert_array_equal(left.to_numpy(), right.to_numpy())
 
 
 def test_cpu_handles_single_predictor():

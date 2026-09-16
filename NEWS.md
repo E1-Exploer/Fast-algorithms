@@ -1,3 +1,15 @@
+# CellOracle-Fast 0.2.1
+
+- GPU many-target: upload expression and the shared bagging schedule once,
+  scatter coefficients on device, and default to 32-target × 16-bag tiles
+  (was 8 × 32) so the Cholesky launch fills the GPU better.
+- Vectorize `first_seen_feature_order`; generate independent bag indices
+  with `ThreadPoolExecutor(os.cpu_count())`. Seeds stay sequential.
+- Add `bagging_ridge_cpu_many` / `host_thread_count`. `n_jobs=-1` keeps
+  sklearn's bag-level parallelism; a positive `n_jobs` threads over targets.
+- Medium 200×2000×100×200 vs frozen 0.2.0: 0.635 → 0.447 s (**1.42×**);
+  coefficient max-abs `5.22e-8`, p-value max-abs `5.36e-7`.
+
 # CellOracle-Fast 0.2.0
 
 - Replace one pandas/SciPy one-sample t-test dispatch per regulator with one

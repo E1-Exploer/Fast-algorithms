@@ -11,7 +11,7 @@ import numpy as np
 
 from .core import (
     Backend,
-    bagging_ridge_cpu,
+    bagging_ridge_cpu_many,
     bagging_ridge_gpu_many,
     select_backend,
     stats_from_coefficients,
@@ -61,8 +61,8 @@ def fit_genes_fast(
     backend: Backend = "auto",
     save_coefs: bool = False,
     n_jobs: int | None = -1,
-    bag_batch_size: int = 32,
-    target_batch_size: int = 8,
+    bag_batch_size: int = 16,
+    target_batch_size: int = 32,
     device: str | int = "cuda",
     auto_min_work: int = 1_000_000,
     verbose: bool = True,
@@ -128,21 +128,25 @@ def fit_genes_fast(
 
     results = {}
     gpu_buckets: dict[tuple[int, int, str], list[int]] = {}
+    cpu_buckets: dict[tuple[int, int, str], list[int]] = {}
     for index, record in enumerate(records):
+        X = record["X"]
+        key = (X.shape[0], X.shape[1], X.dtype.str)
         if record["selected_backend"] == "gpu":
-            X = record["X"]
-            key = (X.shape[0], X.shape[1], X.dtype.str)
             gpu_buckets.setdefault(key, []).append(index)
         else:
-            record = records[index]
-            coefficients = bagging_ridge_cpu(
-                record["X"],
-                record["y"],
-                feature_names=record["reg_all"],
-                n_estimators=int(bagging_number),
-                alpha=alpha,
-                n_jobs=n_jobs,
-            )
+            cpu_buckets.setdefault(key, []).append(index)
+
+    for bucket_indices in cpu_buckets.values():
+        cpu_results = bagging_ridge_cpu_many(
+            [records[i]["X"] for i in bucket_indices],
+            [records[i]["y"] for i in bucket_indices],
+            feature_names=[records[i]["reg_all"] for i in bucket_indices],
+            n_estimators=int(bagging_number),
+            alpha=alpha,
+            n_jobs=n_jobs,
+        )
+        for index, coefficients in zip(bucket_indices, cpu_results, strict=True):
             results[index] = coefficients
             cpu_genes += 1
 
@@ -180,16 +184,16 @@ def fit_genes_fast(
                 RuntimeWarning,
                 stacklevel=2,
             )
-            for index in bucket_indices:
-                record = records[index]
-                results[index] = bagging_ridge_cpu(
-                    record["X"],
-                    record["y"],
-                    feature_names=record["reg_all"],
-                    n_estimators=int(bagging_number),
-                    alpha=alpha,
-                    n_jobs=n_jobs,
-                )
+            fallback = bagging_ridge_cpu_many(
+                [records[i]["X"] for i in bucket_indices],
+                [records[i]["y"] for i in bucket_indices],
+                feature_names=[records[i]["reg_all"] for i in bucket_indices],
+                n_estimators=int(bagging_number),
+                alpha=alpha,
+                n_jobs=n_jobs,
+            )
+            for index, coefficients in zip(bucket_indices, fallback, strict=True):
+                results[index] = coefficients
                 cpu_genes += 1
 
     iterator = enumerate(records)
