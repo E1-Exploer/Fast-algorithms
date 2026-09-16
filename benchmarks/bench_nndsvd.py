@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import shutil
 import statistics
 import subprocess
 import time
@@ -12,12 +11,7 @@ import numpy as np
 
 from nmffast import nndsvd
 
-R = (
-    os.environ.get("RSCRIPT")
-    or os.environ.get("R")
-    or shutil.which("Rscript")
-    or ""
-)
+R = os.environ.get("R", "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript")
 
 
 def r_seconds(m: int, n: int, k: int, seed: int = 7) -> list[float]:

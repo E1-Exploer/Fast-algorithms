@@ -1,3 +1,13 @@
+# NMF-Fast 0.2.1
+
+- Build the Gram with BLAS `dsyrk` (one triangle) instead of a full GEMM,
+  then `eigh(..., overwrite_a=True)`. LAPACK/BLAS threads follow
+  `os.cpu_count()` (`nndsvd_blas_threads`; `NMFFAST_NUM_THREADS`).
+  Never a hardcoded 8.
+- Medium 2000×800×20 exact vs frozen 0.2.0: 0.262→0.259 s (**1.01×**),
+  `|W|` max abs `0`. vs R NMF 0.28 `.nndsvd.internal` at 400×200×8:
+  max abs `5.95×10⁻¹⁴` (`backend="full"`).
+
 # NMF-Fast 0.2.0
 
 - Make a deterministic, mathematically exact Gram eigenproblem plus

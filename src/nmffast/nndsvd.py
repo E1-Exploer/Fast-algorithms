@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import os
 from typing import Literal
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy import sparse
 from scipy.linalg import eigh
+from scipy.linalg.blas import dsyrk
+
+try:
+    from threadpoolctl import threadpool_limits
+except ImportError:  # pragma: no cover
+    threadpool_limits = None
+from contextlib import nullcontext
 
 Densify = Literal["none", "average", "random"]
 Backend = Literal["exact", "full", "approx"]
@@ -56,6 +64,50 @@ def randomized_svd(
     return u[:, :k], s[:k].copy(), vh[:k, :].copy()
 
 
+def nndsvd_blas_threads() -> int:
+    """LAPACK/BLAS threads for Gram + eigh. Never a hardcoded 8."""
+    raw = os.environ.get("NMFFAST_NUM_THREADS")
+    if raw is not None and raw != "":
+        try:
+            host = int(raw)
+        except (TypeError, ValueError):
+            host = os.cpu_count() or 1
+    else:
+        host = os.cpu_count() or 1
+    return max(1, int(host))
+
+
+def _blas_ctx():
+    n = nndsvd_blas_threads()
+    if threadpool_limits is None:
+        return nullcontext()
+    return threadpool_limits(limits=n)
+
+
+def _gram_ata(A_op) -> np.ndarray:
+    """Upper-triangle SYRK of ``A.T @ A``, then symmetrized for eigh."""
+    if sparse.issparse(A_op):
+        gram = A_op.T @ A_op
+        if sparse.issparse(gram):
+            gram = gram.toarray()
+        return np.asarray(gram, dtype=np.float64)
+    Af = np.asfortranarray(A_op, dtype=np.float64)
+    upper = dsyrk(1.0, Af, trans=1, lower=0)
+    return np.triu(upper) + np.triu(upper, 1).T
+
+
+def _gram_aat(A_op) -> np.ndarray:
+    """Upper-triangle SYRK of ``A @ A.T``, then symmetrized for eigh."""
+    if sparse.issparse(A_op):
+        gram = A_op @ A_op.T
+        if sparse.issparse(gram):
+            gram = gram.toarray()
+        return np.asarray(gram, dtype=np.float64)
+    Af = np.asfortranarray(A_op, dtype=np.float64)
+    upper = dsyrk(1.0, Af, trans=0, lower=0)
+    return np.triu(upper) + np.triu(upper, 1).T
+
+
 def gram_svd(
     A: ArrayLike | sparse.spmatrix,
     k: int,
@@ -84,54 +136,53 @@ def gram_svd(
     if k < 1 or k > q:
         raise ValueError(f"k={k} must be in 1..min(m,n)={q}")
 
-    if m >= n:
-        gram = A_op.T @ A_op
-        if sparse.issparse(gram):
-            gram = gram.toarray()
+    with _blas_ctx():
+        if m >= n:
+            gram = _gram_ata(A_op)
+            values, seed = eigh(
+                gram,
+                subset_by_index=[n - k, n - 1],
+                driver="evr",
+                check_finite=False,
+                overwrite_a=True,
+            )
+            values = values[::-1]
+            seed = seed[:, ::-1]
+            if values[-1] <= np.finfo(np.float64).eps * q * values[0]:
+                return _full_svd(A_op, k)
+            y = A_op @ seed
+            q_left, _ = np.linalg.qr(np.asarray(y), mode="reduced")
+            small = q_left.T @ A_op
+            if sparse.issparse(small):
+                small = small.toarray()
+            ub, singular, vh = np.linalg.svd(
+                np.asarray(small), full_matrices=False
+            )
+            u = q_left @ ub
+            return u[:, :k], singular[:k].copy(), vh[:k].copy()
+
+        gram = _gram_aat(A_op)
         values, seed = eigh(
-            np.asarray(gram),
-            subset_by_index=[n - k, n - 1],
+            gram,
+            subset_by_index=[m - k, m - 1],
             driver="evr",
             check_finite=False,
+            overwrite_a=True,
         )
         values = values[::-1]
         seed = seed[:, ::-1]
         if values[-1] <= np.finfo(np.float64).eps * q * values[0]:
             return _full_svd(A_op, k)
-        y = A_op @ seed
-        q_left, _ = np.linalg.qr(np.asarray(y), mode="reduced")
-        small = q_left.T @ A_op
+        y = A_op.T @ seed
+        q_right, _ = np.linalg.qr(np.asarray(y), mode="reduced")
+        small = A_op @ q_right
         if sparse.issparse(small):
             small = small.toarray()
-        ub, singular, vh = np.linalg.svd(
+        u, singular, vh_small = np.linalg.svd(
             np.asarray(small), full_matrices=False
         )
-        u = q_left @ ub
-        return u[:, :k], singular[:k].copy(), vh[:k].copy()
-
-    gram = A_op @ A_op.T
-    if sparse.issparse(gram):
-        gram = gram.toarray()
-    values, seed = eigh(
-        np.asarray(gram),
-        subset_by_index=[m - k, m - 1],
-        driver="evr",
-        check_finite=False,
-    )
-    values = values[::-1]
-    seed = seed[:, ::-1]
-    if values[-1] <= np.finfo(np.float64).eps * q * values[0]:
-        return _full_svd(A_op, k)
-    y = A_op.T @ seed
-    q_right, _ = np.linalg.qr(np.asarray(y), mode="reduced")
-    small = A_op @ q_right
-    if sparse.issparse(small):
-        small = small.toarray()
-    u, singular, vh_small = np.linalg.svd(
-        np.asarray(small), full_matrices=False
-    )
-    v = q_right @ vh_small.T
-    return u[:, :k], singular[:k].copy(), v[:, :k].T.copy()
+        v = q_right @ vh_small.T
+        return u[:, :k], singular[:k].copy(), v[:, :k].T.copy()
 
 
 def _full_svd(

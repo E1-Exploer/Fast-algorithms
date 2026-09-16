@@ -12,6 +12,8 @@ Exact-equivalent turbo for the R [NMF](https://cran.r-project.org/package=NMF) 0
 | **full** | Full LAPACK — closest to R |
 | **approx** | Randomized Halko — **only** with explicit `backend="approx"` |
 
+**0.2.1**: Gram via BLAS `dsyrk` + `eigh(..., overwrite_a=True)`; BLAS threads follow `os.cpu_count()`.
+
 ### Numbers (`pytest` 13 passed)
 
 | Scale | full | exact | R | full→exact | R→exact |

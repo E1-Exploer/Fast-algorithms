@@ -1,5 +1,22 @@
 # NMF-Fast optimization report
 
+## Iteration 0.2.1: SYRK Gram + host-core LAPACK
+
+### Change
+
+Dense Gram via `scipy.linalg.blas.dsyrk`, then `eigh(..., overwrite_a=True)`.
+`nndsvd_blas_threads()` / `NMFFAST_NUM_THREADS` wraps LAPACK with
+threadpoolctl at `os.cpu_count()`. Never a hardcoded 8. Scope remains
+NNDSVD seed only (not `nmf()` S4).
+
+### Validation
+
+- 13 tests passed.
+- 2000×800×20 exact vs frozen 0.2.0: 0.2616→0.2589 s (**1.01×**),
+  `|W|` max abs **0**.
+- Official NMF 0.28 `.nndsvd.internal` 400×200×8 vs Fast `backend="full"`:
+  0.0240 vs 0.0246 s, max abs **5.95×10⁻¹⁴**.
+
 ## 0.2.0 iteration-v2: exact leading-subspace backend
 
 ### Scientific backend separation

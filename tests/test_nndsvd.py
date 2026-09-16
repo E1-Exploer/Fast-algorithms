@@ -11,7 +11,7 @@ from scipy import sparse
 
 from nmffast import gram_svd, nndsvd, nndsvd_from_svd, randomized_svd
 
-from conftest import RSCRIPT as Rscript, r_path, rscript_available
+Rscript = os.environ.get("R", "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript")
 
 
 def _nndsvd_loop(U, S, V, eps=1e-10):
@@ -41,7 +41,7 @@ def _nndsvd_loop(U, S, V, eps=1e-10):
 
 
 def _r_available() -> bool:
-    if not rscript_available():
+    if not Path(Rscript).is_file():
         return False
     try:
         subprocess.run(
@@ -62,14 +62,14 @@ def _r_nndsvd(A: np.ndarray, k: int, flag: int = 0):
         r = f"""
         suppressPackageStartupMessages(library(NMF))
         m <- {A.shape[0]}; n <- {A.shape[1]}; k <- {k}
-        A <- matrix(readBin("{r_path(a_path)}", "double", n=m*n), m, n)
+        A <- matrix(readBin("{a_path}", "double", n=m*n), m, n)
         s <- svd(A, k, k)
         res <- NMF:::.nndsvd.internal(A, k, {flag})
-        writeBin(as.vector(s$u), "{r_path(Path(td) / "U.bin")}")
-        writeBin(as.double(s$d), "{r_path(Path(td) / "S.bin")}")
-        writeBin(as.vector(s$v), "{r_path(Path(td) / "V.bin")}")
-        writeBin(as.vector(res$W), "{r_path(Path(td) / "W.bin")}")
-        writeBin(as.vector(res$H), "{r_path(Path(td) / "H.bin")}")
+        writeBin(as.vector(s$u), "{Path(td) / "U.bin"}")
+        writeBin(as.double(s$d), "{Path(td) / "S.bin"}")
+        writeBin(as.vector(s$v), "{Path(td) / "V.bin"}")
+        writeBin(as.vector(res$W), "{Path(td) / "W.bin"}")
+        writeBin(as.vector(res$H), "{Path(td) / "H.bin"}")
         """
         subprocess.run([Rscript, "--vanilla", "-e", r], check=True, capture_output=True)
         m, n = A.shape
@@ -142,6 +142,9 @@ def test_default_is_exact_and_approx_is_explicit():
     legacy = nndsvd(A, 7, method="truncated", rng=3)
     np.testing.assert_array_equal(approx[0], legacy[0])
     np.testing.assert_array_equal(approx[1], legacy[1])
+    from nmffast import nndsvd_blas_threads
+
+    assert nndsvd_blas_threads() >= 1
 
 
 def test_rank_deficient_exact_falls_back_stably():
