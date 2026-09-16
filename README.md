@@ -13,6 +13,8 @@ Exact-equivalent PLAGE / z-score / ssGSEA, matched to [GSVA](https://doi.org/10.
 | **z-score** | `lapply` + `colSums` | Same gather / row-sum pattern |
 | Kernel GSVA | Already in C | **We don't rewrite it** |
 
+**0.2.1**: PLAGE per-set `eigh` on `os.cpu_count()` workers when there are ≥200 sets.
+
 ### Numbers (GSVA 2.4.4; warm median; `pytest` 9 passed)
 
 | Method | Scale | Fast | R | vs R | v1→v2 |

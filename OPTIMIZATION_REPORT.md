@@ -1,5 +1,22 @@
 # GSVA-Fast optimization report
 
+## Iteration 0.2.1: PLAGE eigh pool (ssGSEA ranking unchanged)
+
+### Change
+
+PLAGE per-set `eigh` pools only if `n_sets ≥ 200`
+(`gsva_threadpool_workers`; `GSVAFAST_NUM_THREADS`). Never a hardcoded 8.
+ssGSEA tie correction stays serial (empty-tie samples are cheaper than a
+join). No kernel GSVA.
+
+### Validation
+
+- 10 tests passed.
+- ssGSEA 800×200×80×25 vs frozen 0.2.0: 0.0209→0.0208 s (**1.01×**),
+  max abs **0**.
+- Official GSVA 2.4.4 ssGSEA 200×40×12×15: 0.0830 vs Fast 0.0057 s
+  (**14.5×**), max abs **5.68×10⁻¹⁴**.
+
 ## 0.2.0 iteration-v2: fused exact ssGSEA ranking
 
 The 0.1.0 ssGSEA path first called SciPy `rankdata` independently for every

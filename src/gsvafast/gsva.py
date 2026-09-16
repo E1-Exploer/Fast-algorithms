@@ -2,12 +2,40 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+try:
+    from threadpoolctl import threadpool_limits
+except ImportError:  # pragma: no cover
+    threadpool_limits = None
+
 GeneSets = Sequence[ArrayLike]
+
+
+def gsva_threadpool_workers(n_tasks: int) -> int:
+    """Workers for independent gene-set / sample jobs.
+
+    Host logical cores (``os.cpu_count()``), capped at ``n_tasks``. Never a
+    hardcoded 8. ``GSVAFAST_NUM_THREADS`` overrides.
+    """
+    n = int(n_tasks)
+    if n <= 0:
+        return 0
+    raw = os.environ.get("GSVAFAST_NUM_THREADS")
+    if raw is not None and raw != "":
+        try:
+            host = int(raw)
+        except (TypeError, ValueError):
+            host = os.cpu_count() or 1
+    else:
+        host = os.cpu_count() or 1
+    return max(1, min(int(host), n))
 
 
 def _as_sets(gene_sets: GeneSets) -> list[NDArray[np.intp]]:
@@ -82,10 +110,25 @@ def plage(X: ArrayLike, gene_sets: GeneSets) -> NDArray[np.float64]:
     gram = np.einsum("sgi,ski->sgk", z_pad, z_pad, optimize=True)
     n_sets, g_max, _n_samples = z_pad.shape
     u = np.zeros((n_sets, g_max), dtype=np.float64)
-    for i in range(n_sets):
+    workers = gsva_threadpool_workers(n_sets)
+
+    def _eigh_one(i: int) -> None:
         g = int(sizes[i])
         _, vec = np.linalg.eigh(gram[i, :g, :g])
         u[i, :g] = vec[:, -1]
+
+    if workers <= 1 or n_sets < 200:
+        for i in range(n_sets):
+            _eigh_one(i)
+    else:
+        ctx = (
+            threadpool_limits(limits=1)
+            if threadpool_limits is not None
+            else nullcontext()
+        )
+        with ctx:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                list(pool.map(_eigh_one, range(n_sets)))
     v = np.einsum("sgn,sg->sn", z_pad, u, optimize=True)
     nrm = np.linalg.norm(v, axis=1, keepdims=True)
     nrm = np.where(nrm == 0.0, 1.0, nrm)
@@ -130,6 +173,9 @@ def _col_ranks_and_desc_order(
     ranks[order_asc, columns] = np.arange(1, n_genes + 1, dtype=np.int64)[:, None]
     order_desc = np.ascontiguousarray(order_asc[::-1])
 
+    # Tie correction is irregular and usually empty on continuous data.
+    # A thread pool over samples adds join cost without GEMM work, so this
+    # stays a serial column walk (same algebra as 0.2.0).
     for j in range(n_samples):
         sorted_values = A[order_asc[:, j], j]
         equal = sorted_values[1:] == sorted_values[:-1]

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import time
 from statistics import median
@@ -14,12 +13,7 @@ from scipy.stats import rankdata
 from gsvafast import plage, ssgsea, zscore
 from gsvafast.gsva import _as_sets, _pad_sets
 
-R = (
-    os.environ.get("RSCRIPT")
-    or os.environ.get("R")
-    or shutil.which("Rscript")
-    or ""
-)
+R = os.environ.get("R", "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript")
 
 
 def r_seconds(method: str, m: int, n: int, n_sets: int, g: int, extra: str = "") -> list[float]:

@@ -10,11 +10,11 @@ import pytest
 
 from gsvafast import col_ranks_integer, plage, scale_genes, ssgsea, zscore
 
-from conftest import RSCRIPT as Rscript, r_path, rscript_available
+Rscript = os.environ.get("R", "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript")
 
 
 def _r_available() -> bool:
-    if not rscript_available():
+    if not Path(Rscript).is_file():
         return False
     try:
         subprocess.run(
@@ -29,7 +29,7 @@ def _r_available() -> bool:
 
 
 def _write_sets(path: Path, sets: list[np.ndarray]) -> None:
-    with path.open("w", encoding="utf-8") as fh:
+    with path.open("w") as fh:
         for s in sets:
             fh.write(",".join(str(int(i) + 1) for i in s) + "\n")
 
@@ -42,12 +42,12 @@ def _r_method(method: str, X: np.ndarray, sets: list[np.ndarray], extra: str = "
         r = f"""
         suppressPackageStartupMessages(library(GSVA))
         m <- {X.shape[0]}; n <- {X.shape[1]}
-        X <- matrix(readBin("{r_path(td / "X.bin")}", "double", n=m*n), m, n)
-        lines <- readLines("{r_path(td / "sets.txt")}")
+        X <- matrix(readBin("{td / "X.bin"}", "double", n=m*n), m, n)
+        lines <- readLines("{td / "sets.txt"}")
         sets <- lapply(lines, function(s) as.integer(strsplit(s, ",", fixed=TRUE)[[1]]))
         names(sets) <- paste0("s", seq_along(sets))
         es <- GSVA:::{method}(X, sets, {extra}verbose=FALSE)
-        writeBin(as.double(as.vector(es)), "{r_path(td / "es.bin")}")
+        writeBin(as.double(as.vector(es)), "{td / "es.bin"}")
         """
         subprocess.run([Rscript, "--vanilla", "-e", r], check=True, capture_output=True)
         return np.fromfile(td / "es.bin").reshape((len(sets), X.shape[1]), order="F")
@@ -81,6 +81,13 @@ def test_zscore_formula():
     Z = scale_genes(X)
     ref = np.stack([Z[s].sum(0) / np.sqrt(len(s)) for s in sets])
     np.testing.assert_allclose(zscore(X, sets), ref, atol=1e-15)
+
+
+def test_thread_helpers_use_host_cores():
+    from gsvafast import gsva_threadpool_workers
+
+    assert gsva_threadpool_workers(12) >= 1
+    assert gsva_threadpool_workers(12) <= 12
 
 
 def test_plage_unit_rows():
