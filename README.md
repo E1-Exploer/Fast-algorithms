@@ -14,6 +14,8 @@ Exact-equivalent CPU/GPU speedups for [nichenetr](https://github.com/saeyslab/ni
 | Single-cell: re-sort every cell | **One** stable sort → reuse ranks + ROCR tie endpoints |
 | PPR | Batched power iteration (CPU/GPU) |
 
+**0.2.1**: Wilcoxon / AUPR ligand chunks on `os.cpu_count()` workers; single-cell gather scales with host cores.
+
 ### Numbers
 
 | Job | Original / v1 | Fast | Speedup |

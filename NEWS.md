@@ -1,3 +1,19 @@
+# nichenetfast 0.2.1 (2026-09-08)
+
+## Host-core ligand chunks for geneset scoring
+
+- Split Wilcoxon rankdata and ROCR AUPR across `os.cpu_count()` ligand
+  chunks (never a hardcoded 8). Each AUPR worker uses a column-batched
+  argsort and padded trapezoid; extra padded segments have zero d(recall).
+- Single-cell AUPR keeps the shared ligand order and scales the cell-batch
+  gather with host cores (0.2.0's 8 MiB cap forced one cell per batch on
+  the 4000×200 working point).
+- Live vs frozen 0.2.0 on the v2 prior slice (8,000 genes × 1,226 ligands ×
+  200-gene set, seed 21): CPU warm median 1.713 s → 0.622 s (**2.76×**).
+  AUROC/Pearson max-abs `0`; AUPR max-abs `3.47×10⁻¹⁷`.
+- Same-host single-cell 4000×200×200: 3.175 s → 2.879 s (**1.10×**);
+  AUPR max-abs `4.86×10⁻¹⁷`.
+
 # nichenetfast 0.2.0 (2026-08-30)
 
 ## Exact shared-order single-cell scoring

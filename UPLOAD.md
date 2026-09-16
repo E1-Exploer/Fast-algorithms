@@ -17,7 +17,6 @@ git push -u origin main
 ```
 
 Create the empty repo on GitHub first (no README), then push.
-Windows PowerShell: same commands if `git` is on `PATH`.
 
 Install after the push:
 

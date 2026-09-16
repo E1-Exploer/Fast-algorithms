@@ -10,12 +10,26 @@ then trapezoidal integration over recall.
 
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 
 try:
     from scipy.stats import rankdata as scipy_rankdata
 except ImportError:  # pragma: no cover
     scipy_rankdata = None
+
+# Parallelize only when a ligand chunk is large enough that one C-level
+# argsort/rank call releases the GIL for long enough to matter.
+_MIN_LIGANDS_RANK_PARALLEL = 8
+_MIN_LIGANDS_AUPR_PARALLEL = 32
+
+
+def _trapezoid(y, x=None, axis: int = -1):
+    """NumPy 2 ``trapezoid`` with a NumPy 1 ``trapz`` fallback."""
+    fn = getattr(np, "trapezoid", None) or getattr(np, "trapz")
+    return fn(y, x, axis=axis)
 
 _torch = None
 _torch_checked = False
@@ -53,35 +67,83 @@ def gpu_device_info() -> dict:
     }
 
 
+def host_thread_count() -> int:
+    """Logical host cores for Fast thread pools. Never a hardcoded 8."""
+    return max(1, int(os.cpu_count() or 1))
+
+
+def ligand_chunk_workers(n_ligands: int, *, kind: str = "aupr") -> int:
+    """How many ligand chunks this process will actually launch."""
+    n = max(0, int(n_ligands))
+    if n <= 0:
+        return 0
+    workers = host_thread_count()
+    minimum = (
+        _MIN_LIGANDS_AUPR_PARALLEL if kind == "aupr" else _MIN_LIGANDS_RANK_PARALLEL
+    )
+    if n < minimum or workers <= 1:
+        return 1
+    return min(workers, n)
+
+
+def _ligand_spans(n_ligands: int, n_workers: int) -> list[tuple[int, int]]:
+    n_workers = min(max(1, int(n_workers)), max(1, int(n_ligands)))
+    if n_ligands <= 0:
+        return []
+    bounds = np.linspace(0, n_ligands, n_workers + 1, dtype=np.int64)
+    spans: list[tuple[int, int]] = []
+    for i in range(n_workers):
+        start, stop = int(bounds[i]), int(bounds[i + 1])
+        if start < stop:
+            spans.append((start, stop))
+    return spans
+
+
 def _rankdata_average(x: np.ndarray) -> np.ndarray:
+    """Average ranks, 1 = lowest. x is (n_genes, n_ligands)."""
+    n_ligands = int(x.shape[1])
+    workers = ligand_chunk_workers(n_ligands, kind="rank")
+    if workers <= 1:
+        return _rankdata_average_serial(x)
+    spans = _ligand_spans(n_ligands, workers)
+    out = np.empty(x.shape, dtype=np.float64, order="F")
+
+    def _work(span: tuple[int, int]) -> tuple[int, int, np.ndarray]:
+        start, stop = span
+        return start, stop, _rankdata_average_serial(x[:, start:stop])
+
+    with ThreadPoolExecutor(max_workers=len(spans)) as pool:
+        for start, stop, chunk in pool.map(_work, spans):
+            out[:, start:stop] = chunk
+    return out
+
+
+def _rankdata_average_serial(x: np.ndarray) -> np.ndarray:
     """Average ranks, 1 = lowest. x is (n_genes, n_ligands)."""
     if scipy_rankdata is not None:
         return scipy_rankdata(x, axis=0, method="average").astype(np.float64, copy=False)
-    # fallback without scipy
+    return _rankdata_average_numpy(x)
+
+
+def _rankdata_average_numpy(x: np.ndarray) -> np.ndarray:
+    """SciPy-free average ranks (1 = lowest) via one stable argsort."""
     n, l = x.shape
     order = np.argsort(x, axis=0, kind="mergesort")
-    ranks = np.empty_like(x, dtype=np.float64)
-    for j in range(l):
-        xs = x[order[:, j], j]
-        # dense ranks then average ties
-        dense = np.empty(n, dtype=np.int64)
-        dense[0] = 1
-        for i in range(1, n):
-            dense[i] = dense[i - 1] + (1 if xs[i] != xs[i - 1] else 0)
-        # inverse permutation
-        inv = np.empty(n, dtype=np.int64)
-        inv[order[:, j]] = np.arange(n)
-        # map each value to average of its ordinal ranks
-        ordinal = np.arange(1, n + 1, dtype=np.float64)
-        # group by dense rank
-        out = np.empty(n, dtype=np.float64)
-        start = 0
-        dvals = dense
-        for i in range(1, n + 1):
-            if i == n or dvals[i] != dvals[start]:
-                out[start:i] = ordinal[start:i].mean()
-                start = i
-        ranks[order[:, j], j] = out
+    sorted_x = np.take_along_axis(x, order, axis=0)
+    neq = np.ones((n, l), dtype=bool)
+    neq[1:] = sorted_x[1:] != sorted_x[:-1]
+    run_id = np.cumsum(neq, axis=0)
+    ordinal = np.arange(1, n + 1, dtype=np.float64)[:, None]
+    max_run = int(run_id[-1].max()) if n and l else 0
+    sums = np.zeros((max_run + 1, l), dtype=np.float64)
+    counts = np.zeros((max_run + 1, l), dtype=np.float64)
+    cols = np.broadcast_to(np.arange(l, dtype=np.intp), (n, l))
+    np.add.at(sums, (run_id, cols), np.broadcast_to(ordinal, (n, l)))
+    np.add.at(counts, (run_id, cols), 1.0)
+    avg = sums / np.maximum(counts, 1.0)
+    ranked_sorted = avg[run_id, np.arange(l)]
+    ranks = np.empty((n, l), dtype=np.float64)
+    np.put_along_axis(ranks, order, ranked_sorted, axis=0)
     return ranks
 
 
@@ -112,16 +174,75 @@ def _aupr_cols(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     """Trapezoidal AUPR matching nichenetr (ROCR + caTools::trapz, NA->(0,1)).
 
     Tied scores are collapsed to a single threshold (ROCR behaviour).
+    Wide ligand matrices are split across ``os.cpu_count()`` workers; each
+    worker runs a column-batched argsort + padded trapz. Small matrices keep
+    the original per-ligand loop (bit-identical to 0.2.0).
     """
-    y = np.asarray(y, dtype=np.int8)
-    n_pos = float(y.sum())
+    y_int = np.asarray(y, dtype=np.int8)
+    n_pos = float(y_int.sum())
     n, l = x.shape
     if n_pos == 0:
         return np.full(l, np.nan, dtype=np.float64)
+    workers = ligand_chunk_workers(l, kind="aupr")
+    if workers <= 1:
+        return _aupr_cols_serial(x, y_int, n_pos)
+    spans = _ligand_spans(l, workers)
+    out = np.empty(l, dtype=np.float64)
+
+    def _work(span: tuple[int, int]) -> tuple[int, int, np.ndarray]:
+        start, stop = span
+        return start, stop, _aupr_cols_vectorized(x[:, start:stop], y_int, n_pos)
+
+    with ThreadPoolExecutor(max_workers=len(spans)) as pool:
+        for start, stop, chunk in pool.map(_work, spans):
+            out[start:stop] = chunk
+    return out
+
+
+def _aupr_cols_serial(x: np.ndarray, y: np.ndarray, n_pos: float) -> np.ndarray:
+    """0.2.0 per-ligand ROCR AUPR loop."""
+    l = x.shape[1]
     aupr = np.empty(l, dtype=np.float64)
     for j in range(l):
         aupr[j] = _aupr_one(x[:, j], y, n_pos)
     return aupr
+
+
+def _aupr_cols_vectorized(x: np.ndarray, y: np.ndarray, n_pos: float) -> np.ndarray:
+    """Column-batched ROCR AUPR. Extra padded trapz segments have zero d(recall)."""
+    y = np.asarray(y, dtype=np.float64)
+    n, l = x.shape
+    if n_pos == 0:
+        return np.full(l, np.nan, dtype=np.float64)
+    order = np.argsort(-x, axis=0, kind="mergesort")
+    y_sorted = y[order]
+    sorted_x = np.take_along_axis(x, order, axis=0)
+    end_mask = np.empty((n, l), dtype=bool)
+    end_mask[:-1] = sorted_x[:-1] != sorted_x[1:]
+    end_mask[-1] = True
+    true_positive = np.cumsum(y_sorted, axis=0, dtype=np.float64)
+    n_ends = end_mask.sum(axis=0)
+    max_ends = int(n_ends.max()) if l else 0
+    if max_ends == 0:
+        return np.full(l, np.nan, dtype=np.float64)
+    compact_tp = np.zeros((max_ends, l), dtype=np.float64)
+    compact_pos = np.zeros((max_ends, l), dtype=np.float64)
+    end_rank = np.cumsum(end_mask, axis=0, dtype=np.intp) - 1
+    rows, cols = np.nonzero(end_mask)
+    compact_tp[end_rank[rows, cols], cols] = true_positive[rows, cols]
+    compact_pos[end_rank[rows, cols], cols] = rows + 1.0
+    last_idx = np.maximum(n_ends - 1, 0)
+    ligand_i = np.arange(l)
+    last_tp = compact_tp[last_idx, ligand_i]
+    last_pos = compact_pos[last_idx, ligand_i]
+    pad = np.arange(max_ends)[:, None] >= n_ends[None, :]
+    compact_tp = np.where(pad, last_tp[None, :], compact_tp)
+    compact_pos = np.where(pad, last_pos[None, :], compact_pos)
+    recall = compact_tp / n_pos
+    precision = compact_tp / np.maximum(compact_pos, 1.0)
+    recall = np.vstack((np.zeros((1, l), dtype=np.float64), recall))
+    precision = np.vstack((np.ones((1, l), dtype=np.float64), precision))
+    return _trapezoid(precision, recall, axis=0)
 
 
 def _aupr_one(scores: np.ndarray, y: np.ndarray, n_pos: float) -> float:
@@ -146,7 +267,7 @@ def _aupr_one(scores: np.ndarray, y: np.ndarray, n_pos: float) -> float:
     prec = tp / np.maximum(tp + fp, 1.0)
     rec = np.concatenate(([0.0], rec))
     prec = np.concatenate(([1.0], prec))
-    return float(np.trapezoid(prec, rec))
+    return float(_trapezoid(prec, rec))
 
 
 def _aupr_cols_fast_noties(x: np.ndarray, y: np.ndarray) -> np.ndarray:
@@ -164,7 +285,7 @@ def _aupr_cols_fast_noties(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     prec = tp / np.maximum(tp + fp, 1.0)
     rec = np.vstack([np.zeros((1, l), dtype=np.float64), rec])
     prec = np.vstack([np.ones((1, l), dtype=np.float64), prec])
-    return np.trapezoid(prec, rec, axis=0)
+    return _trapezoid(prec, rec, axis=0)
 
 
 def score_ligand_matrix(
@@ -340,6 +461,21 @@ def _descending_order_ranks_and_ends(
     return order, ranks, ends_by_ligand
 
 
+def _aupr_one_ligand_batch(
+    true_positive: np.ndarray,
+    n_pos: np.ndarray,
+    ends: np.ndarray,
+    n_batch: int,
+) -> np.ndarray:
+    tp = true_positive[:, ends]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        recall = tp / n_pos[:, None]
+    precision = tp / (ends + 1.0)[None, :]
+    recall = np.concatenate((np.zeros((n_batch, 1)), recall), axis=1)
+    precision = np.concatenate((np.ones((n_batch, 1)), precision), axis=1)
+    return _trapezoid(precision, recall, axis=1)
+
+
 def _aupr_cells_preordered(
     y_cells: np.ndarray,
     order: np.ndarray,
@@ -352,27 +488,42 @@ def _aupr_cells_preordered(
     n_cells, n = y_cells.shape
     n_ligands = order.shape[1]
     out = np.empty((n_cells, n_ligands), dtype=np.float64)
-    batch_size = max(1, min(n_cells, max_elements // max(n * n_ligands, 1)))
+    workers = host_thread_count()
+    # 0.2.0 capped the gather at ~8 MiB, which forced one cell per batch on
+    # the 4000×200 working point. Scale the budget with host cores.
+    elem_budget = max(int(max_elements), 2_000_000 * max(1, workers))
+    batch_size = max(1, min(n_cells, elem_budget // max(n * n_ligands, 1)))
     all_ends = np.arange(n, dtype=np.int64)
+    lig_workers = ligand_chunk_workers(n_ligands, kind="aupr")
     for start in range(0, n_cells, batch_size):
         stop = min(start + batch_size, n_cells)
         y_batch = y_cells[start:stop]
+        n_batch = stop - start
         n_pos = y_batch.sum(axis=1)
         y_sorted = y_batch[:, order]
         true_positive = np.cumsum(y_sorted, axis=1, dtype=np.float64)
-        for j in range(n_ligands):
-            ends = ends_by_ligand[j] if collapse_ties else all_ends
-            tp = true_positive[:, ends, j]
-            with np.errstate(divide="ignore", invalid="ignore"):
-                recall = tp / n_pos[:, None]
-            precision = tp / (ends + 1.0)[None, :]
-            recall = np.concatenate(
-                (np.zeros((stop - start, 1)), recall), axis=1
-            )
-            precision = np.concatenate(
-                (np.ones((stop - start, 1)), precision), axis=1
-            )
-            out[start:stop, j] = np.trapezoid(precision, recall, axis=1)
+        if lig_workers <= 1:
+            for j in range(n_ligands):
+                ends = ends_by_ligand[j] if collapse_ties else all_ends
+                out[start:stop, j] = _aupr_one_ligand_batch(
+                    true_positive[:, :, j], n_pos, ends, n_batch
+                )
+        else:
+            spans = _ligand_spans(n_ligands, lig_workers)
+
+            def _work(span: tuple[int, int]) -> tuple[int, int, np.ndarray]:
+                a, b = span
+                local = np.empty((n_batch, b - a), dtype=np.float64)
+                for j in range(a, b):
+                    ends = ends_by_ligand[j] if collapse_ties else all_ends
+                    local[:, j - a] = _aupr_one_ligand_batch(
+                        true_positive[:, :, j], n_pos, ends, n_batch
+                    )
+                return a, b, local
+
+            with ThreadPoolExecutor(max_workers=len(spans)) as pool:
+                for a, b, chunk in pool.map(_work, spans):
+                    out[start:stop, a:b] = chunk
         out[start:stop][n_pos == 0] = np.nan
     return out
 

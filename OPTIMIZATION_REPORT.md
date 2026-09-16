@@ -1,5 +1,55 @@
 # NicheNet-Fast optimization report
 
+## Iteration v2.1: host-core ligand chunks (0.2.1)
+
+### Amdahl/scientific audit
+
+On the geneset path (primary working point: 1,226 ligands × 200-gene set ×
+8,000 background), 0.2.0 spent ~1 s in `scipy.stats.rankdata(..., axis=0)`
+and ~0.9 s in a Python per-ligand `_aupr_one` loop. Pearson GEMM was 0.05 s.
+A fully vectorized AUPR over all 1,226 columns was *slower* than the loop
+(padded trapz of unique scores ≈ the no-tie path). Threading the *Python*
+AUPR loop did not help: short NumPy calls reacquired the GIL.
+
+`scipy.rankdata` on a ligand slab *does* release the GIL for a long C call,
+so column chunks scale. The AUPR win is the same idea: each worker runs one
+batched `argsort` + padded ROCR trapz on its slab.
+
+Single-cell 0.2.0 already reused one ligand order, but the 8 MiB gather cap
+forced `batch_size=1` at 4000 genes × 200 ligands (200 gathers). The budget
+now scales with `os.cpu_count()`.
+
+### Validation (live vs frozen 0.2.0)
+
+v2 prior slice, seed 21, 8,000 genes × 1,226 ligands × 200 positives,
+Python 3.12, 16 logical cores, `OMP_NUM_THREADS=os.cpu_count()`:
+
+| 配体活性 geneset | 0.2.0 | 0.2.1 | Result |
+|---|---:|---:|---:|
+| Warm median, 3 runs | 1.713 s | 0.622 s | **2.76×** |
+| AUROC / Pearson max abs | — | `0` | bit match |
+| AUPR max abs | — | `3.47×10⁻¹⁷` | documented tiny |
+
+| 单细胞 4000×200×200 | 0.2.0 | 0.2.1 | Result |
+|---|---:|---:|---:|
+| Warm median, 3 runs | 3.175 s | 2.879 s | **1.10×** |
+| AUROC / Pearson max abs | — | `0` | bit match |
+| AUPR max abs | — | `4.86×10⁻¹⁷` | documented tiny |
+
+Workers are `min(os.cpu_count(), n_ligands)` and never a hardcoded 8.
+Small matrices (`< 8` ligands for ranks, `< 32` for AUPR) keep the 0.2.0
+serial loop so existing testthat cases stay on the bit-identical path.
+
+### Fair benchmark notes
+
+The 0.2.0 README geneset number (5.04 s CPU) was an earlier machine pass
+that included R/reticulate overhead on a different gene subset. This
+iteration compares **old Fast vs new Fast live** on the same v2 slice.
+
+Official nichenetr 2.2.1.1 on the **same** v2 slice (live this pass):
+**70.978 s**. New Fast 0.622 s → official-vs-Fast **114×**.
+See `benchmarks/iteration_v021_results.txt`.
+
 ## Iteration v2: shared-order exact single-cell scoring (0.2.0)
 
 ### Amdahl/scientific audit
