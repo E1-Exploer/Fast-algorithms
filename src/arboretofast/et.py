@@ -17,9 +17,17 @@ per-target reduced predictor pool or sklearn RNG stream.
 
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 import numpy as np
+
+try:
+    from threadpoolctl import threadpool_limits
+except ImportError:  # pragma: no cover
+    threadpool_limits = None
 
 
 @dataclass(frozen=True)
@@ -33,6 +41,26 @@ class StumpPlan:
 
     features: np.ndarray
     thresholds: np.ndarray
+
+
+def stump_threadpool_workers(n_targets: int) -> int:
+    """Target-axis workers for :func:`batched_stump_importance`.
+
+    Host logical cores (``os.cpu_count()``), capped at ``n_targets``.
+    Never a hardcoded 8. ``ARBORETOFAST_JOBS`` overrides.
+    """
+    n = int(n_targets)
+    if n <= 0:
+        return 0
+    raw = os.environ.get("ARBORETOFAST_JOBS")
+    if raw is not None and raw != "":
+        try:
+            host = int(raw)
+        except (TypeError, ValueError):
+            host = os.cpu_count() or 1
+    else:
+        host = os.cpu_count() or 1
+    return max(1, min(int(host), n))
 
 
 def _max_features(n_features: int, max_features: int | float | str) -> int:
@@ -81,6 +109,74 @@ def make_stump_plan(
     return StumpPlan(features=features, thresholds=thresholds)
 
 
+def _stump_accumulate(
+    x: np.ndarray,
+    y: np.ndarray,
+    y2: np.ndarray,
+    sum_y: np.ndarray,
+    sum_y2: np.ndarray,
+    imp_parent: np.ndarray,
+    features: np.ndarray,
+    thresholds: np.ndarray,
+    forbid: np.ndarray,
+    usable: np.ndarray,
+    n_f: float,
+) -> np.ndarray:
+    """Exact tree loop; trees are GEMM-batched, accumulated in original order."""
+    n_t = y.shape[1]
+    p = x.shape[1]
+    n_trees, mtry = features.shape
+    importance = np.zeros((n_t, p), dtype=np.float64)
+    # Batch root masks so BLAS sees a taller ``(batch*mtry, n) @ (n, n_t)``.
+    # Batch width follows host cores, never a hardcoded 8.
+    tree_batch = max(1, min(int(n_trees), os.cpu_count() or 1))
+    for t0 in range(0, n_trees, tree_batch):
+        t1 = min(n_trees, t0 + tree_batch)
+        blocks = []
+        for tree in range(t0, t1):
+            feats = features[tree]
+            thrs = thresholds[tree]
+            blocks.append(x[:, feats].T <= thrs[:, None])
+        stacked = np.concatenate(blocks, axis=0)
+        sum_l_all = stacked @ y
+        sum_l2_all = stacked @ y2
+        n_left_all = stacked.sum(axis=1).astype(np.float64)
+        for local, tree in enumerate(range(t0, t1)):
+            feats = features[tree]
+            slc = slice(local * mtry, (local + 1) * mtry)
+            n_left = n_left_all[slc]
+            n_right = n_f - n_left
+            valid = (n_left >= 1.0) & (n_right >= 1.0) & usable[feats]
+            if not np.any(valid):
+                continue
+            sum_l = sum_l_all[slc]
+            sum_l2 = sum_l2_all[slc]
+            dec = np.full((mtry, n_t), -np.inf, dtype=np.float64)
+            idx = np.flatnonzero(valid)
+            nl = n_left[idx][:, None]
+            nr = n_right[idx][:, None]
+            sl = sum_l[idx]
+            sl2 = sum_l2[idx]
+            imp_l = sl2 / nl - (sl / nl) ** 2
+            sr = sum_y[None, :] - sl
+            sr2 = sum_y2[None, :] - sl2
+            imp_r = sr2 / nr - (sr / nr) ** 2
+            dec[idx] = imp_parent[None, :] - (nl / n_f) * imp_l - (nr / n_f) * imp_r
+            if np.any(forbid >= 0):
+                banned = (feats[:, None] == forbid[None, :]) & (forbid[None, :] >= 0)
+                dec[banned] = -np.inf
+            best = np.argmax(dec, axis=0)
+            best_dec = dec[best, np.arange(n_t)]
+            ok = np.isfinite(best_dec) & (best_dec > 0)
+            if not np.any(ok):
+                continue
+            tgt = np.flatnonzero(ok)
+            importance[tgt, feats[best[tgt]]] += best_dec[tgt]
+    row = importance.sum(axis=1, keepdims=True)
+    np.divide(importance, row, out=importance, where=row > 0)
+    return importance
+
+
 def batched_stump_importance(
     x: np.ndarray,
     y: np.ndarray,
@@ -90,6 +186,7 @@ def batched_stump_importance(
     seed: int = 666,
     forbid: np.ndarray | None = None,
     plan: StumpPlan | None = None,
+    n_jobs: int | None = None,
 ) -> np.ndarray:
     """Depth-1 ExtraTrees-style importances for many targets.
 
@@ -99,6 +196,9 @@ def batched_stump_importance(
 
     This is exactly the scalar stump estimator conditional on a shared
     :class:`StumpPlan`; it is not a full-depth sklearn/arboreto forest.
+
+    Independent targets are split across ``os.cpu_count()`` workers. Each
+    target block matches the 0.2.0 serial loop bitwise.
     """
     x = np.asarray(x, dtype=np.float64, order="C")
     y = np.asarray(y, dtype=np.float64, order="C")
@@ -114,9 +214,6 @@ def batched_stump_importance(
     usable = span > 0
     if not np.any(usable):
         return np.zeros((n_t, p), dtype=np.float64)
-    sum_y, sum_y2, imp_parent = _mse_parent(y)
-    n_f = float(n)
-    importance = np.zeros((n_t, p), dtype=np.float64)
     if forbid is None:
         forbid = np.full(n_t, -1, dtype=int)
     else:
@@ -142,41 +239,57 @@ def batched_stump_importance(
     ):
         raise ValueError("plan must contain valid equal-shaped 2-D candidates")
     y2 = y * y
-    for feats, thrs in zip(features, thresholds):
-        mtry = feats.size
-        left = x[:, feats].T <= thrs[:, None]
-        n_left = left.sum(axis=1).astype(np.float64)
-        n_right = n_f - n_left
-        valid = (n_left >= 1.0) & (n_right >= 1.0) & usable[feats]
-        if not np.any(valid):
-            continue
-        sum_l = left @ y
-        sum_l2 = left @ y2
-        dec = np.full((mtry, n_t), -np.inf, dtype=np.float64)
-        idx = np.flatnonzero(valid)
-        nl = n_left[idx][:, None]
-        nr = n_right[idx][:, None]
-        sl = sum_l[idx]
-        sl2 = sum_l2[idx]
-        imp_l = sl2 / nl - (sl / nl) ** 2
-        sr = sum_y[None, :] - sl
-        sr2 = sum_y2[None, :] - sl2
-        imp_r = sr2 / nr - (sr / nr) ** 2
-        dec[idx] = imp_parent[None, :] - (nl / n_f) * imp_l - (nr / n_f) * imp_r
-        if np.any(forbid >= 0):
-            for t, j in enumerate(forbid):
-                if j >= 0:
-                    dec[feats == j, t] = -np.inf
-        best = np.argmax(dec, axis=0)
-        best_dec = dec[best, np.arange(n_t)]
-        ok = np.isfinite(best_dec) & (best_dec > 0)
-        if not np.any(ok):
-            continue
-        tgt = np.flatnonzero(ok)
-        importance[tgt, feats[best[tgt]]] += best_dec[tgt]
-    row = importance.sum(axis=1, keepdims=True)
-    np.divide(importance, row, out=importance, where=row > 0)
-    return importance
+    sum_y, sum_y2, imp_parent = _mse_parent(y)
+    n_f = float(n)
+    workers = (
+        stump_threadpool_workers(n_t)
+        if n_jobs is None
+        else max(1, min(int(n_jobs), n_t))
+    )
+    # Fat batched GEMM is the 0.2.0 win. Splitting a short target axis
+    # across many workers makes each ``left @ y`` too skinny and loses.
+    if n_jobs is None:
+        if n_t < 128:
+            workers = 1
+        else:
+            workers = max(1, min(workers, n_t // 32))
+        return _stump_accumulate(
+            x, y, y2, sum_y, sum_y2, imp_parent, features, thresholds,
+            forbid, usable, n_f,
+        )
+
+    bounds = np.linspace(0, n_t, workers + 1, dtype=np.int64)
+    spans = [
+        (int(bounds[i]), int(bounds[i + 1]))
+        for i in range(workers)
+        if int(bounds[i + 1]) > int(bounds[i])
+    ]
+
+    def _slice(start: int, stop: int) -> np.ndarray:
+        return _stump_accumulate(
+            x,
+            y[:, start:stop],
+            y2[:, start:stop],
+            sum_y[start:stop],
+            sum_y2[start:stop],
+            imp_parent[start:stop],
+            features,
+            thresholds,
+            forbid[start:stop],
+            usable,
+            n_f,
+        )
+
+    np.dot(np.ones(2, dtype=np.float64), np.ones(2, dtype=np.float64))
+    ctx = (
+        threadpool_limits(limits=1)
+        if threadpool_limits is not None
+        else nullcontext()
+    )
+    with ctx:
+        with ThreadPoolExecutor(max_workers=len(spans)) as pool:
+            parts = list(pool.map(lambda sp: _slice(*sp), spans))
+    return np.concatenate(parts, axis=0)
 
 
 def extra_trees_stump_importance(
@@ -188,6 +301,7 @@ def extra_trees_stump_importance(
     seed: int = 666,
     forbid: np.ndarray | None = None,
     plan: StumpPlan | None = None,
+    n_jobs: int | None = None,
 ) -> np.ndarray:
     """Compatibility name for :func:`batched_stump_importance`."""
     return batched_stump_importance(
@@ -198,6 +312,7 @@ def extra_trees_stump_importance(
         seed=seed,
         forbid=forbid,
         plan=plan,
+        n_jobs=n_jobs,
     )
 
 

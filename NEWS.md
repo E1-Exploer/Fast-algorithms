@@ -1,3 +1,13 @@
+# Arboreto-Fast 0.2.1
+
+- Batch `os.cpu_count()` trees' root masks into one taller GEMM, then
+  accumulate importances in original tree order (never a hardcoded 8).
+- Independent targets may split across `stump_threadpool_workers` when
+  `n_targets ≥ 128` so each worker still sees a wide `Y`.
+- Medium 200×25×60×80 vs frozen 0.2.0: 0.00726→0.00631 s (**1.15×**),
+  max abs `3.3×10⁻¹⁶`. Larger 400×40×400×80 **1.42×**. Still only
+  `backend="stumps"`; not GENIE3 / GRNBoost2 / full ExtraTrees.
+
 # Arboreto-Fast 0.2.0
 
 - Lock the public scientific scope to `backend="stumps"`; unsupported

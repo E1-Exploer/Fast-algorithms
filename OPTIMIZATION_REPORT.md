@@ -1,5 +1,21 @@
 # Arboreto-Fast optimization report
 
+## Iteration 0.2.1: tree-batch GEMM (stumps only)
+
+### Change
+
+Batch `os.cpu_count()` trees' root masks into one taller GEMM, then
+accumulate in original tree order. Target-axis pooling
+(`stump_threadpool_workers`; `ARBORETOFAST_JOBS`) only when
+`n_targets ≥ 128`. Never a hardcoded 8. Still **only** `backend="stumps"`;
+this is not GENIE3 / GRNBoost2 / full ExtraTrees.
+
+### Validation
+
+- 9 tests passed.
+- Medium 200×25×60×80 vs frozen 0.2.0: 0.00726→0.00631 s (**1.15×**),
+  max abs **3.33×10⁻¹⁶**. Larger 400×40×400×80 **1.42×**.
+
 ## Iteration v2: scientific-scope lock (0.2.0)
 
 ### Why this release

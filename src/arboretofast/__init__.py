@@ -8,6 +8,7 @@ from .et import (
     genie3_et,
     infer_grn,
     make_stump_plan,
+    stump_threadpool_workers,
 )
 
 __all__ = [
@@ -18,5 +19,6 @@ __all__ = [
     "genie3_et",
     "infer_grn",
     "make_stump_plan",
+    "stump_threadpool_workers",
 ]
-__version__ = "0.2.0"
+__version__ = "0.2.1"

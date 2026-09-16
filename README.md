@@ -8,6 +8,8 @@ Batch importance for **shared-plan depth-1 ExtraTrees-style stumps** — handy f
 
 Fix a `StumpPlan` (shared root candidate columns + thresholds), then sweep `X` once and accumulate MSE drop for every target. Self-TF outputs stay suppressed.
 
+**0.2.1**: batch `os.cpu_count()` trees' root masks into one taller GEMM; optional target split when `n_targets ≥ 128`.
+
 ### Numbers (`pytest` 8 passed)
 
 | Check | Result |

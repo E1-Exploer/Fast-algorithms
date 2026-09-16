@@ -123,6 +123,20 @@ def test_shared_plan_matches_independent_target_evaluation():
     np.testing.assert_allclose(batched, scalar, rtol=2e-13, atol=2e-13)
 
 
+def test_target_pool_matches_serial():
+    rng = np.random.default_rng(21)
+    x = rng.normal(size=(90, 12))
+    y = rng.normal(size=(90, 40)) + x[:, [1]]
+    plan = make_stump_plan(x, n_estimators=30, max_features=4, seed=7)
+    serial = batched_stump_importance(x, y, plan=plan, n_jobs=1)
+    pooled = batched_stump_importance(x, y, plan=plan, n_jobs=4)
+    np.testing.assert_array_equal(serial, pooled)
+    from arboretofast import stump_threadpool_workers
+
+    assert stump_threadpool_workers(40) >= 1
+    assert stump_threadpool_workers(40) <= 40
+
+
 def test_explicit_backend_locks_scientific_scope():
     rng = np.random.default_rng(13)
     expression = rng.normal(size=(30, 7))
