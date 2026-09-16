@@ -1,3 +1,12 @@
+# AUCell-Fast 0.2.1
+
+- Bind Numba `prange` to `os.cpu_count()` (`aucell_thread_count`;
+  `AUCELLFAST_NUM_THREADS` overrides). Never a hardcoded 8.
+- NumPy fallback tiles cells on a host-core thread pool. Ranking splits
+  cells once `n_cells ≥ 256`.
+- Medium 800×1000×150×25 kernel vs frozen 0.2.0: max abs `0` (parity
+  within noise on a 2–4 ms kernel).
+
 # AUCell-Fast 0.2.0
 
 - Fuse the padded gather into a Numba parallel kernel so the

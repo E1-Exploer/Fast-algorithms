@@ -1,5 +1,19 @@
 # AUCell-Fast optimization report
 
+## Iteration 0.2.1: host-core Numba / tile pools
+
+### Change
+
+`aucell_thread_count()` / `AUCELLFAST_NUM_THREADS` binds Numba once
+(`_NUMBA_BOUND`). NumPy tiles cells on a host-core pool. Ranking splits
+cells only if `n_cells ≥ 256`. Never a hardcoded 8. Numba remains optional.
+
+### Validation
+
+- 10 tests passed.
+- Kernel 800×1000×150×25 vs frozen 0.2.0: max abs **0** (parity on a
+  2–4 ms kernel).
+
 ## 0.2.0 iteration-v2: fused exact recovery AUC
 
 ### Reference defect (unchanged estimator)

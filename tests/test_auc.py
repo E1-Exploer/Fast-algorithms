@@ -113,3 +113,15 @@ def test_pathological_all_below_and_above_cutoff():
     zero = aucell_from_ranks(ranks[:1], far, auc_threshold=0.05)
     assert float(zero[0, 0]) == 0.0
     assert cutoff >= 1
+
+
+def test_numpy_threadpool_matches_serial_tiles():
+    rng = np.random.default_rng(21)
+    ranks = np.vstack([rng.permutation(80) for _ in range(64)]).astype(np.uint32)
+    genes = [rng.choice(80, size=10, replace=False) for _ in range(18)]
+    a = aucell_from_ranks(ranks, genes, backend="numpy", cell_chunk=5, n_jobs=1)
+    b = aucell_from_ranks(ranks, genes, backend="numpy", cell_chunk=5, n_jobs=None)
+    assert float(np.max(np.abs(a - b))) == 0.0
+    from aucellfast import aucell_thread_count
+
+    assert aucell_thread_count() >= 1

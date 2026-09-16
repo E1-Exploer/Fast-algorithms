@@ -22,14 +22,52 @@ fallback when Numba is unavailable.
 
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+
 import numpy as np
 
 try:
-    from numba import njit, prange
+    from numba import njit, prange, set_num_threads
 
     _HAS_NUMBA = True
 except ImportError:  # pragma: no cover - exercised when numba missing
     _HAS_NUMBA = False
+    set_num_threads = None  # type: ignore[assignment]
+
+try:
+    from threadpoolctl import threadpool_limits
+except ImportError:  # pragma: no cover
+    threadpool_limits = None
+
+
+def aucell_thread_count() -> int:
+    """Host logical cores for Numba / NumPy AUCell workers.
+
+    Never a hardcoded 8. ``AUCELLFAST_NUM_THREADS`` overrides.
+    """
+    raw = os.environ.get("AUCELLFAST_NUM_THREADS")
+    if raw is not None and raw != "":
+        try:
+            host = int(raw)
+        except (TypeError, ValueError):
+            host = os.cpu_count() or 1
+    else:
+        host = os.cpu_count() or 1
+    return max(1, int(host))
+
+
+_NUMBA_BOUND = False
+
+
+def _bind_numba_threads() -> int:
+    global _NUMBA_BOUND
+    n = aucell_thread_count()
+    if _HAS_NUMBA and set_num_threads is not None and not _NUMBA_BOUND:
+        set_num_threads(n)
+        _NUMBA_BOUND = True
+    return n
 
 
 def derive_rank_cutoff(auc_threshold: float, n_genes: int) -> int:
@@ -46,11 +84,17 @@ def derive_rank_cutoff(auc_threshold: float, n_genes: int) -> int:
     return cutoff
 
 
-def rank_expression(expression: np.ndarray, *, seed: int | None = None) -> np.ndarray:
+def rank_expression(
+    expression: np.ndarray,
+    *,
+    seed: int | None = None,
+    n_jobs: int | None = None,
+) -> np.ndarray:
     """0-based descending ranks, ``method='first'`` after a column shuffle.
 
     ``expression`` is cells × genes. Uses ``RandomState`` so the shuffle
     matches pandas ``DataFrame.sample(..., random_state=seed)``.
+    Independent cell rows are ranked on ``os.cpu_count()`` workers.
     """
     expr = np.asarray(expression, dtype=np.float64)
     if expr.ndim != 2:
@@ -62,10 +106,31 @@ def rank_expression(expression: np.ndarray, *, seed: int | None = None) -> np.nd
     else:
         perm = np.random.RandomState(int(seed)).permutation(n_genes)
         work = expr[:, perm]
-    order = np.argsort(-work, axis=1, kind="stable")
+    workers = aucell_thread_count() if n_jobs is None else max(1, int(n_jobs))
     ranks_shuf = np.empty((n_cells, n_genes), dtype=np.uint32)
     rows = np.arange(n_cells, dtype=np.intp)[:, None]
-    ranks_shuf[rows, order] = np.arange(n_genes, dtype=np.uint32)
+    if workers <= 1 or n_cells < 256:
+        order = np.argsort(-work, axis=1, kind="stable")
+        ranks_shuf[rows, order] = np.arange(n_genes, dtype=np.uint32)
+    else:
+        bounds = np.linspace(0, n_cells, workers + 1, dtype=np.int64)
+
+        def _rank_block(start: int, stop: int) -> None:
+            order = np.argsort(-work[start:stop], axis=1, kind="stable")
+            block_rows = np.arange(stop - start, dtype=np.intp)[:, None]
+            block = np.empty((stop - start, n_genes), dtype=np.uint32)
+            block[block_rows, order] = np.arange(n_genes, dtype=np.uint32)
+            ranks_shuf[start:stop] = block
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = []
+            for i in range(workers):
+                start = int(bounds[i])
+                stop = int(bounds[i + 1])
+                if stop > start:
+                    futs.append(pool.submit(_rank_block, start, stop))
+            for fut in futs:
+                fut.result()
     if seed is None:
         return ranks_shuf
     ranks = np.empty_like(ranks_shuf)
@@ -157,12 +222,14 @@ def _auc_numpy_chunked(
     cutoff: float,
     *,
     cell_chunk: int | None = None,
+    n_jobs: int | None = None,
 ) -> np.ndarray:
     """v1 algebra with optional cell tiling to bound peak gather memory.
 
     Padding slots keep weight 0, so the pad mask used in 0.1.0 is redundant
     once weights are applied. Cells are processed in tiles so the temporary
     ``(chunk, n_reg, max_k)`` array stays within a fixed float64 budget.
+    Independent tiles run on ``os.cpu_count()`` workers.
     """
     n_cells = ranks.shape[0]
     n_reg, max_k = idx.shape
@@ -177,12 +244,31 @@ def _auc_numpy_chunked(
     denom = (float(cutoff) + 1.0) * wgt.sum(axis=1)
     auc = np.zeros((n_cells, n_reg), dtype=np.float64)
     good = denom > 0
-    for start in range(0, n_cells, cell_chunk):
+    starts = list(range(0, n_cells, cell_chunk))
+    workers = aucell_thread_count() if n_jobs is None else max(1, int(n_jobs))
+    workers = max(1, min(workers, len(starts)))
+
+    def _tile(start: int) -> None:
         stop = min(start + cell_chunk, n_cells)
         gathered = ranks[start:stop][:, safe].astype(np.float64, copy=False)
         contrib = np.maximum(float(cutoff) - gathered, 0.0)
         raw = np.einsum("crk,rk->cr", contrib, wgt, optimize=True)
         auc[start:stop, good] = raw[:, good] / denom[good]
+
+    if workers <= 1:
+        for start in starts:
+            _tile(start)
+        return auc
+    ctx = (
+        threadpool_limits(limits=1)
+        if threadpool_limits is not None
+        else nullcontext()
+    )
+    with ctx:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = [pool.submit(_tile, start) for start in starts]
+            for fut in futs:
+                fut.result()
     return auc
 
 
@@ -196,6 +282,7 @@ def aucell_from_ranks(
     min_overlap: float = 0.80,
     backend: str = "auto",
     cell_chunk: int | None = None,
+    n_jobs: int | None = None,
 ) -> np.ndarray:
     """AUCell matrix ``(n_cells, n_regulons)`` from a rank matrix.
 
@@ -229,6 +316,7 @@ def aucell_from_ranks(
         raise RuntimeError("backend='numba' requested but Numba is unavailable")
 
     if use_numba:
+        _bind_numba_threads()
         denom = (float(cutoff) + 1.0) * wgt.sum(axis=1)
         auc = np.zeros((n_cells, n_reg), dtype=np.float64)
         _auc_fused_kernel(
@@ -241,7 +329,12 @@ def aucell_from_ranks(
         )
     else:
         auc = _auc_numpy_chunked(
-            ranks, idx, wgt, float(cutoff), cell_chunk=cell_chunk
+            ranks,
+            idx,
+            wgt,
+            float(cutoff),
+            cell_chunk=cell_chunk,
+            n_jobs=n_jobs,
         )
     return _apply_min_overlap(auc, n_present, n_signature_genes, min_overlap)
 
@@ -257,9 +350,10 @@ def aucell(
     min_overlap: float = 0.80,
     backend: str = "auto",
     cell_chunk: int | None = None,
+    n_jobs: int | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Rank cells then score regulons. Returns ``(ranks, auc)``."""
-    ranks = rank_expression(expression, seed=seed)
+    ranks = rank_expression(expression, seed=seed, n_jobs=n_jobs)
     auc = aucell_from_ranks(
         ranks,
         gene_indices,
@@ -269,5 +363,6 @@ def aucell(
         min_overlap=min_overlap,
         backend=backend,
         cell_chunk=cell_chunk,
+        n_jobs=n_jobs,
     )
     return ranks, auc

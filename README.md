@@ -14,8 +14,9 @@ AUC = Σ_g w_g · max(cutoff − rank, 0) / ((cutoff+1) · Σ w)
 |---|---|
 | 0.1.0 | Closed-form formula + padded gather (bye-bye cell loops) |
 | 0.2.0 | Numba fused kernel — **no** materialized `(C×R×K)` gather; NumPy chunked fallback |
+| 0.2.1 | Bind Numba `prange` and NumPy cell tiles to `os.cpu_count()` (never a hardcoded 8) |
 
-### Numbers (`pytest` 9 passed)
+### Numbers (`pytest` 10 passed)
 
 | Scale | v1 kernel | v2 kernel | ctxcore | v1→v2 | ctx→v2 |
 |---|---:|---:|---:|---:|---:|
