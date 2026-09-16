@@ -1,5 +1,66 @@
 # scTenifoldNet-Fast optimization report
 
+## Iteration v3: host-core `make_networks` (0.3.1)
+
+### Amdahl audit
+
+After cached structured manifold (0.3.0), a 1000-gene × 500-cell × 10-net
+official-default slice spends almost all Fast time in `makeNetworks`.
+Single secular PCR is ~0.15 s; ten sequential nets are ~1.4–1.7 s.
+CP-ALS (rank 3, converges in ~6 iters) is ~0.10 s. Manifold `d=30` is
+~0.54 s. `dRegulation` is ~0.02 s.
+
+The remaining secular bisection is elementwise NumPy (GIL released, not
+a BLAS GEMM). Splitting **one** 1000-gene batch across `os.cpu_count()`
+workers made it **slower** (0.41×): smaller SIMD tiles plus pool
+overhead. That path stays available as `n_jobs>1` but is **not** the
+default.
+
+Newton / safeguarded secular PCR was **not** revisited.
+
+### Exact rewrite
+
+- `make_networks` draws every cell-index replicate first (same RNG
+  sequence as a serial loop), then runs pcNet on
+  `min(n_net, os.cpu_count())` threads. Never a hardcoded 8.
+- Each worker pins BLAS to 1 via `threadpoolctl` so ten concurrent
+  `eigh` calls do not oversubscribe OpenBLAS (unlimited 10-way pool
+  was 0.30×). GPU `auto` is disabled inside that pool (torch LAPACK
+  lazy-init is not thread-safe); `backend="gpu"` stays serial.
+- Inner secular stays the 0.3.0 vectorized kernel.
+- MASS Box–Cox profile likelihood is the same grid / first-max, now
+  broadcast on λ.
+
+### Validation
+
+- 19 tests passed (`PYTHONPATH=src`).
+- Serial vs threaded 10-net 1000×500: max abs **6.79×10⁻¹¹**
+  (BLAS 16-thread serial vs BLAS-1 workers).
+- Box–Cox λ matches the 0.3.0 Python loop exactly.
+- Cached manifold / secular-vs-direct tests unchanged.
+
+### Fair benchmark
+
+Host 16 logical cores, OMP bound to `os.cpu_count()`, seed 7,
+1000 genes × 500 cells, 10 nets, `q=0.95`, secular backend:
+
+| Workload | 0.3.0 serial nets | 0.3.1 host-core nets | Result |
+|---|---:|---:|---:|
+| 10-net pcNet | 1.515 s | 1.097 s | **1.38×** |
+| 10-net max abs | — | 6.79×10⁻¹¹ | tight |
+
+Raw numbers: `benchmarks/iteration_v031_results.txt`.
+
+Official CRAN scTenifoldNet 1.4 `pcNet(..., useRcpp=TRUE)` on this box:
+80×40 0.099 s; 400×200 11.47 s; **1000×500 187 s per net**. Twenty
+official nets (X+Y, `nc_nNet=10`) at 1000 genes are ~3.7 ks, so the
+Windows pack caps Medium/Large so the official arm can finish.
+
+Live official-vs-Fast 1.4 pipeline (qc=FALSE, official defaults, 16
+cores): 400 genes × 500 cells × 10 nets — official **364 s**, Fast
+**1.21 s** (**302×**). First pcNet max-abs **7.9×10⁻¹¹**; CP tensors
+match at `nDecimal=1` (max-abs **0**).
+
 ## Iteration v2: cached structured manifold (0.3.0)
 
 ### Amdahl audit

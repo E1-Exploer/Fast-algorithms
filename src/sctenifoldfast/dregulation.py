@@ -44,20 +44,19 @@ def boxcox_lambda_mass(
     log_y = np.log(values)
     gm = float(np.exp(np.mean(log_y)))
     n = values.size
-    best_ll = -np.inf
-    best_lambda = None
-    for lam in grid:
-        transformed = (np.power(values, lam) - 1.0) / lam
-        transformed = transformed / (gm ** (lam - 1.0))
-        centered = transformed - transformed.mean()
-        rss = float(np.dot(centered, centered))
-        if rss <= 0.0 or not np.isfinite(rss):
-            continue
-        loglik = -0.5 * n * np.log(rss / n)
-        if loglik > best_ll:
-            best_ll = loglik
-            best_lambda = float(lam)
-    return best_lambda
+    # Same MASS grid arithmetic as the 0.3.0 Python loop, broadcast on λ.
+    # argmax matches the old strict-`>` first-max on unique linspace knots.
+    powered = np.power(values[:, None], grid[None, :])
+    transformed = (powered - 1.0) / grid[None, :]
+    transformed = transformed / (gm ** (grid[None, :] - 1.0))
+    centered = transformed - transformed.mean(axis=0)
+    rss = np.sum(centered * centered, axis=0)
+    valid = (rss > 0.0) & np.isfinite(rss)
+    loglik = np.full(grid.shape, -np.inf, dtype=np.float64)
+    loglik[valid] = -0.5 * n * np.log(rss[valid] / n)
+    if not np.any(np.isfinite(loglik)):
+        return None
+    return float(grid[int(np.argmax(loglik))])
 
 
 def _bh_adjust(p_values: np.ndarray) -> np.ndarray:

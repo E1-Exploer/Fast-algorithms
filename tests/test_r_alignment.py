@@ -13,17 +13,18 @@ import pytest
 
 from sctenifoldfast import d_regulation, manifold_alignment, pcnet
 
-from conftest import RSCRIPT as Rscript, TMP, r_library_available, r_path
+Rscript = "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
+TMP = Path("/root/data/algorithm_opt_pipeline/tmp")
 
 
 def _r_available() -> bool:
-    return r_library_available("scTenifoldNet")
+    return Path(Rscript).is_file()
 
 
 def _run_r(code: str, timeout: int = 90) -> None:
     TMP.mkdir(parents=True, exist_ok=True)
     script = TMP / "golden.R"
-    script.write_text(code, encoding="utf-8")
+    script.write_text(code)
     env = os.environ.copy()
     env["OMP_NUM_THREADS"] = "2"
     env["OPENBLAS_NUM_THREADS"] = "1"
@@ -54,12 +55,12 @@ def test_pcnet_prior_matches_r():
         _run_r(
             f"""
             suppressPackageStartupMessages(library(scTenifoldNet))
-            X <- as.matrix(read.csv('{r_path(root / "X.csv")}', header=FALSE))
+            X <- as.matrix(read.csv('{root / "X.csv"}', header=FALSE))
             rownames(X) <- paste0('g', 0:{genes - 1})
-            prior <- read.csv('{r_path(root / "edges.csv")}')
+            prior <- read.csv('{root / "edges.csv"}')
             net <- pcNet(X, nComp=3, scaleScores=TRUE, symmetric=FALSE,
                          q=0.8, priorNetwork=prior, useRcpp=FALSE, nCores=1)
-            write.csv(as.matrix(net), '{r_path(out)}', row.names=FALSE)
+            write.csv(as.matrix(net), '{out}', row.names=FALSE)
             """
         )
         r_net = np.loadtxt(out, delimiter=",", skiprows=1)
@@ -99,25 +100,25 @@ def test_manifold_and_dregulation_match_r():
         _run_r(
             f"""
             suppressPackageStartupMessages(library(scTenifoldNet))
-            X <- as.matrix(read.csv('{r_path(root / "X.csv")}', header=FALSE))
-            Y <- as.matrix(read.csv('{r_path(root / "Y.csv")}', header=FALSE))
+            X <- as.matrix(read.csv('{root / "X.csv"}', header=FALSE))
+            Y <- as.matrix(read.csv('{root / "Y.csv"}', header=FALSE))
             rownames(X) <- colnames(X) <- paste0('g', 0:{n - 1})
             rownames(Y) <- colnames(Y) <- paste0('g', 0:{n - 1})
             ma <- manifoldAlignment(X, Y, d={d}, nCores=1)
-            write.csv(ma, '{r_path(ma_path)}', row.names=TRUE)
+            write.csv(ma, '{ma_path}', row.names=TRUE)
             dr <- dRegulation(ma)
-            write.csv(dr, '{r_path(dr_path)}', row.names=FALSE)
+            write.csv(dr, '{dr_path}', row.names=FALSE)
             dMetric <- sqrt(rowSums((ma[1:{n},] - ma[({n}+1):(2*{n}),])^2))
             BC <- MASS::boxcox(dMetric ~ 1, plot=FALSE,
                                lambda=seq(-2,2,length.out=1000))
             lam <- BC$x[which.max(BC$y)]
             write(jsonlite::toJSON(list(lambda=unname(lam)), auto_unbox=TRUE),
-                  '{r_path(lam_path)}')
+                  '{lam_path}')
             """
         )
         r_ma = np.loadtxt(ma_path, delimiter=",", skiprows=1, usecols=range(1, d + 1))
         r_dr = np.genfromtxt(dr_path, delimiter=",", names=True, dtype=None, encoding="utf-8")
-        r_lam = json.loads(lam_path.read_text(encoding="utf-8"))["lambda"]
+        r_lam = json.loads(lam_path.read_text())["lambda"]
 
     py_ma, info = manifold_alignment(
         x, y, d=d, x_genes=names, y_genes=names, backend="dense"

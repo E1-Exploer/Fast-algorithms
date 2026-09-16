@@ -12,6 +12,9 @@ are required for principal-component regression.
 
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 from scipy.optimize import brentq
 
@@ -115,7 +118,30 @@ def _root_in_interval(
         return mu
 
 
-def secular_topr_batch(
+def secular_batch_threadpool_workers(n_genes: int) -> int:
+    """Optional gene-axis pool. Default secular path stays serial (0.3.0).
+
+    Splitting one vectorized 1000-gene bisection across cores is slower than
+    one SIMD pass. Host cores are spent on independent ``make_networks``
+    replicates instead. ``n_jobs>1`` remains available for experiments.
+    """
+    n = int(n_genes)
+    if n <= 0:
+        return 0
+    return 1
+
+
+def _gene_spans(n_genes: int, n_jobs: int) -> list[tuple[int, int]]:
+    n_jobs = min(max(1, int(n_jobs)), int(n_genes))
+    bounds = np.linspace(0, int(n_genes), n_jobs + 1, dtype=np.int64)
+    return [
+        (int(bounds[i]), int(bounds[i + 1]))
+        for i in range(n_jobs)
+        if int(bounds[i + 1]) > int(bounds[i])
+    ]
+
+
+def _secular_topr_batch_serial(
     d: np.ndarray,
     Z: np.ndarray,
     n_comp: int,
@@ -123,13 +149,7 @@ def secular_topr_batch(
     newton_iter: int = 40,
     tol: float = 1e-14,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Vectorized secular solve for every column of ``Z``.
-
-    Returns
-    -------
-    mus : (n_comp, n_genes)
-    vecs : (n, n_comp, n_genes)
-    """
+    """0.3.0 vectorized secular solve (one gene axis, no thread pool)."""
     d = np.asarray(d, dtype=np.float64)
     Z = np.asarray(Z, dtype=np.float64)
     n, n_genes = Z.shape
@@ -198,4 +218,54 @@ def secular_topr_batch(
             v[:, bad] = 0.0
             v[i, bad] = 1.0
         vecs[:, i, :] = v
+    return mus, vecs
+
+
+def secular_topr_batch(
+    d: np.ndarray,
+    Z: np.ndarray,
+    n_comp: int,
+    *,
+    newton_iter: int = 40,
+    tol: float = 1e-14,
+    n_jobs: int | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Vectorized secular solve for every column of ``Z``.
+
+    Each gene is independent. When ``n_jobs`` is omitted the gene axis is
+    split across ``os.cpu_count()`` workers (see
+    ``secular_batch_threadpool_workers``). Chunk results are concatenated
+    in original gene order; per-gene arithmetic is the 0.3.0 kernel.
+
+    Returns
+    -------
+    mus : (n_comp, n_genes)
+    vecs : (n, n_comp, n_genes)
+    """
+    d = np.asarray(d, dtype=np.float64)
+    Z = np.ascontiguousarray(Z, dtype=np.float64)
+    n, n_genes = Z.shape
+    if n_comp < 1 or n_comp > n:
+        raise ValueError("n_comp must be in 1..n")
+    if n_jobs is None:
+        workers = 1
+    else:
+        workers = max(1, min(int(n_jobs), int(n_genes))) if n_genes else 1
+    if workers <= 1:
+        return _secular_topr_batch_serial(
+            d, Z, n_comp, newton_iter=newton_iter, tol=tol
+        )
+
+    spans = _gene_spans(n_genes, workers)
+
+    def _chunk(span: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
+        start, stop = span
+        return _secular_topr_batch_serial(
+            d, Z[:, start:stop], n_comp, newton_iter=newton_iter, tol=tol
+        )
+
+    with ThreadPoolExecutor(max_workers=len(spans)) as pool:
+        parts = list(pool.map(_chunk, spans))
+    mus = np.concatenate([part[0] for part in parts], axis=1)
+    vecs = np.concatenate([part[1] for part in parts], axis=2)
     return mus, vecs

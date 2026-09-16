@@ -151,14 +151,19 @@ def pcr_coefficients_loo(X: np.ndarray, n_comp: int) -> np.ndarray:
     return coefficients
 
 
-def pcr_coefficients_secular(X: np.ndarray, n_comp: int) -> np.ndarray:
+def pcr_coefficients_secular(
+    X: np.ndarray,
+    n_comp: int,
+    *,
+    n_jobs: int | None = None,
+) -> np.ndarray:
     """One eigendecomposition of G, then secular rank-1 downdates."""
     gram = X @ X.T
     values, basis = np.linalg.eigh(gram)
     values = values[::-1].copy()
     basis = np.ascontiguousarray(basis[:, ::-1])
     coordinates = basis.T @ X
-    mus, vecs = secular_topr_batch(values, coordinates, n_comp)
+    mus, vecs = secular_topr_batch(values, coordinates, n_comp, n_jobs=n_jobs)
     # vecs: (n, r, g) in the eigenbasis of G
     # U_k = Q V_k ; alpha_k = (V_k^T z_k) / mu_k
     alpha = np.einsum("nrk,nk->rk", vecs, coordinates) / mus
@@ -208,6 +213,7 @@ def select_pcnet_backend(
     n_samples: int,
     n_genes: int,
     n_comp: int,
+    allow_gpu: bool = True,
 ) -> str:
     requested = str(backend).lower()
     if requested not in {"auto", "direct", "loo", "secular", "gpu"}:
@@ -219,8 +225,17 @@ def select_pcnet_backend(
     # Secular wins when many genes share one small cell-space Gram.
     if n_genes >= 2 * n_samples and n_samples >= 16:
         return "secular"
-    if cuda_available() and n_samples <= 800 and n_genes >= 64:
+    if (
+        allow_gpu
+        and cuda_available()
+        and n_samples <= 800
+        and n_genes >= 64
+    ):
         return "gpu"
+    # Official nCells=500: one 500×500 eigh + secular beats 400 leave-one
+    # eigensolves, and avoids a ThreadPool×CUDA lazy-init race.
+    if n_samples >= 16 and n_samples <= 800 and n_genes * n_samples >= 20_000:
+        return "secular"
     if n_genes * n_samples >= 20_000:
         return "loo"
     return "direct"
@@ -238,6 +253,8 @@ def pcnet(
     gene_names: np.ndarray | None = None,
     gpu_chunk: int = 32,
     device: str | int = "cuda",
+    n_jobs: int | None = None,
+    allow_gpu: bool = True,
 ) -> tuple[np.ndarray, str]:
     """scTenifoldNet-equivalent principal-component network.
 
@@ -269,13 +286,16 @@ def pcnet(
         n_samples=standardized.shape[0],
         n_genes=standardized.shape[1],
         n_comp=int(n_comp),
+        allow_gpu=bool(allow_gpu),
     )
     if selected == "direct":
         coefficients = pcr_coefficients_direct(standardized, int(n_comp))
     elif selected == "loo":
         coefficients = pcr_coefficients_loo(standardized, int(n_comp))
     elif selected == "secular":
-        coefficients = pcr_coefficients_secular(standardized, int(n_comp))
+        coefficients = pcr_coefficients_secular(
+            standardized, int(n_comp), n_jobs=n_jobs
+        )
     else:
         coefficients = pcr_coefficients_gpu(
             standardized, int(n_comp), chunk=gpu_chunk, device=device

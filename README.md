@@ -13,6 +13,8 @@ Exact-equivalent speedups for [scTenifoldNet](https://github.com/cailab-tamu/scT
 | prior | — | Same quantile soft-recovery as 1.4 |
 | Manifold | Materialize 2n×2n (the +1 densifies it) | Structured matvec; **0.3.0** caches degrees; `auto` uses structured for n≥64 |
 
+**0.3.1**: `make_networks` runs independent pcNets on `os.cpu_count()` workers (do not gene-chunk a single bisection by default).
+
 ### Numbers
 
 | Scene | Figure |

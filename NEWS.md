@@ -1,3 +1,20 @@
+# scTenifoldNet-Fast 0.3.1
+
+- After cached manifold (0.3.0), Amdahl on the official working point
+  (~1000 genes × 500 cells, 10 nets) is ``makeNetworks``: ten independent
+  secular pcNets. Gene-chunking one bisection is slower than one SIMD
+  pass (measured 0.41×); do not do that by default.
+- ``make_networks`` pre-draws cell indices then runs nets on
+  ``os.cpu_count()`` workers (``make_networks_threadpool_workers``).
+  Each worker pins BLAS to 1 (``threadpoolctl``) so ten secular
+  PCR replicates do not oversubscribe OpenBLAS. Never a hardcoded 8.
+- Vectorize MASS Box–Cox profile likelihood (same grid / first-max).
+- Add ``sc_tenifold_net`` matching 1.4 (``nc_q`` → pcNet quantile
+  ``1-nc_q``, CPM, symmetrized tensors).
+- Serial-vs-threaded networks max-abs ``6.79e-11``; Box–Cox matches the old loop.
+- Threaded ``make_networks`` disables ``auto`` GPU (torch LAPACK
+  lazy-init is not thread-safe). ``backend="gpu"`` stays serial.
+
 # scTenifoldNet-Fast 0.3.0
 
 - Cache joint-Laplacian degree terms (`X.sum(0)+n+μ`, `Y.sum(0)+n+μ`)
