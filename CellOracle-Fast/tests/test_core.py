@@ -1,0 +1,159 @@
+import numpy as np
+import pandas as pd
+import pytest
+from scipy.stats import ttest_1samp
+
+from celloraclefast import (
+    bagging_ridge_cpu,
+    bagging_ridge_cpu_many,
+    bagging_ridge_gpu,
+    bagging_ridge_gpu_many,
+    cuda_available,
+    stats_from_coefficients,
+)
+
+
+@pytest.mark.skipif(not cuda_available(), reason="CUDA unavailable")
+@pytest.mark.parametrize("dtype,tolerance", [(np.float32, 2e-5), (np.float64, 1e-10)])
+def test_gpu_matches_sklearn(dtype, tolerance):
+    rng = np.random.RandomState(4)
+    X = rng.normal(size=(211, 13)).astype(dtype)
+    y = rng.normal(size=211).astype(dtype)
+    names = [f"tf{i}" for i in range(X.shape[1])]
+
+    reference = bagging_ridge_cpu(
+        X, y, feature_names=names, n_estimators=31, alpha=1, n_jobs=1
+    )
+    observed = bagging_ridge_gpu(
+        X,
+        y,
+        feature_names=names,
+        n_estimators=31,
+        alpha=1,
+        bag_batch_size=7,
+    )
+
+    assert list(observed.columns) == list(reference.columns)
+    np.testing.assert_allclose(
+        observed.to_numpy(),
+        reference.to_numpy(),
+        atol=tolerance,
+        rtol=tolerance,
+        equal_nan=True,
+    )
+    reference_stats = stats_from_coefficients(reference)
+    observed_stats = stats_from_coefficients(observed)
+    np.testing.assert_allclose(
+        observed_stats.to_numpy(),
+        reference_stats.to_numpy(),
+        atol=tolerance * 10,
+        rtol=tolerance * 10,
+        equal_nan=True,
+    )
+
+
+@pytest.mark.skipif(not cuda_available(), reason="CUDA unavailable")
+def test_gpu_result_is_chunk_invariant():
+    rng = np.random.RandomState(7)
+    X = rng.normal(size=(101, 9)).astype(np.float32)
+    y = rng.normal(size=101).astype(np.float32)
+    one = bagging_ridge_gpu(X, y, n_estimators=23, bag_batch_size=1)
+    many = bagging_ridge_gpu(X, y, n_estimators=23, bag_batch_size=11)
+    np.testing.assert_array_equal(np.isnan(one), np.isnan(many))
+    np.testing.assert_allclose(one, many, atol=2e-6, rtol=2e-6, equal_nan=True)
+
+
+@pytest.mark.skipif(not cuda_available(), reason="CUDA unavailable")
+def test_multi_target_gpu_matches_individual_calls():
+    rng = np.random.RandomState(18)
+    matrices = [rng.normal(size=(151, 12)).astype(np.float32) for _ in range(3)]
+    responses = [rng.normal(size=151).astype(np.float32) for _ in range(3)]
+    names = [[f"tf{t}_{j}" for j in range(12)] for t in range(3)]
+    expected = [
+        bagging_ridge_gpu(
+            X,
+            y,
+            feature_names=feature_names,
+            n_estimators=19,
+            bag_batch_size=5,
+        )
+        for X, y, feature_names in zip(matrices, responses, names, strict=True)
+    ]
+    observed = bagging_ridge_gpu_many(
+        matrices,
+        responses,
+        feature_names=names,
+        n_estimators=19,
+        bag_batch_size=5,
+        target_batch_size=2,
+    )
+    for left, right in zip(expected, observed, strict=True):
+        assert list(left.columns) == list(right.columns)
+        np.testing.assert_allclose(left, right, atol=2e-6, rtol=2e-6, equal_nan=True)
+
+
+def test_cpu_many_matches_serial_cpu():
+    rng = np.random.RandomState(11)
+    matrices = [rng.normal(size=(71, 9)).astype(np.float32) for _ in range(6)]
+    responses = [rng.normal(size=71).astype(np.float32) for _ in range(6)]
+    names = [[f"tf{t}_{j}" for j in range(9)] for t in range(6)]
+    serial = [
+        bagging_ridge_cpu(X, y, feature_names=nm, n_estimators=13, n_jobs=1)
+        for X, y, nm in zip(matrices, responses, names, strict=True)
+    ]
+    for jobs in (-1, 4):
+        observed = bagging_ridge_cpu_many(
+            matrices, responses, feature_names=names, n_estimators=13, n_jobs=jobs
+        )
+        for left, right in zip(serial, observed, strict=True):
+            assert list(left.columns) == list(right.columns)
+            np.testing.assert_array_equal(left.to_numpy(), right.to_numpy())
+
+
+def test_cpu_handles_single_predictor():
+    rng = np.random.RandomState(8)
+    X = rng.normal(size=(50, 1)).astype(np.float32)
+    y = rng.normal(size=50).astype(np.float32)
+    result = bagging_ridge_cpu(X, y, n_estimators=5, n_jobs=1)
+    assert result.shape == (5, 1)
+    assert np.isfinite(result.to_numpy()).all()
+
+
+@pytest.mark.parametrize("dtype,tolerance", [(np.float32, 2e-5), (np.float64, 1e-12)])
+def test_vectorized_stats_matches_column_reference(dtype, tolerance):
+    rng = np.random.RandomState(23)
+    values = rng.normal(size=(200, 40)).astype(dtype)
+    values[rng.random_sample(values.shape) < 0.2] = np.nan
+    frame = pd.DataFrame(values, columns=[f"tf{i}" for i in range(values.shape[1])])
+    observed = stats_from_coefficients(frame)
+    mean = frame.mean()
+    pvalue = frame.apply(lambda x: ttest_1samp(x.dropna(), 0)[1])
+    expected = pd.DataFrame(
+        {
+            "coef_mean": mean,
+            "coef_abs": mean.abs(),
+            "p": pvalue,
+            "-logp": -np.log10(pvalue.fillna(1)),
+        }
+    )
+    np.testing.assert_allclose(
+        observed.to_numpy(),
+        expected.to_numpy(),
+        atol=tolerance,
+        rtol=tolerance,
+    )
+
+
+def test_vectorized_stats_degenerate_columns():
+    frame = pd.DataFrame(
+        {
+            "single": [np.nan, 2.0, np.nan],
+            "zeros": [0.0, 0.0, 0.0],
+            "mixed": [1.0, -1.0, np.nan],
+        }
+    )
+    observed = stats_from_coefficients(frame)
+    assert observed.loc["single", "coef_mean"] == 2.0
+    assert observed.loc["single", "p"] == 1.0
+    assert observed.loc["zeros", "p"] == 1.0
+    assert observed.loc["mixed", "p"] == 1.0
