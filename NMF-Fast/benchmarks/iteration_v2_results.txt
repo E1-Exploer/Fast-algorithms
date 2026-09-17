@@ -1,0 +1,35 @@
+Environment: AMD EPYC, OMP_NUM_THREADS=8, OPENBLAS_NUM_THREADS=1
+Python: /root/data/conda_envs/NMU_Doctor_F_py312/bin/python
+R: NMF 0.28
+Seed: 7; one warm-up; 3 measured runs; statistic: median
+
+400x200x15
+full runs: 0.011480, 0.011407, 0.011423 s; median 0.011423 s
+exact runs: 0.003413, 0.003413, 0.003392 s; median 0.003413 s
+approx median: 0.002225 s
+R runs: 0.012, 0.011, 0.011 s; median 0.011 s
+full/exact: 3.35x; R/exact: 3.22x
+max_abs(exact-full): 5.073e-13
+
+1000x400x20
+full runs: 0.063527, 0.063292, 0.063202 s; median 0.063292 s
+exact runs: 0.012527, 0.012535, 0.012679 s; median 0.012535 s
+approx median: 0.006597 s
+R runs: 0.083, 0.082, 0.082 s; median 0.082 s
+full/exact: 5.05x; R/exact: 6.54x
+max_abs(exact-full): 3.582e-13
+
+2000x800x20
+full runs: 0.404294, 0.403270, 0.398286 s; median 0.403270 s
+exact runs: 0.079931, 0.066864, 0.066990 s; median 0.066990 s
+approx median: 0.021366 s
+R runs: 0.478, 0.473, 0.475 s; median 0.475 s
+full/exact: 6.02x; R/exact: 7.09x
+max_abs(exact-full): 2.807e-13
+max abs exact vs R on shared input: W 8.607e-13; H 9.698e-13
+
+Fresh process, 2000x800x20 (3 runs)
+full wall: 0.80, 0.65, 0.69 s; median 0.69 s
+full peak RSS: 141688, 141736, 141728 KiB; median 141728 KiB
+exact wall: 0.37, 0.40, 0.34 s; median 0.37 s
+exact peak RSS: 85556, 85748, 85740 KiB; median 85740 KiB
