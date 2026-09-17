@@ -2,7 +2,7 @@
 
 Monorepo of exact-equivalent acceleration packages previously published as separate GitHub repositories under [`E1-Exploer`](https://github.com/E1-Exploer). Each subdirectory is still a standalone installable package with its own history.
 
-Original single-package remotes are unchanged. This repo is the combined checkout.
+The old single-package remotes (`*-Fast`) are **archived**. Use this repository for clones, issues, and installs.
 
 ## Packages
 
