@@ -1,8 +1,6 @@
 # Fast-algorithms
 
-Monorepo of exact-equivalent acceleration packages previously published as separate GitHub repositories under [`E1-Exploer`](https://github.com/E1-Exploer). Each subdirectory is still a standalone installable package with its own history.
-
-The old single-package remotes (`*-Fast`) are **archived**. Use this repository for clones, issues, and installs.
+Monorepo of exact-equivalent acceleration packages under [`E1-Exploer`](https://github.com/E1-Exploer). Each subdirectory is a standalone installable package with its own history.
 
 ## Packages
 
