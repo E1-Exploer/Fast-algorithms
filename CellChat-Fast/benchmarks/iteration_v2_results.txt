@@ -1,0 +1,34 @@
+CellChat-Fast iteration-v2 benchmark
+Date: 2026-08-30
+Python: /root/data/conda_envs/NMU_Doctor_F_py312/bin/python
+Threads: OMP=8, OPENBLAS=1, MKL=1
+Seed: 21
+Workload: 100 bootstraps x 500 LR pairs x 20 clusters, float64
+
+Warm, identical inputs in one process, 7 runs:
+v1 full cube:
+  0.204025664 0.203497292 0.222107369 0.197357136
+  0.193749566 0.198986366 0.189635164
+  median 0.198986366 s
+v2 tiled reduction:
+  0.103192160 0.104374701 0.112808907 0.119389697
+  0.119800251 0.109563961 0.107007527
+  median 0.109563961 s
+speedup: 1.816x
+max absolute probability/p-value error: 0
+
+Separate cold processes, /usr/bin/time:
+v1 wall: 0.44 0.61 0.44 s; median 0.44 s
+v1 peak RSS: 683992 683916 683948 KiB; median 683948 KiB
+v2 wall: 0.38 0.37 0.33 s; median 0.37 s
+v2 peak RSS: 98260 98004 97800 KiB; median 98004 KiB
+peak RSS reduction: 85.7%
+
+Full pipeline (cluster triMeans + bootstrap probability):
+1000 genes x 1000 cells x 20 clusters x 500 LR x 100 bootstraps
+v1 cold wall: 4.09 4.04 4.06 s; median 4.06 s
+v1 peak RSS: 687768 687504 687760 KiB; median 687760 KiB
+v2 cold wall: 4.06 3.99 3.89 s; median 3.99 s
+v2 peak RSS: 103268 103440 103336 KiB; median 103336 KiB
+full-pipeline peak RSS reduction: 85.0%
+output p-value sums: both 100024.8
