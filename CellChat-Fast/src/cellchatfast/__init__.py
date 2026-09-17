@@ -51,4 +51,4 @@ __all__ = [
     "spatial_kernel",
     "tri_mean",
 ]
-__version__ = "0.3.1"
+__version__ = "0.3.2"

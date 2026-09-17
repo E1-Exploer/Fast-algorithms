@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -19,8 +21,8 @@ from cellchatfast import (
     spatial_kernel,
 )
 
-Rscript = "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
-TMP = Path("/root/data/algorithm_opt_pipeline/tmp")
+Rscript = os.environ.get("CELLCHATFAST_RSCRIPT") or shutil.which("Rscript") or "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
+TMP = Path(os.environ.get("CELLCHATFAST_TEST_TMP", str(Path(tempfile.gettempdir()) / "cellchatfast-tests")))
 
 
 def _run_r(code: str, timeout: int = 90, script_name: str | None = None) -> str:

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -10,8 +12,8 @@ import pytest
 
 from cellchatfast.r_rng import RGenerator, replicate_sample_int
 
-Rscript = "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
-TMP = Path("/root/data/algorithm_opt_pipeline/tmp")
+Rscript = os.environ.get("CELLCHATFAST_RSCRIPT") or shutil.which("Rscript") or "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
+TMP = Path(os.environ.get("CELLCHATFAST_TEST_TMP", str(Path(tempfile.gettempdir()) / "cellchatfast-tests")))
 
 
 def _run_r(code: str) -> None:
@@ -141,3 +143,46 @@ def test_cluster_means_matches_mask_loop_equal_and_unequal():
     obs_old, boot_old, _ = _cluster_means_mask_loop(data_eq, equal, n_boot=5, seed=21)
     assert float(np.max(np.abs(obs_new - obs_old))) <= 1e-12
     assert float(np.max(np.abs(boot_new - boot_old))) <= 1e-12
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+@pytest.mark.parametrize("n_cells", [60, 61])
+def test_workspace_tiling_preserves_quantiles_and_input(monkeypatch, workers, n_cells):
+    from cellchatfast import cluster_means
+
+    monkeypatch.setenv("CELLCHATFAST_BOOT_WORKERS", str(workers))
+    rng = np.random.default_rng(19)
+    data = rng.integers(0, 20, size=(57, n_cells)).astype(float)
+    data[:, ::3] = 0
+    data.setflags(write=False)
+    labels = np.arange(n_cells) % 4
+    reference = _cluster_means_mask_loop(data, labels, n_boot=7, seed=1)
+    # Force both gene and bootstrap boundaries, including unequal groups.
+    for memory_mb in (0.003, 128.0):
+        actual = cluster_means(data, labels, n_boot=7, seed=1,
+                               working_memory_mb=memory_mb)
+        for expected, result in zip(reference, actual):
+            np.testing.assert_array_equal(result, expected)
+
+
+def test_simple_gene_prefilter_keeps_duplicate_lookup_and_outputs(monkeypatch):
+    from cellchatfast import bootstrap_pvalues, commun_prob_simple
+
+    monkeypatch.setenv("CELLCHATFAST_BOOT_WORKERS", "2")
+    rng = np.random.default_rng(23)
+    data = rng.integers(0, 30, size=(15, 41)).astype(float)[:, ::-1]
+    original = data.copy()
+    labels = np.arange(41) % 4
+    names = np.array([f"g{i}" for i in range(15)])
+    names[12] = "g2"  # Existing APIs resolve duplicate names to the last row.
+    ligands = np.array(["g2", "g5", "g2"])
+    receptors = np.array(["g7", "g1", "g7"])
+    obs, boot, clusters = _cluster_means_mask_loop(data, labels, n_boot=7, seed=1)
+    expected = bootstrap_pvalues(obs[[12, 5, 12]], obs[[7, 1, 7]],
+                                 boot[:, [12, 5, 12]], boot[:, [7, 1, 7]])
+    actual = commun_prob_simple(data, labels, ligands, receptors, names,
+                                n_boot=7, seed=1, working_memory_mb=0.002)
+    np.testing.assert_array_equal(actual.prob, expected[0])
+    np.testing.assert_array_equal(actual.pval, expected[1])
+    np.testing.assert_array_equal(actual.cluster_names, clusters)
+    np.testing.assert_array_equal(data, original)

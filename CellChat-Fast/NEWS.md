@@ -1,3 +1,28 @@
+# CellChat-Fast 0.3.2
+
+- Probability entry points select the required ligand, receptor, complex and
+  cofactor gene rows before permutation summaries. Expression scaling is not
+  changed; inputs keep their existing normalization.
+- Cluster summaries partition owned gather buffers in place, tile both genes
+  and permutations, and write directly into disjoint preallocated outputs.
+  `working_memory_mb=128.0` shares a workspace budget across workers instead of
+  allocating the same budget to every worker. Inputs, returned arrays and
+  permutation labels are additional memory; one gene/label vector is the
+  minimum block.
+- Expression plans resolve gene names once and reuse identical ordered
+  subunit reductions within each permutation. Numeric values are never cached
+  across permutations. Bootstrap expression arrays are allocated once.
+- The R random sequence, triMean definition, arithmetic order of subunit
+  reductions and strict bootstrap comparison remain unchanged.
+- R comparison tests discover `Rscript` on PATH or via `CELLCHATFAST_RSCRIPT`;
+  `CELLCHATFAST_TEST_TMP` selects a writable scratch directory. The comparisons
+  themselves are retained.
+- Fixed GSE131907 slices (2,000/10,000 genes, the same 800 cells) completed all
+  14 official/baseline/optimized/ablation runs. Outputs match 0.3.1 exactly;
+  official probability max-abs is 1.39e-17 and p-values match exactly.
+  Full Python/R regression tests: 30 passed, no skips. Single-run timing and
+  whole-process memory measurements are documented in OPTIMIZATION_REPORT.md.
+
 # CellChat-Fast 0.3.1
 
 - Version bump marking the fused-triMean + boot-parallel `cluster_means`

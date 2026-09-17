@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -10,8 +12,8 @@ import pytest
 
 from cellchatfast import bootstrap_pvalues, communication_prob, hill, tri_mean
 
-Rscript = "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
-TMP = Path("/root/data/algorithm_opt_pipeline/tmp")
+Rscript = os.environ.get("CELLCHATFAST_RSCRIPT") or shutil.which("Rscript") or "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
+TMP = Path(os.environ.get("CELLCHATFAST_TEST_TMP", str(Path(tempfile.gettempdir()) / "cellchatfast-tests")))
 
 
 def _run_r(code: str) -> None:
@@ -118,6 +120,16 @@ def test_bootstrap_batch_validation():
         bootstrap_pvalues(lig, lig, boot, boot, boot_batch_size=0)
     with pytest.raises(ValueError, match="equal"):
         bootstrap_pvalues(lig, lig, boot, boot[:, :1])
+
+
+def test_extended_preallocation_keeps_ligand_receptor_shape_check():
+    from cellchatfast import commun_prob
+
+    data = np.arange(32, dtype=float).reshape(4, 8) / 32.0
+    names = np.array(["a", "b", "c", "d"])
+    with pytest.raises(ValueError, match="equal"):
+        commun_prob(data, np.arange(8) % 2, np.array(["a", "b"]),
+                    np.array(["c"]), names, n_boot=2)
 
 
 @pytest.mark.skipif(not Path(Rscript).is_file(), reason="R missing")

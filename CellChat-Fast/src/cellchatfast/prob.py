@@ -25,6 +25,8 @@ from .r_rng import RGenerator
 
 # CellChat triMean: mean(quantile(x, c(0.25, 0.5, 0.5, 0.75))).
 _TRI_PROBS = (0.25, 0.5, 0.5, 0.75)
+# Quantile interpolation needs several arrays in addition to its four outputs.
+_QUANTILE_WORK_ARRAYS = 32
 
 
 def hill(product: np.ndarray, *, kh: float = 0.5, n: float = 1.0) -> np.ndarray:
@@ -171,69 +173,103 @@ def tri_mean(x: np.ndarray, axis: int = 0) -> np.ndarray:
 
 
 def _tri_mean_axis(arr: np.ndarray, axis: int) -> np.ndarray:
-    """Same estimator as ``tri_mean``, kept as a tight inner helper."""
-    q = np.quantile(arr, _TRI_PROBS, axis=axis)
+    """Quantiles on an owned gather buffer; never called on user data."""
+    q = np.quantile(arr, _TRI_PROBS, axis=axis, overwrite_input=True)
     return np.mean(q, axis=0)
 
 
-def _cluster_trimeans(data: np.ndarray, labels: np.ndarray, n_c: int) -> np.ndarray:
+def _cluster_trimeans(
+    data: np.ndarray,
+    labels: np.ndarray,
+    n_c: int,
+    *,
+    out: np.ndarray | None = None,
+    working_bytes: int = 128 * 1024 * 1024,
+) -> np.ndarray:
     """Fused cluster triMeans without per-cluster boolean-mask copies.
 
     ``data`` is genes × cells. ``labels`` is ``(n_boot, n_cells)`` integer
     codes ``0 .. n_c-1``. Every row must share the same label multiset
     (true for observed labels and for global ``sample.int`` shuffles).
 
-    Returns ``(n_boot, n_g, n_c)``. Cells are gathered once per batch by
-    argsort, then one quantile runs over a contiguous ``(gene, boot,
-    cluster, cell)`` block when sizes are equal, or over each cluster's
-    slice when sizes differ.
+    Returns ``(n_boot, n_g, n_c)``. Gene blocks share one label sort.
+    The gather is an owned copy, so quantiles may partition it in place.
+    ``out`` lets independent workers write disjoint result slices.
     """
     lab = np.asarray(labels, dtype=np.intp)
     if lab.ndim != 2:
         raise ValueError("labels must be (n_boot, n_cells)")
     n_boot, n_cells = lab.shape
     n_g = data.shape[0]
-    if n_boot == 0:
-        return np.empty((0, n_g, n_c), dtype=np.float64)
+    if out is None:
+        out = np.empty((n_boot, n_g, int(n_c)), dtype=np.float64)
+    if n_boot == 0 or n_g == 0:
+        return out
+    if n_cells == 0:
+        out.fill(np.nan)
+        return out
     counts = np.bincount(lab[0], minlength=int(n_c))
     order = np.argsort(lab, axis=1)
-    grouped = data[:, order]
     min_n = int(counts.min()) if counts.size else 0
     max_n = int(counts.max()) if counts.size else 0
-    if min_n == max_n and max_n > 0 and int(counts.size) == int(n_c):
-        block = grouped.reshape(n_g, n_boot, int(n_c), max_n)
-        return np.moveaxis(_tri_mean_axis(block, axis=3), 1, 0)
-    out = np.empty((n_boot, n_g, int(n_c)), dtype=np.float64)
-    start = 0
-    for c in range(int(n_c)):
-        n = int(counts[c]) if c < counts.size else 0
-        if n == 0:
-            out[:, :, c] = np.nan
-            continue
-        sl = grouped[:, :, start : start + n]
-        out[:, :, c] = np.moveaxis(_tri_mean_axis(sl, axis=2), 1, 0)
-        start += n
+    # Include room for the gather and quantile outputs. The public budget
+    # excludes the caller's input, returned arrays and permutation labels.
+    bytes_per_gene = max(1, n_boot * (n_cells + _QUANTILE_WORK_ARRAYS * int(n_c)) * 8)
+    gene_batch = max(1, min(n_g, (int(working_bytes) - order.nbytes) // bytes_per_gene))
+    equal_size = min_n == max_n and max_n > 0 and int(counts.size) == int(n_c)
+    for gene_start in range(0, n_g, gene_batch):
+        gene_stop = min(gene_start + gene_batch, n_g)
+        grouped = data[gene_start:gene_stop, order]
+        if equal_size:
+            block = grouped.reshape(gene_stop - gene_start, n_boot, int(n_c), max_n)
+            out[:, gene_start:gene_stop] = np.moveaxis(_tri_mean_axis(block, axis=3), 1, 0)
+        else:
+            start = 0
+            for c in range(int(n_c)):
+                size = int(counts[c]) if c < counts.size else 0
+                if size == 0:
+                    out[:, gene_start:gene_stop, c] = np.nan
+                    continue
+                sl = grouped[:, :, start : start + size]
+                out[:, gene_start:gene_stop, c] = np.moveaxis(_tri_mean_axis(sl, axis=2), 1, 0)
+                start += size
+        # Do not retain the previous buffer while allocating the next one.
+        if equal_size:
+            del block
+        else:
+            del sl
+        del grouped
     return out
 
 
-def _boot_batch_size(n_g: int, n_cells: int, n_boot: int) -> int:
-    """Keep the gather tile around 64 MiB so Large does not materialize 100 boots."""
-    bytes_per_boot = max(1, int(n_g) * int(n_cells) * 8)
-    return max(1, min(int(n_boot), (64 * 1024 * 1024) // bytes_per_boot))
+def _boot_batch_size(
+    n_g: int, n_cells: int, n_boot: int, *,
+    working_bytes: int = 128 * 1024 * 1024, n_c: int = 0,
+) -> int:
+    """Choose a bootstrap tile within this worker's workspace budget."""
+    bytes_per_boot = max(1, (int(n_g) * (int(n_cells) + _QUANTILE_WORK_ARRAYS * int(n_c))
+                             + int(n_cells)) * 8)
+    return max(1, min(int(n_boot), int(working_bytes) // bytes_per_boot))
 
 
 def _cluster_trimeans_chunked(
-    data: np.ndarray, labels: np.ndarray, n_c: int
+    data: np.ndarray,
+    labels: np.ndarray,
+    n_c: int,
+    *,
+    out: np.ndarray | None = None,
+    working_bytes: int = 128 * 1024 * 1024,
 ) -> np.ndarray:
     n_boot = int(labels.shape[0])
-    batch = _boot_batch_size(data.shape[0], data.shape[1], n_boot)
-    if n_boot <= batch:
-        return _cluster_trimeans(data, labels, n_c)
-    parts = [
-        _cluster_trimeans(data, labels[start : start + batch], n_c)
-        for start in range(0, n_boot, batch)
-    ]
-    return np.concatenate(parts, axis=0)
+    batch = _boot_batch_size(data.shape[0], data.shape[1], n_boot,
+                             working_bytes=working_bytes, n_c=n_c)
+    if out is None:
+        out = np.empty((n_boot, data.shape[0], n_c), dtype=np.float64)
+    for start in range(0, n_boot, batch):
+        stop = min(start + batch, n_boot)
+        _cluster_trimeans(data, labels[start:stop], n_c,
+                          out=out[start:stop], working_bytes=working_bytes)
+    return out
 
 
 def cluster_means_threadpool_workers(n_boot: int) -> int:
@@ -245,7 +281,14 @@ def cluster_means_threadpool_workers(n_boot: int) -> int:
     n_boot_i = int(n_boot)
     if n_boot_i <= 0:
         return 0
-    n_jobs = os.cpu_count() or 1
+    raw = os.environ.get("CELLCHATFAST_BOOT_WORKERS") or os.environ.get("EPAB_FAST_N_JOBS")
+    if raw is not None and raw != "":
+        try:
+            n_jobs = int(raw)
+        except (TypeError, ValueError):
+            n_jobs = os.cpu_count() or 1
+    else:
+        n_jobs = os.cpu_count() or 1
     n_jobs = max(1, int(n_jobs))
     return min(n_jobs, n_boot_i)
 
@@ -256,6 +299,7 @@ def cluster_means(
     *,
     n_boot: int = 100,
     seed: int = 1,
+    working_memory_mb: float = 128.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Observed triMeans and bootstrap label-shuffled triMeans.
 
@@ -275,6 +319,10 @@ def cluster_means(
     All ``sample.int`` draws stay serial (R 4.x MT sequence). Only the
     subsequent triMean work is vectorized and, when useful, threaded
     along the bootstrap axis with ``os.cpu_count()`` workers.
+
+    ``working_memory_mb`` is the shared gather/quantile workspace budget,
+    divided among workers. It excludes inputs, returned arrays and labels;
+    a single gene/label vector is the minimum working block.
     """
     data = np.ascontiguousarray(np.asarray(expression, dtype=np.float64))
     groups = np.asarray(labels)
@@ -282,19 +330,27 @@ def cluster_means(
     inverse = np.asarray(inverse, dtype=np.intp)
     n_c = int(names.size)
     n_g, n_cells = data.shape
-    obs = _cluster_trimeans(data, inverse[None, :], n_c)[0]
+    if not np.isfinite(working_memory_mb) or working_memory_mb <= 0:
+        raise ValueError("working_memory_mb must be positive and finite")
+    working_bytes = max(1, int(float(working_memory_mb) * 1024 * 1024))
+    obs = _cluster_trimeans(data, inverse[None, :], n_c, working_bytes=working_bytes)[0]
     n_boot_i = int(n_boot)
     if n_boot_i < 0:
         raise ValueError("n_boot must be >= 0")
     rng = RGenerator(int(seed))
-    perms = np.empty((n_boot_i, n_cells), dtype=np.int64)
+    boot_labels = np.empty((n_boot_i, n_cells), dtype=np.intp)
     for b in range(n_boot_i):
-        perms[b] = rng.sample_int(n_cells, n_cells)
+        boot_labels[b] = inverse[rng.sample_int(n_cells, n_cells)]
     if n_boot_i == 0:
         return obs, np.empty((0, n_g, n_c), dtype=np.float64), names
-    n_workers = cluster_means_threadpool_workers(n_boot_i)
+    # Avoid multiplying even the minimum one-gene/label workspace by an
+    # unrestricted worker count on large-cell, small-gene inputs.
+    min_worker_bytes = max(1, (3 * n_cells + _QUANTILE_WORK_ARRAYS * n_c) * 8)
+    n_workers = min(cluster_means_threadpool_workers(n_boot_i),
+                    max(1, working_bytes // min_worker_bytes))
+    boot = np.empty((n_boot_i, n_g, n_c), dtype=np.float64)
     if n_workers <= 1:
-        boot = _cluster_trimeans_chunked(data, inverse[perms], n_c)
+        _cluster_trimeans_chunked(data, boot_labels, n_c, out=boot, working_bytes=working_bytes)
         return obs, boot, names
 
     bounds = np.linspace(0, n_boot_i, n_workers + 1, dtype=np.int64)
@@ -304,13 +360,15 @@ def cluster_means(
         if int(bounds[i + 1]) > int(bounds[i])
     ]
 
-    def _boot_span(span: tuple[int, int]) -> np.ndarray:
+    def _boot_span(span: tuple[int, int]) -> None:
         start, stop = span
-        return _cluster_trimeans_chunked(data, inverse[perms[start:stop]], n_c)
+        _cluster_trimeans_chunked(data, boot_labels[start:stop], n_c,
+                                  out=boot[start:stop], working_bytes=working_bytes // n_workers)
 
     with ThreadPoolExecutor(max_workers=len(spans)) as pool:
-        parts = list(pool.map(_boot_span, spans))
-    boot = np.concatenate(parts, axis=0)
+        # Consume all tasks to propagate worker errors; results live in boot.
+        for _ in pool.map(_boot_span, spans):
+            pass
     return obs, boot, names
 
 
@@ -319,6 +377,14 @@ class CommunProb:
     prob: np.ndarray
     pval: np.ndarray
     cluster_names: np.ndarray
+
+
+def _select_expression_rows(expression: np.ndarray, rows: np.ndarray) -> np.ndarray:
+    """Select before float64 conversion; keep a fully used input as a view."""
+    data = np.asarray(expression)
+    if len(rows) == data.shape[0] and np.array_equal(rows, np.arange(data.shape[0])):
+        return data
+    return data[rows]
 
 
 def commun_prob_simple(
@@ -332,13 +398,19 @@ def commun_prob_simple(
     seed: int = 1,
     kh: float = 0.5,
     n: float = 1.0,
+    working_memory_mb: float = 128.0,
 ) -> CommunProb:
     """Simple-path ``computeCommunProb`` (single genes, no spatial/cofactors)."""
     names = [str(g) for g in np.asarray(gene_names)]
     index = {g: i for i, g in enumerate(names)}
     lig_idx = np.array([index[str(g)] for g in ligand_genes], dtype=int)
     rec_idx = np.array([index[str(g)] for g in receptor_genes], dtype=int)
-    obs, boot, clusters = cluster_means(expression, labels, n_boot=n_boot, seed=seed)
+    rows = np.unique(np.concatenate((lig_idx, rec_idx)))
+    lig_idx = np.searchsorted(rows, lig_idx)
+    rec_idx = np.searchsorted(rows, rec_idx)
+    data = _select_expression_rows(expression, rows)
+    obs, boot, clusters = cluster_means(data, labels, n_boot=n_boot, seed=seed,
+                                       working_memory_mb=working_memory_mb)
     prob, pval = bootstrap_pvalues(
         obs[lig_idx],
         obs[rec_idx],
@@ -368,55 +440,47 @@ def commun_prob(
     seed: int = 1,
     kh: float = 0.5,
     n: float = 1.0,
+    working_memory_mb: float = 128.0,
 ) -> CommunProb:
     """Extended ``computeCommunProb`` path: complexes, cofactors, spatial."""
-    from .expr import expr_coreceptor, expr_lr, expr_modulators
+    from .expr import _ExpressionPlan
 
-    names = np.asarray(gene_names)
-    subunits = complex_subunits or {}
-    cofactors = cofactor_genes or {}
-    obs, boot, clusters = cluster_means(expression, labels, n_boot=n_boot, seed=seed)
-
-    def _slice(data):
-        lig = expr_lr(data, names, ligand_genes, subunits)
-        rec = expr_lr(data, names, receptor_genes, subunits)
-        if co_a is not None:
-            rec = rec * expr_coreceptor(data, names, co_a, cofactors)
-        if co_i is not None:
-            rec = rec / expr_coreceptor(data, names, co_i, cofactors)
-        ago = (
-            expr_modulators(data, names, agonists, cofactors, kind="agonist", kh=kh, n=n)
-            if agonists is not None
-            else None
-        )
-        ant = (
-            expr_modulators(data, names, antagonists, cofactors, kind="antagonist", kh=kh, n=n)
-            if antagonists is not None
-            else None
-        )
-        return lig, rec, ago, ant
-
-    lig, rec, ago, ant = _slice(obs)
-    lig_b, rec_b, ago_b, ant_b = [], [], [], []
+    plan = _ExpressionPlan(
+        gene_names, ligand_genes, receptor_genes,
+        complex_subunits=complex_subunits, co_a=co_a, co_i=co_i,
+        agonists=agonists, antagonists=antagonists,
+        cofactor_genes=cofactor_genes, kh=kh, n=n,
+    )
+    data = _select_expression_rows(expression, plan.gene_rows)
+    obs, boot, clusters = cluster_means(data, labels, n_boot=n_boot, seed=seed,
+                                       working_memory_mb=working_memory_mb)
+    lig, rec, ago, ant = plan.evaluate(obs)
+    if boot.shape[0] == 0:
+        raise ValueError("n_boot must be >= 1")
+    lig_b = np.empty((boot.shape[0], *lig.shape), dtype=np.float64)
+    rec_b = np.empty((boot.shape[0], *rec.shape), dtype=np.float64)
+    ago_b = np.empty((boot.shape[0], *ago.shape), dtype=np.float64) if ago is not None else None
+    ant_b = np.empty((boot.shape[0], *ant.shape), dtype=np.float64) if ant is not None else None
     for b in range(boot.shape[0]):
-        lb, rb, ab, nb = _slice(boot[b])
-        lig_b.append(lb)
-        rec_b.append(rb)
-        if ab is not None:
-            ago_b.append(ab)
-        if nb is not None:
-            ant_b.append(nb)
+        lb, rb, ab, nb = plan.evaluate(boot[b])
+        lig_b[b] = lb
+        rec_b[b] = rb
+        if ago_b is not None:
+            ago_b[b] = ab
+        if ant_b is not None:
+            ant_b[b] = nb
+    del boot
     prob, pval = bootstrap_pvalues(
         lig,
         rec,
-        np.stack(lig_b),
-        np.stack(rec_b),
+        lig_b,
+        rec_b,
         kh=kh,
         n=n,
         spatial=spatial,
         agonist_obs=ago,
         antagonist_obs=ant,
-        agonist_boot=np.stack(ago_b) if ago_b else None,
-        antagonist_boot=np.stack(ant_b) if ant_b else None,
+        agonist_boot=ago_b,
+        antagonist_boot=ant_b,
     )
     return CommunProb(prob=prob, pval=pval, cluster_names=clusters)
