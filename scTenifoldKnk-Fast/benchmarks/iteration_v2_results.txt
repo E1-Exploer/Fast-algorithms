@@ -1,0 +1,38 @@
+scTenifoldKnk-Fast iteration-v2 benchmark
+Date: 2026-08-30
+Python: /root/data/conda_envs/NMU_Doctor_F_py312/bin/python
+Threads: OMP=8, OPENBLAS=1, MKL=1
+Seed: 21 (data) / 1 (pipeline)
+
+Single-gene KO, frozen 0.1.0 dense+Net-auto manifold vs 0.2.0 CSR+cached manifold:
+
+SIZE 120x80 nets=5x40
+  wt_err 0.0  ko_err 0.0  man_err 1.43e-14  dist_err 6.45e-16
+  v1 median 0.071926 s
+  v2 median 0.055203 s
+  speedup 1.30x
+
+SIZE 200x100 nets=8x50
+  wt_err 0.0  ko_err 0.0  man_err 9.83e-15  dist_err 8.77e-16
+  v1 median 0.164286 s
+  v2 median 0.104428 s
+  speedup 1.57x
+
+SIZE 300x120 nets=10x60
+  wt_err 0.0  ko_err 0.0  man_err 2.13e-14  dist_err 1.08e-15
+  v1 median 0.203720 s
+  v2 median 0.192769 s
+  speedup 1.06x
+  (Net auto already selects structured at n=300; residual gain is CSR make/tensor.)
+
+MULTI 8 KO @200 genes (same seed / networks semantics):
+  v1 median 1.176301 s
+  v2 median 0.251158 s
+  speedup 4.68x
+
+Cold-process RSS at 300x120 / 10 nets:
+  v1 peak_kb=117860
+  v2 peak_kb=110552
+  reduction 6.2%
+
+Tests: 11 passed.
