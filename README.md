@@ -2,6 +2,19 @@
 
 Exact-equivalent speedups for [scTenifoldNet](https://github.com/cailab-tamu/scTenifoldNet) 1.4: `pcNet`, `priorNetwork`, sparse CP-ALS, manifold alignment, `dRegulation`. Same network math — less waiting on economy SVDs.
 
+## Runtime
+
+| Cells | Genes | Official (published) | Official memory | Local Fast | Local memory |
+|------:|------:|---------------------:|----------------:|-----------:|-------------:|
+| 300 | 1000 | 3.5 min | 0.4 GB | 14.9 s | 0.78 GB |
+| 1000 | 1000 | 4.3 min | 0.4 GB | 15.5 s | 0.81 GB |
+| 1000 | 5000 | 2 h 52 min | 9.2 GB | 175.6 s | 7.76 GB |
+| 2500 | 5000 | 2 h 55 min | 9.5 GB | 146.2 s | 10.40 GB |
+| 5000 | 5000 | 3 h 9 min | 10.1 GB | 189.6 s | 10.08 GB |
+| 5000 | 7500 | 3 h 10 min | 21.8 GB | 189.3 s | 23.95 GB |
+| 7500 | 5000 | 10 h 16 min | 10.6 GB | 122.1 s | 11.54 GB |
+| 7500 | 7500 | 10 h 16 min | 22.6 GB | 182.3 s | 25.00 GB |
+
 ## How we go faster
 
 ### Trick
