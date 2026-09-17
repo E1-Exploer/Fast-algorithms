@@ -1,0 +1,25 @@
+Package: CSOmapR
+Type: Package
+Title: CSOmap-Fast (exact-equivalent CSOmapR)
+Version: 1.4.0
+Date: 2026-08-30
+Authors@R: 
+    person(given = "Jason",
+           family = "Li",
+           role = c("aut", "cre", "cph", "ctb"),
+           email = "lijxug@gmail.com",
+           comment = c(ORCID = "0000-0002-8720-1344"))
+Description: 
+    CSOmap-Fast: exact-equivalent optimization of CSOmapR (GitHub:
+    E1-Exploer/CSOmap-Fast). Keeps affinity / exact t-SNE / significance
+    definitions while adding OpenMP, a fused scratch-free symmetric df=1
+    kernel, optional CUDA FP64 (backend='gpu'), parallel denoise, blocked
+    significance, and optimizer checkpoints. Not a new biological model.
+Encoding: UTF-8
+License: GPL-3
+SystemRequirements: OpenMP, CUDA (>= 11.0) toolkit (optional; auto-detected)
+Imports: MASS, Rcpp (>= 1.0.3), RcppEigen
+LinkingTo: Rcpp, RcppEigen
+LazyData: true
+Suggests: plotly, htmlwidgets
+Config/roxygen2/version: 8.1.0
