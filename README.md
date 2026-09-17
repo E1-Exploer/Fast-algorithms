@@ -1,0 +1,55 @@
+# Fast-algorithms
+
+Monorepo of exact-equivalent acceleration packages previously published as separate GitHub repositories under [`E1-Exploer`](https://github.com/E1-Exploer). Each subdirectory is still a standalone installable package with its own history.
+
+Original single-package remotes are unchanged. This repo is the combined checkout.
+
+## Packages
+
+| Directory | Language | Role |
+|---|---|---|
+| [AUCell-Fast](AUCell-Fast) | Python | Recovery-AUC / pySCENIC-style AUCell |
+| [Arboreto-Fast](Arboreto-Fast) | Python | GRN inference (GENIE3 / GRNBoost-style) |
+| [CellChat-Fast](CellChat-Fast) | Python | Cell–cell communication |
+| [CellOracle-Fast](CellOracle-Fast) | Python | GRN / perturbation |
+| [CSOmap-Fast](CSOmap-Fast) | R / C++ | 3D t-SNE / affinity (package name `CSOmapR`) |
+| [GSVA-Fast](GSVA-Fast) | Python | Gene-set variation analysis |
+| [NMF-Fast](NMF-Fast) | Python | Non-negative matrix factorization |
+| [NicheNet-Fast](NicheNet-Fast) | R + Python | Ligand activity / PPR (`nichenetfast`) |
+| [WGCNA-Fast](WGCNA-Fast) | Python | Weighted gene co-expression |
+| [scTenifoldKnk-Fast](scTenifoldKnk-Fast) | Python | Virtual knockout |
+| [scTenifoldNet-Fast](scTenifoldNet-Fast) | Python | Tensor-based GRN |
+
+Each package has `README.md` and `OPTIMIZATION_REPORT.md` for methods, numbers, and caveats versus the original tools.
+
+## Install one package
+
+Python (from this repo root):
+
+```bash
+python -m pip install -e "./AUCell-Fast"
+```
+
+R:
+
+```r
+# local
+devtools::install_local("CSOmap-Fast")
+devtools::install_local("NicheNet-Fast")
+
+# from GitHub
+remotes::install_github("E1-Exploer/Fast-algorithms", subdir = "CSOmap-Fast")
+remotes::install_github("E1-Exploer/Fast-algorithms", subdir = "NicheNet-Fast")
+```
+
+Do not `pip install .` at the monorepo root — there is no umbrella Python package.
+
+## Layout
+
+```text
+Fast-algorithms/
+  AUCell-Fast/
+  Arboreto-Fast/
+  ...
+  README.md          # this file
+```
