@@ -1,0 +1,7 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^LICENSE$
+^nichenetfast_[0-9.]+\.tar\.gz$
+^nichenetfast\.Rcheck$
+^UPLOAD\.md$
+^\.github$
