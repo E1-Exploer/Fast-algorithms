@@ -1,0 +1,5 @@
+include LICENSE
+include NEWS.md
+include README.md
+include OPTIMIZATION_REPORT.md
+include THIRD_PARTY_NOTICES.md

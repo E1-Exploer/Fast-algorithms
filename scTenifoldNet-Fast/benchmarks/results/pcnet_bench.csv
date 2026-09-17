@@ -1,0 +1,14 @@
+backend,genes,cells,n_comp,seconds,speedup_vs_direct,max_abs_error,notes
+scTenifoldNet_Rcpp,80,40,3,8.644,,6.9e-14,R 1.4 useRcpp=TRUE vs RSpectra
+scTenifoldNet_RSpectra,80,40,3,0.396,1.0,0,R 1.4 useRcpp=FALSE
+fast_direct_vs_Rcpp,80,40,3,,,4.9e-16,Python full SVD vs Rcpp
+fast_secular_vs_RSpectra,80,40,3,,,2.6e-13,Python secular vs RSpectra
+direct_full_svd,400,200,3,18.935,1.0,0,clean run before contention
+loo_eigh,400,200,3,1.603,11.8,8.9e-15,clean run before contention
+secular,400,200,3,0.156,121.5,1.6e-11,clean run; vectorized later 0.536s
+gpu_loo,400,200,3,1.957,9.7,8.4e-15,sequential job after leftovers killed
+scTenifoldNet_Rcpp,400,200,3,10.286,,,R 1.4 sequential job
+scTenifoldNet_RSpectra,400,200,3,1.566,,,R 1.4 sequential job
+secular,1000,500,3,5.844,88.8,1.2e-11,speedup vs loo eigh on same matrix
+loo_eigh,1000,500,3,518.979,1.0,0,same 1000x500 matrix
+gpu_loo,1000,500,3,10.661,,6.7e-16,vs loo; matches prior 10.4s prototype
