@@ -1,3 +1,44 @@
+# scTenifoldNet-Fast 0.3.2
+
+- Convert each completed sparse-output network to CSR within its task.
+- The default pipeline builds and decomposes one condition at a time and
+  releases its intermediate networks before starting the next condition.
+  `keep_networks=True` preserves the dense-network return contract.
+- Bound concurrent pcNet temporary work with `working_memory_mb=4096`;
+  keep the original random draws, backend selection, and BLAS policy.
+- Reuse internal network arrays for scaling, quantile filtering, CP output
+  rounding, and blocked symmetrization. Keep public prior-filter semantics.
+- Cache name sets and reuse already ordered networks in manifold alignment;
+  preserve duplicate-name and reordered-input behavior.
+- Connect the original R golden tests to the existing portable R helper.
+- All five required 2000-gene GSE131907 arms have completed; the complete
+  2000/10000-gene validation remains unfinished. At 2000 genes × 800 cells,
+  official / baseline / current / pool-off complete times are
+  7364.742 / 15.120916 / 13.489374 / 9.278032 s and peak RSS is
+  2.490352 / 1.931067 / 1.355579 / 0.640041 GB. The official arm is reference-ready.
+- The direct-SVD ablation rerun completed in 7914.264135 s at 1.012678656 GB
+  peak RSS. Its final Z max-abs error is 0.00576096380851987, RMSE
+  0.0018180327557371998. All four Python arms fail the unchanged final Z
+  criterion; direct SVD does not fix it. Rounded CP and symmetrized networks
+  match the official outputs exactly; complete pcNet errors remain diagnostic.
+- Saved-output diagnosis of the first four runs attributes the Z discrepancy
+  to tiny manifold-distance residuals for 531 zero-network genes, amplified by the official power
+  transformation. Same-input scoring passes, but the full-pipeline failure
+  remains. No numerical algorithm, fixed input, or final-score rule was changed.
+- Correct the documented applicability of a prior-enabled RSpectra pcNet
+  tolerance: complete no-prior Rcpp network errors are diagnostic. Preserve
+  the original four rows and their separate scope review; the review does
+  not turn the Z failures into passes. The fifth record uses the corrected
+  scope and still fails Z.
+- The 10000-gene official arm recorded `severe_timeout` at `pcNet_X_5`:
+  process time 30235.278245 s, peak RSS 4.650532864 GB, incomplete reference.
+  It does not establish complete accuracy or a speedup ratio.
+- All local experiments are stopped at the user's request. The 10000-gene
+  baseline was interrupted during `tensorDecomposition_X`, with no completed
+  result; this user stop is neither an algorithm failure nor OOM. The other
+  three large-scale arms are unfinished. Preserve all completed results and
+  use [实验计划.md](实验计划.md) for experiments on another machine.
+
 # scTenifoldNet-Fast 0.3.1
 
 - After cached manifold (0.3.0), Amdahl on the official working point

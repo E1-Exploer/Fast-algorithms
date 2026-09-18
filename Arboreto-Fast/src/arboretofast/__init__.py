@@ -21,4 +21,4 @@ __all__ = [
     "make_stump_plan",
     "stump_threadpool_workers",
 ]
-__version__ = "0.2.1"
+__version__ = "0.2.2"

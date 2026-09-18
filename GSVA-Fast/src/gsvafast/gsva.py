@@ -83,7 +83,8 @@ def scale_genes(X: ArrayLike) -> NDArray[np.float64]:
     xc = A - mu
     sd = np.sqrt((xc * xc).sum(axis=1, keepdims=True) / (n - 1))
     sd = np.where(sd == 0.0, 1.0, sd)
-    return xc / sd
+    np.divide(xc, sd, out=xc)
+    return xc
 
 
 def _gather_sets(Z: NDArray[np.float64], idx: NDArray[np.intp], mask: NDArray[np.bool_]) -> NDArray[np.float64]:
@@ -91,31 +92,42 @@ def _gather_sets(Z: NDArray[np.float64], idx: NDArray[np.intp], mask: NDArray[np
     return np.where(mask[:, :, None], gathered, 0.0)
 
 
+def _validate_sets(gene_sets: GeneSets, n_genes: int) -> list[NDArray[np.intp]]:
+    sets = _as_sets(gene_sets)
+    if not sets:
+        raise ValueError("gene_sets must be non-empty")
+    for indices in sets:
+        if np.any(indices >= n_genes):
+            raise ValueError("gene set index exceeds nrow(X)")
+    return sets
+
+
 def plage(X: ArrayLike, gene_sets: GeneSets) -> NDArray[np.float64]:
-    """PLAGE scores: leading right singular vector of each scaled gene-set block.
+    """PLAGE scores from one scaled gene-set block at a time.
 
-    GSVA 2.4 ``rightsingularsvdvectorgset`` calls ``svd(Z[set, ])`` (all
-    singular vectors) and keeps ``v[, 1]``. Here the same vector is the
-    leading eigenvector of the smaller Gram ``Z_s Z_s^T`` (``g × g``), then
-    ``v = Z_s^T u / ||v||``. All sets share one batched GEMM.
-
-    SVD sign is arbitrary; this function matches NumPy's ``eigh`` leading
-    vector. Compare to R after flipping each row so ``⟨v, v_R⟩ ≥ 0``.
+    The leading eigenvector of each gene-set Gram matrix is mapped back
+    to its leading right singular vector, as in the previous implementation.
+    Blocks use their actual lengths: a large gene set no longer pads every
+    other set. Compare to R after aligning the arbitrary sign of each row.
     """
     A = np.asarray(X, dtype=np.float64)
-    sets = _as_sets(gene_sets)
     Z = scale_genes(A)
-    idx, mask, sizes = _pad_sets(sets, Z.shape[0])
-    z_pad = _gather_sets(Z, idx, mask)
-    gram = np.einsum("sgi,ski->sgk", z_pad, z_pad, optimize=True)
-    n_sets, g_max, _n_samples = z_pad.shape
-    u = np.zeros((n_sets, g_max), dtype=np.float64)
+    sets = _validate_sets(gene_sets, Z.shape[0])
+    n_sets = len(sets)
+    scores = np.empty((n_sets, Z.shape[1]), dtype=np.float64)
     workers = gsva_threadpool_workers(n_sets)
 
     def _eigh_one(i: int) -> None:
-        g = int(sizes[i])
-        _, vec = np.linalg.eigh(gram[i, :g, :g])
-        u[i, :g] = vec[:, -1]
+        block = Z[sets[i]]
+        # Retain the same contractions and full eigensolver as 0.2.1.
+        # Only one real-sized gene-set block is materialized per worker.
+        gram = np.einsum("sgi,ski->sgk", block[None], block[None], optimize=True)[0]
+        _, vec = np.linalg.eigh(gram)
+        v = np.einsum("sgn,sg->sn", block[None], vec[:, -1][None], optimize=True)[0]
+        nrm = np.linalg.norm(v)
+        if nrm == 0.0:
+            nrm = 1.0
+        scores[i] = v / nrm
 
     if workers <= 1 or n_sets < 200:
         for i in range(n_sets):
@@ -129,21 +141,18 @@ def plage(X: ArrayLike, gene_sets: GeneSets) -> NDArray[np.float64]:
         with ctx:
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 list(pool.map(_eigh_one, range(n_sets)))
-    v = np.einsum("sgn,sg->sn", z_pad, u, optimize=True)
-    nrm = np.linalg.norm(v, axis=1, keepdims=True)
-    nrm = np.where(nrm == 0.0, 1.0, nrm)
-    return v / nrm
+    return scores
 
 
 def zscore(X: ArrayLike, gene_sets: GeneSets) -> NDArray[np.float64]:
     """GSVA z-score: ``colSums(Z[set, ]) / sqrt(|set|)`` on row-scaled X."""
     A = np.asarray(X, dtype=np.float64)
-    sets = _as_sets(gene_sets)
     Z = scale_genes(A)
-    idx, mask, sizes = _pad_sets(sets, Z.shape[0])
-    z_pad = _gather_sets(Z, idx, mask)
-    totals = z_pad.sum(axis=1)
-    return totals / np.sqrt(sizes.astype(np.float64))[:, None]
+    sets = _validate_sets(gene_sets, Z.shape[0])
+    scores = np.empty((len(sets), Z.shape[1]), dtype=np.float64)
+    for i, indices in enumerate(sets):
+        scores[i] = Z[indices].sum(axis=0) / np.sqrt(float(indices.size))
+    return scores
 
 
 def col_ranks_integer(X: ArrayLike) -> NDArray[np.int64]:
@@ -191,44 +200,85 @@ def _col_ranks_and_desc_order(
     return ranks, order_desc
 
 
+def _ssgsea_sample_chunk(
+    n_genes: int,
+    n_samples: int,
+    max_set_size: int,
+    working_memory_mb: float,
+    sample_chunk: int | None,
+) -> int:
+    """Bound sorting/rank workspace; input and final scores are excluded."""
+    if sample_chunk is not None:
+        if int(sample_chunk) < 1:
+            raise ValueError("sample_chunk must be >= 1")
+        return max(1, min(n_samples, int(sample_chunk)))
+    budget = float(working_memory_mb)
+    if not np.isfinite(budget) or budget <= 0:
+        raise ValueError("working_memory_mb must be finite and > 0")
+    # Conservative allowance for sort permutations, integer ranks, inverse
+    # positions, sorting scratch space, and one real-sized gene-set gather.
+    bytes_per_sample = max(1, 64 * (n_genes + max_set_size))
+    return max(1, min(n_samples, int(budget * 1024**2) // bytes_per_sample))
+
+
+def _ssgsea_block(
+    A: NDArray[np.float64], sets: list[NDArray[np.intp]], alpha: float
+) -> NDArray[np.float64]:
+    n_genes, n_samples = A.shape
+    ranks, order = _col_ranks_and_desc_order(A)
+    pos = np.empty_like(order)
+    pos[order, np.arange(n_samples)] = np.arange(n_genes)[:, None]
+    del order
+    scores = np.empty((len(sets), n_samples), dtype=np.float64)
+    for i, indices in enumerate(sets):
+        # Preserve the previous arithmetic and ascending gene-index reduction
+        # order, without expanding all sets to the longest set's length.
+        w = np.abs(ranks[indices].astype(np.float64, copy=False)) ** alpha
+        term = n_genes - pos[indices]
+        step_in = (w * term).sum(axis=0) / np.maximum(w.sum(axis=0), 1e-300)
+        step_out = (n_genes * (n_genes + 1) / 2.0 - term.sum(axis=0)) / (
+            n_genes - float(indices.size)
+        )
+        scores[i] = step_in - step_out
+    return scores
+
+
 def ssgsea(
     X: ArrayLike,
     gene_sets: GeneSets,
     *,
     alpha: float = 0.25,
     normalize: bool = True,
+    sample_chunk: int | None = None,
+    working_memory_mb: float = 64.0,
 ) -> NDArray[np.float64]:
     """ssGSEA enrichment matching GSVA 2.4 ``.fastRndWalk``.
 
-    GSVA ranks every sample, then ``lapply`` + ``vapply`` walks each
-    gene set. The walk is already closed form
+    Each sample has the same integer average ranks and stable descending
+    order as 0.2.1. Samples are processed in bounded blocks, and each gene
+    set is gathered at its actual size. Range normalization is performed
+    once over the complete score matrix, never separately for each block.
 
-        in  = Σ w_g (n − pos_g + 1) / Σ w_g
-        out = (n(n+1)/2 − Σ (n − pos_g + 1)) / (n − k)
-        w   = |rank|^α
-
-    This implementation gathers all sets at once after one argsort.
+    ``working_memory_mb`` budgets temporary sorting and scoring arrays; it
+    excludes the input and final output and is not a process RSS limit.
+    At least one sample is processed. ``sample_chunk`` overrides this
+    budget; use ``sample_chunk=X.shape[1]`` to disable sample tiling.
     """
     A = np.asarray(X, dtype=np.float64)
-    sets = _as_sets(gene_sets)
+    if A.ndim != 2:
+        raise ValueError("X must be genes × samples")
     n_genes, n_samples = A.shape
-    ranks, order = _col_ranks_and_desc_order(A)
-    weights = np.abs(ranks.astype(np.float64, copy=False)) ** alpha
-    pos = np.empty_like(order)
-    pos[order, np.arange(n_samples)] = np.arange(n_genes)[:, None]
-    idx, mask, sizes = _pad_sets(sets, n_genes)
-    w = weights[idx]
-    p = pos[idx]
-    valid = mask[:, :, None]
-    w = np.where(valid, w, 0.0)
-    term = np.where(valid, (n_genes - p), 0.0)
-    step_in = (w * term).sum(axis=1) / np.maximum(w.sum(axis=1), 1e-300)
-    k = sizes.astype(np.float64)[:, None]
-    step_out = (n_genes * (n_genes + 1) / 2.0 - term.sum(axis=1)) / (n_genes - k)
-    scores = step_in - step_out
+    sets = _validate_sets(gene_sets, n_genes)
+    chunk = _ssgsea_sample_chunk(
+        n_genes, n_samples, max(s.size for s in sets), working_memory_mb, sample_chunk
+    )
+    scores = np.empty((len(sets), n_samples), dtype=np.float64)
+    for start in range(0, n_samples, chunk):
+        stop = min(start + chunk, n_samples)
+        scores[:, start:stop] = _ssgsea_block(A[:, start:stop], sets, alpha)
     if normalize:
         span = float(scores.max() - scores.min())
         if span == 0.0 or not np.isfinite(span):
             raise ValueError("cannot normalize ssGSEA scores")
-        scores = scores / span
+        scores /= span
     return scores

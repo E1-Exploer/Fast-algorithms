@@ -9,6 +9,47 @@ import numpy as np
 Backend = Literal["auto", "direct", "loo", "secular", "gpu"]
 
 
+def _take_rows(array: np.ndarray, indices: np.ndarray) -> np.ndarray:
+    """Reuse an already ordered input, retaining the old C-contiguous layout."""
+    if np.array_equal(indices, np.arange(array.shape[0])):
+        return np.ascontiguousarray(array)
+    return np.ascontiguousarray(array[indices])
+
+
+def _take_square(array: np.ndarray, indices: np.ndarray) -> np.ndarray:
+    if np.array_equal(indices, np.arange(array.shape[0])):
+        return np.ascontiguousarray(array)
+    return np.ascontiguousarray(array[np.ix_(indices, indices)])
+
+
+def _max_abs(array: np.ndarray) -> float:
+    """The same maximum without an array-sized absolute-value temporary."""
+    if array.size == 0:
+        return float(np.max(np.abs(array)))
+    value = 0.0
+    for start in range(0, array.shape[0], 256):
+        value = float(np.maximum(value, np.max(np.abs(array[start:start + 256]))))
+    return value
+
+
+def _symmetrize_owned(array: np.ndarray) -> np.ndarray:
+    """Apply 0.5 * (A + A.T) to an owned array with bounded scratch.
+
+    Evaluate both operand orders before overwriting either block, exactly as
+    the full expression does. This helper must not receive a caller's array.
+    """
+    n = array.shape[0]
+    for i in range(0, n, 256):
+        for j in range(i, n, 256):
+            upper = array[i:i + 256, j:j + 256]
+            lower = array[j:j + 256, i:i + 256]
+            summed = upper + lower.T
+            if i != j:
+                lower[:] = 0.5 * (lower + upper.T)
+            upper[:] = 0.5 * summed
+    return array
+
+
 def cuda_available() -> bool:
     try:
         import torch

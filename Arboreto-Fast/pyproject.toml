@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "arboretofast"
-version = "0.2.1"
+version = "0.2.2"
 description = "Batched depth-1 ExtraTrees-style GRN estimator with os.cpu_count() target pools"
 readme = "README.md"
 requires-python = ">=3.10"

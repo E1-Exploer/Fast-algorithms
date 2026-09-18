@@ -1,3 +1,19 @@
+# GSVA-Fast 0.2.2
+
+- Process ssGSEA samples in bounded blocks and normalize once over the
+  complete score matrix. Preserve integer average ranks and stable ties.
+- Gather real-sized gene sets for PLAGE, z-score and ssGSEA, avoiding the
+  all-set padded three-dimensional arrays. PLAGE keeps the same full
+  eigensolver and existing worker policy.
+- Reuse the owned centered array when scaling genes.
+- Add `ssgsea(..., working_memory_mb=64, sample_chunk=None)`; explicit
+  `sample_chunk` overrides the temporary-workspace budget.
+- Connect optional official-R tests to the existing `RSCRIPT` / `R` /
+  `PATH` discovery helper.
+- Complete 22 controlled GSE131907 comparisons and ablations at 2,000 and
+  10,000 genes; all pass the existing accuracy criterion. At 10,000 genes,
+  ssGSEA is 1.52× faster with 69.9% lower peak RSS than 0.2.1 in this single run.
+
 # GSVA-Fast 0.2.1
 
 - PLAGE per-set `eigh` uses `os.cpu_count()` workers when there are at

@@ -29,6 +29,8 @@ from .utils import (
     cuda_available,
     standardize_like_r,
     validate_counts,
+    _max_abs,
+    _symmetrize_owned,
 )
 
 PostFilter = Literal["none"]
@@ -105,12 +107,33 @@ def _assemble_network(
     network = np.asarray(coefficients, dtype=np.float64)
     np.fill_diagonal(network, 0.0)
     if symmetric:
-        network = 0.5 * (network + network.T)
+        _symmetrize_owned(network)
     if scale_scores:
-        max_abs = float(np.max(np.abs(network)))
+        max_abs = _max_abs(network)
         if np.isfinite(max_abs) and max_abs > 0.0:
-            network = network / max_abs
-    network = apply_prior_soft_constraint(network, prior_mask, q)
+            network /= max_abs
+    # Coefficients are private to pcnet, unlike the public
+    # apply_prior_soft_constraint input. Reuse them after finding the exact
+    # global quantile; only the owned absolute-value buffer is partitioned.
+    if 0.0 < float(q) < 1.0:
+        absolute = np.empty(network.shape, dtype=np.float64, order="C")
+        np.abs(network, out=absolute)
+        threshold = float(np.quantile(absolute, q, overwrite_input=True))
+        del absolute
+        prior_array = (
+            np.asarray(prior_mask, dtype=np.float64) if prior_mask is not None else None
+        )
+        for start in range(0, network.shape[0], 256):
+            block = network[start:start + 256]
+            prior_values = (
+                prior_array[start:start + 256] * block
+                if prior_array is not None else None
+            )
+            np.copyto(block, 0.0, where=np.abs(block) < threshold)
+            if prior_values is not None:
+                block *= prior_values == 0.0
+                block += prior_values
+        np.fill_diagonal(network, 0.0)
     if gene_names is not None:
         network = np.asarray(network)
     return network

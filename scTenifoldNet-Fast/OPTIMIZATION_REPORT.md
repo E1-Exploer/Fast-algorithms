@@ -1,5 +1,168 @@
 # scTenifoldNet-Fast optimization report
 
+## 0.3.2: bounded construction and sparse intermediate networks
+
+The 0.3.1 pipeline retains both conditions' dense network lists before CP
+decomposition. At 10000 genes and the default 10 networks per condition,
+those 20 arrays alone require 16000000000 bytes. The previous
+`make_networks(as_sparse=True)` also waited for all dense outputs before
+converting them. These are allocation calculations, not measured RSS.
+
+Version 0.3.2 converts sparse outputs inside each network task. The default
+pipeline finishes and releases one condition before building the next.
+The public dense-list default and `keep_networks=True` return types remain
+unchanged. CP factors, updates, stopping rules, rounding, and sample indices
+are unchanged.
+
+A shared `working_memory_mb=4096` budget limits simultaneous dense pcNet
+work using an estimate of the coefficient/quantile and cell-space temporary
+arrays. Inputs and retained outputs are outside this estimate, and one job
+is always allowed. It is not a hard RSS limit. Reducing concurrency preserves
+the backend-selection and BLAS policy that the requested concurrency would
+have used, including disabling automatic GPU use for requested net pools.
+
+Scaling, thresholding, rounding, and symmetrization now reuse private arrays.
+The quantile still sees every edge, uses the same interpolation, and only
+partitions an owned absolute-value buffer. Prior restoration retains its
+original multiplication/addition order, including duplicate edge weights.
+The public prior-filter function still retains its prior input semantics.
+
+Gene-name sets are constructed once. An identity index reuses the existing
+C-contiguous matrix; reordered or repeated indices retain the original
+selection behavior. Symmetry checks inspect blocks instead of allocating
+two full temporary matrices. The correspondence-weight reduction is left
+unchanged because a different summation grouping can change floating-point
+results.
+
+New regressions cover allocation lifetime, dense/sparse output contracts,
+budget-limited scheduling, prior restoration, duplicate gene names,
+read-only inputs, and expression-level numerical equality. Original R
+goldens use `RSCRIPT` or PATH through the existing test helper. Test and
+GSE131907 benchmark results are recorded by the shared validation run;
+historical figures below do not establish 0.3.2 performance.
+
+## 0.3.2 GSE131907 checkpoint: all five 2000-gene runs completed
+
+The complete validation is not finished: all five required 2000-gene arms
+have completed, but all four Python arms fail the established final Z criterion.
+Local experiments have now stopped at the user's request; the 10000-gene
+official reference is incomplete after an observed severe timeout. The fixed
+800-cell slice
+is used once: saved labels assign 475 cells to X and 325 to Y. Each condition
+uses 10 networks, 500 replacement-sampled cells per network, 3 PCs, CP rank 3
+with saved R starts, and 30 manifold dimensions. Inputs and parameters are
+shared with the official 1.4 wrapper.
+
+| 2000-gene arm | Complete pipeline (s) | Peak RSS (decimal GB) | Execution | Recorded / historical scope-reviewed status | Z max-abs | Z RMSE |
+|---|---:|---:|---|---|---:|---:|
+| official | 7364.742 | 2.490351616 | OK | OK / OK; reference self-check | 0 | 0 |
+| baseline | 15.1209156243 | 1.931067392 | OK | FAIL / FAIL | 0.007259451217 | 0.002337531589 |
+| fast_all | 13.4893735447 | 1.355579392 | OK | FAIL / FAIL | 0.005938472129 | 0.001554703465 |
+| fast_off_net_pool | 9.2780322097 | 0.640040960 | OK | FAIL / FAIL | 0.005845804777 | 0.001816903367 |
+| fast_off_pcnet_backend | 7914.2641347940 | 1.012678656 | OK | FAIL; corrected collector | 0.005760963809 | 0.001818032756 |
+
+Time excludes loading and observation/output writing; peak RSS includes
+those operations in the fresh process and its descendants. There is one
+completed measurement per arm. The new default reduces observed RSS from
+1.9311 to 1.3556 GB and
+time from 15.1209 to 13.4894 s versus 0.3.1. The pool-off arm is faster and
+uses less memory at this scale; these measurements do not establish a
+universal benefit from parallel networks or a passed full-pipeline result.
+
+All four Python arms have exact official agreement for the rounded CP
+outputs and their symmetrized forms. Full-array manifold, distance, and
+p-value comparisons pass their existing criteria. Z fails the unchanged
+`atol=1e-8, rtol=1e-7` criterion in every Python arm, including the baseline.
+The official row is a complete, readable reference, not an independent
+accuracy test.
+
+The direct-SVD rerun is the fifth formal record. All 20 complete pcNet
+networks have diagnostic max-abs error at most `2.9254376698872875e-14`
+against the official reference. Its manifold, distance, and p-value max-abs
+errors are `1.6639079003510915e-11`, `1.1802191168808207e-14`, and
+`6.759648396581497e-12`, respectively, all within the existing criteria.
+CP converged after 72 updates for X and 18 for Y; output coverage and gene
+order are complete. Its sole validation failure is Z, with max-abs
+`0.00576096380851987` and RMSE `0.0018180327557371998`. Direct SVD therefore
+does not resolve the final Z discrepancy, despite the smaller pcNet errors.
+
+After the first controller and its children stopped, diagnostics used the
+saved outputs without changing the algorithms or formal inputs. Both final
+networks have 531 genes with zero rows and columns. Their official distances
+are about `0.9e-16` to `1.1e-16`, whereas the new default gives about `0.4e-16`
+to `0.8e-16`. Independent eigensolvers produce these rounding residuals.
+The shared Box–Cox grid selects exactly `lambda=0.09409409409409397`; raising
+such tiny distances to that power yields values around `0.031`. The resulting
+centering and scaling amplify the discrepancy into the observed Z errors.
+
+For each of the first four runs' saved distance vectors, Python versus
+official R Z errors are only `6.7e-16` to `4.4e-15`. Complete scoring from the
+same saved
+manifold also passes the original distance, Z, and p-value criteria. Passing
+these component comparisons does not override the failed full-pipeline Z
+comparison. Baseline and current `dregulation.py` are identical; no proposed
+scoring change was adopted, and no distances or nodes were altered.
+
+The original collection used an unsupported transfer of a pcNet `<5e-12`
+threshold from a small prior-enabled RSpectra test to full no-prior Rcpp
+networks. Its inapplicability was documented before any completed run or
+Fast output. The separate scope review retains full network errors as
+diagnostics and preserves original criteria/statuses beside reviewed fields.
+It removes only that pcNet tolerance reason: the first three Python rows
+remain FAIL because Z still exceeds its existing tolerance. The fifth record,
+the completed direct-SVD rerun, was collected under the corrected diagnostic
+pcNet rule and still fails Z. The original four records are not rewritten.
+This is a comparison/reporting correction, not a numerical
+algorithm change or a wider replacement threshold.
+
+The first `fast_off_pcnet_backend` arm was interrupted for diagnosis before
+completion. Its partial output is retained under `interrupted/`; it is FAIL,
+with no complete kernel time, and is neither OOM nor a severe timeout. The
+controller's exit was 143. The four completed rows and original report are
+preserved as `runs.before-resume.jsonl` and `SUMMARY.before-resume.md` in
+the local workspace's `outputs/multi-algorithm-validation/scTenifoldNet/` directory.
+That directory also contains `ATTEMPT1_NOTES.md`,
+`diagnostics/Z_DIAGNOSIS.md`, and the separate `validation-scope-review/` results.
+These local artifacts are not included in the repository; the published
+[results summary](../benchmarks/gse131907/RESULTS.md) records the conclusions.
+
+The resumed suite reused those four completed runs and completed the
+interrupted direct-backend arm's rerun. No production code, tests, data, or
+final-score acceptance tolerance was changed after the diagnosis.
+
+The sixth formal record is the 10000-gene official arm:
+
+| Field | Observed value |
+|---|---|
+| Execution status | `severe_timeout` |
+| Stop reason | `official_same_hotspot_over_two_hours` |
+| Last stage | `pcNet_X_5` |
+| Recorded process time | 30235.27824504208 s |
+| Complete kernel time | Unavailable; the prescribed `wall_s` is `inf` |
+| Peak RSS | 4.650532864 GB |
+| Return code | -9, following the recorded timeout stop |
+| Reference completeness | `manifest.complete=false`; no saved complete arrays or stages |
+
+This is an observed official timeout, not an estimated time or an OOM. The
+runner applies the existing rule of more than 7500 s overall and more than
+7200 s in the same reported hotspot. The incomplete reference cannot support
+a complete 10000-gene accuracy pass or an official/Fast speedup ratio.
+
+The subsequent 10000-gene baseline was stopped at the user's request during
+`tensorDecomposition_X`. `stopped-by-user-20260918.json` records
+`status=stopped_by_user`, no remaining live processes, and preservation of
+completed results. The baseline manifest is incomplete and has no completed
+row in `runs.jsonl`; its partial output remains in its original directory.
+That user interruption is neither an algorithm failure nor OOM. The remaining
+10000-gene new/default and two ablation arms have no completed results.
+
+Local experiments are stopped. The unchanged algorithms and completed
+results are retained; larger experiments will run on another machine using
+[实验计划.md](实验计划.md) and a new output directory. This report does not claim
+final acceptance or a completed 10000-gene comparison.
+
+The measurements below are historical and do not supersede this checkpoint.
+
 ## Iteration v3: host-core `make_networks` (0.3.1)
 
 ### Amdahl audit
@@ -151,7 +314,7 @@ estimator.
 ## Validation
 
 Environment: Python 3.12, NumPy 2.4.6, SciPy 1.16.3, PyTorch 2.9+cu128,
-RTX 4090, scTenifoldNet 1.4.
+scTenifoldNet 1.4.
 
 `pytest -q` in `/root/data/src/sctenifoldfast`: 5 passed.
 

@@ -14,9 +14,9 @@ normalization. Complexity is the same ``O(n³)`` BLAS product, without
 the interpreter/C pair loop and without an extra dense scratch copy
 beyond the product itself.
 
-Version 0.2.1 replaces the remaining Python row walk with chunked
-broadcasts on ``os.cpu_count()`` workers (never a hardcoded 8). Extra
-memory is ``chunk × n``, not another full ``n × n``.
+Version 0.2.2 bounds normalization scratch across all workers. Each block
+retains the previous arithmetic order, including type-2 and suppression
+semantics; the input and dense Gram remain separate owned arrays.
 """
 
 from __future__ import annotations
@@ -39,10 +39,11 @@ TOMDenom = Literal["min", "mean"]
 
 
 def tom_threadpool_workers(n: int) -> int:
-    """Row-chunk workers for the in-place denominator fill.
+    """Worker limit for row-block normalization.
 
     Host logical cores (``os.cpu_count()``), capped so each chunk has at
     least 32 rows. Never a hardcoded 8. ``WGCNAFAST_TOM_JOBS`` overrides.
+    The shared workspace may reduce the number of workers further.
     """
     n_i = int(n)
     if n_i <= 0:
@@ -63,67 +64,96 @@ def _as_adjacency(adj: np.ndarray) -> np.ndarray:
     array = np.array(adj, dtype=np.float64, copy=True, order="C")
     if array.ndim != 2 or array.shape[0] != array.shape[1]:
         raise ValueError("adjacency must be a square matrix")
-    array[np.isnan(array)] = 0.0
+    # Bound the boolean mask even for a large dense adjacency.
+    rows = max(1, 1_048_576 // max(1, array.shape[1]))
+    for start in range(0, array.shape[0], rows):
+        block = array[start:start + rows]
+        block[np.isnan(block)] = 0.0
     np.fill_diagonal(array, 1.0)
     return array
 
 
-def _fill_denom_block(
+def _normalise_block(
+    gram: np.ndarray,
     adjacency: np.ndarray,
     connectivity: np.ndarray,
     tom_denom: str,
     family: str,
+    form2: bool,
+    suppress_zero: bool,
+    suppress_negative: bool,
     start: int,
     stop: int,
 ) -> None:
+    """Write a disjoint output block with the original operation order."""
     rows = adjacency[start:stop]
-    k_block = connectivity[start:stop, None]
+    out = gram[start:stop]
+    k_rows = connectivity[start:stop, None]
     if tom_denom == "min":
-        base = np.minimum(k_block, connectivity)
+        denom = np.minimum(k_rows, connectivity)
     else:
-        base = 0.5 * (k_block + connectivity)
+        denom = np.add(k_rows, connectivity)
+        denom *= 0.5
     if family == "unsigned":
-        np.subtract(base, rows, out=rows)
+        denom -= rows
     else:
-        np.subtract(base, np.abs(rows), out=rows)
+        denom -= np.abs(rows)
+
+    if form2:
+        valid = denom > 1.0
+        denom -= 1.0
+        np.subtract(out, 2.0 * rows, out=out)
+        np.divide(out, denom, out=out, where=valid)
+        np.logical_not(valid, out=valid)
+        out[valid] = 0.0
+        out += rows
+        if family == "signed":
+            np.abs(out, out=out)
+        out *= 0.5
+    else:
+        out -= rows
+        if family == "signed":
+            np.abs(out, out=out)
+        local = np.arange(stop - start)
+        denom[local, np.arange(start, stop)] = 1.0
+        np.divide(out, denom, out=out)
+
+    if family != "unsigned":
+        if suppress_zero:
+            out[rows <= 0.0] = 0.0
+        if family == "signed Nowick" and suppress_negative:
+            out[out < 0.0] = 0.0
 
 
-def _write_denominator_inplace(
-    adjacency: np.ndarray,
-    connectivity: np.ndarray,
-    tom_denom: str,
-    family: str,
-    n_jobs: int | None,
-) -> None:
+def _normalise_chunks(
+    gram, adjacency, connectivity, tom_denom, family, form2,
+    suppress_zero, suppress_negative, n_jobs, working_bytes,
+):
     n = adjacency.shape[0]
-    workers = tom_threadpool_workers(n) if n_jobs is None else max(1, min(int(n_jobs), n))
-    if workers <= 1 or n < 64:
-        _fill_denom_block(adjacency, connectivity, tom_denom, family, 0, n)
+    if not n:
         return
-    bounds = np.linspace(0, n, workers + 1, dtype=np.int64)
-    spans = [
-        (int(bounds[i]), int(bounds[i + 1]))
-        for i in range(workers)
-        if int(bounds[i + 1]) > int(bounds[i])
-    ]
-    if len(spans) <= 1:
-        _fill_denom_block(adjacency, connectivity, tom_denom, family, 0, n)
-        return
-    with ThreadPoolExecutor(max_workers=len(spans)) as pool:
-        futs = [
-            pool.submit(
-                _fill_denom_block,
-                adjacency,
-                connectivity,
-                tom_denom,
-                family,
-                start,
-                stop,
-            )
-            for start, stop in spans
-        ]
-        for fut in futs:
-            fut.result()
+    requested = tom_threadpool_workers(n) if n_jobs is None else max(1, min(int(n_jobs), n))
+    # Denominator, elementwise operands and masks fit within this estimate.
+    # Inputs and final dense output are excluded; one row is the minimum block.
+    bytes_per_row = max(1, n * 32)
+    workers = min(requested, max(1, working_bytes // bytes_per_row))
+    block_rows = max(1, min((n + workers - 1) // workers,
+                            working_bytes // (workers * bytes_per_row)))
+    spans = [(start, min(n, start + block_rows)) for start in range(0, n, block_rows)]
+
+    def run(span):
+        _normalise_block(
+            gram, adjacency, connectivity, tom_denom, family, form2,
+            suppress_zero, suppress_negative, *span,
+        )
+
+    if workers <= 1 or len(spans) <= 1:
+        for span in spans:
+            run(span)
+    else:
+        with ThreadPoolExecutor(max_workers=min(workers, len(spans))) as pool:
+            for _ in pool.map(run, spans):
+                pass
 
 
 def tom_similarity(
@@ -134,8 +164,14 @@ def tom_similarity(
     suppress_tom_for_zero_adjacencies: bool = False,
     suppress_negative_tom: bool = False,
     n_jobs: int | None = None,
+    working_memory_mb: float = 64.0,
 ) -> np.ndarray:
-    """WGCNA-equivalent topological overlap from an adjacency matrix."""
+    """WGCNA-equivalent topological overlap from an adjacency matrix.
+
+    ``working_memory_mb`` is shared normalization scratch in MiB, excluding
+    the input, private adjacency, Gram/output, BLAS workspace and connectivity
+    calculation. One row is the minimum block; it is not a process RSS cap.
+    """
     if tom_type not in {
         "unsigned",
         "signed",
@@ -148,85 +184,23 @@ def tom_similarity(
     if tom_denom not in {"min", "mean"}:
         raise ValueError("tom_denom must be 'min' or 'mean'")
 
+    if not np.isfinite(working_memory_mb) or working_memory_mb <= 0:
+        raise ValueError("working_memory_mb must be positive and finite")
+    working_bytes = max(1, int(float(working_memory_mb) * 1024 * 1024))
     adjacency = _as_adjacency(adj)
-    connectivity = (
-        np.abs(adjacency).sum(axis=0)
-        if np.any(adjacency < 0.0)
-        else adjacency.sum(axis=0)
+    n = adjacency.shape[0]
+    check_rows = max(1, 1_048_576 // max(1, n))
+    has_negative = any(
+        np.any(adjacency[start:start + check_rows] < 0.0)
+        for start in range(0, n, check_rows)
     )
+    connectivity = np.abs(adjacency).sum(axis=0) if has_negative else adjacency.sum(axis=0)
     gram = adjacency @ adjacency.T
-
-    form2 = tom_type.endswith(" 2")
-    family = tom_type.replace(" 2", "")
-
-    reuse_adjacency = (
-        not form2
-        and (family == "unsigned" or not suppress_tom_for_zero_adjacencies)
+    _normalise_chunks(
+        gram, adjacency, connectivity, tom_denom,
+        tom_type.replace(" 2", ""), tom_type.endswith(" 2"),
+        suppress_tom_for_zero_adjacencies, suppress_negative_tom,
+        n_jobs, working_bytes,
     )
-    if reuse_adjacency:
-        # Once the numerator is formed, the private adjacency copy can become
-        # the denominator. Chunked broadcasts replace the 0.2.0 Python row loop.
-        gram -= adjacency
-        if family == "signed":
-            np.abs(gram, out=gram)
-        _write_denominator_inplace(
-            adjacency, connectivity, tom_denom, family, n_jobs
-        )
-        np.fill_diagonal(adjacency, 1.0)
-        np.divide(gram, adjacency, out=gram)
-        if family == "signed Nowick" and suppress_negative_tom:
-            gram[gram < 0.0] = 0.0
-        np.fill_diagonal(gram, 1.0)
-        return gram
-
-    if tom_denom == "min":
-        denom = np.minimum.outer(connectivity, connectivity)
-    else:
-        denom = np.add.outer(connectivity, connectivity)
-        denom *= 0.5
-
-    if family == "unsigned":
-        denom -= adjacency
-        if form2:
-            valid = denom > 1.0
-            denom -= 1.0
-            np.subtract(gram, 2.0 * adjacency, out=gram)
-        else:
-            gram -= adjacency
-    else:
-        denom -= np.abs(adjacency)
-        if form2:
-            valid = denom > 1.0
-            denom -= 1.0
-            np.subtract(gram, 2.0 * adjacency, out=gram)
-        else:
-            gram -= adjacency
-            if family == "signed":
-                np.abs(gram, out=gram)
-
-    if form2:
-        np.divide(gram, denom, out=gram, where=valid)
-        np.logical_not(valid, out=valid)
-        gram[valid] = 0.0
-        gram += adjacency
-        if family == "signed":
-            np.abs(gram, out=gram)
-        gram *= 0.5
-    else:
-        # With diag(A)=1, every off-diagonal denominator is >=1. Only an
-        # isolated diagonal can be zero, and the diagonal is overwritten.
-        np.fill_diagonal(denom, 1.0)
-        np.divide(gram, denom, out=gram)
-
-    if family != "unsigned":
-        if suppress_tom_for_zero_adjacencies:
-            gram[adjacency <= 0.0] = 0.0
-        if family == "signed Nowick" and suppress_negative_tom:
-            gram[gram < 0.0] = 0.0
-
-    if family == "unsigned" and suppress_tom_for_zero_adjacencies:
-        # C only applies this flag on signed / Nowick paths; keep unsigned exact.
-        pass
-
     np.fill_diagonal(gram, 1.0)
     return gram

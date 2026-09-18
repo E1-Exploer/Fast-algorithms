@@ -12,13 +12,13 @@ import numpy as np
 import pytest
 
 from sctenifoldfast import d_regulation, manifold_alignment, pcnet
+from conftest import RSCRIPT, TMP, rscript_available
 
-Rscript = "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
-TMP = Path("/root/data/algorithm_opt_pipeline/tmp")
+Rscript = RSCRIPT
 
 
 def _r_available() -> bool:
-    return Path(Rscript).is_file()
+    return rscript_available()
 
 
 def _run_r(code: str, timeout: int = 90) -> None:

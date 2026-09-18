@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sctenifoldfast"
-version = "0.3.1"
-description = "scTenifoldNet Fast kernels with host-core secular PCR and cached manifold"
+version = "0.3.2"
+description = "scTenifoldNet Fast kernels with bounded network construction and sparse intermediates"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"

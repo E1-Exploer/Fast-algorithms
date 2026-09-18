@@ -10,7 +10,9 @@ import pytest
 
 from gsvafast import col_ranks_integer, plage, scale_genes, ssgsea, zscore
 
-Rscript = os.environ.get("R", "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript")
+from conftest import RSCRIPT
+
+Rscript = RSCRIPT
 
 
 def _r_available() -> bool:

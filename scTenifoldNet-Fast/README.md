@@ -1,8 +1,78 @@
 # scTenifoldNet-Fast
 
-Exact-equivalent speedups for [scTenifoldNet](https://github.com/cailab-tamu/scTenifoldNet) 1.4: `pcNet`, `priorNetwork`, sparse CP-ALS, manifold alignment, `dRegulation`. Same network math — less waiting on economy SVDs.
+Accelerated Python implementations of [scTenifoldNet](https://github.com/cailab-tamu/scTenifoldNet) 1.4: `pcNet`, `priorNetwork`, sparse CP-ALS, manifold alignment, and `dRegulation`. The current complete-pipeline GSE131907 comparison has a final Z-score discrepancy; it does not establish numerical equivalence for the whole workflow.
 
-## Runtime
+## Current version: 0.3.2
+
+The default pipeline stores each thresholded network as CSR immediately,
+finishes CP decomposition for one condition, and releases its networks before
+building the other condition. `keep_networks=True` still returns the original
+dense-network lists. Public `make_networks()` still returns dense arrays by
+default; select `as_sparse=True` to retain only nonzero edges.
+
+`make_networks()` and `sc_tenifold_net()` accept `working_memory_mb=4096`.
+This shared budget limits the estimated temporary memory of simultaneous
+network jobs. It is not a process memory cap: input, retained output arrays,
+and at least one job can exceed it. Requested thread counts remain upper
+bounds. Changing this budget does not change the selected pcNet backend,
+sampling sequence, CP iteration rules, quantile, or output precision.
+
+Internal normalization, filtering, rounding, and symmetrization reuse owned
+arrays. Identically ordered gene names avoid needless network copies. The
+public prior-filter input behavior is unchanged.
+
+## GSE131907 validation: local experiments stopped, Z criterion not met
+
+All five required 2000-gene runs have completed using the fixed 800-cell
+slice, saved resampling indices, and R CP starts. Times cover the complete
+numerical pipeline;
+RSS includes the fresh process's loading and output work. GB is decimal.
+
+| 2000-gene arm | Time (s) | Peak RSS (GB) | Z max-abs versus official | Current result |
+|---|---:|---:|---:|---|
+| Official 1.4 | 7364.742 | 2.490352 | 0, self-check | Reference ready |
+| Baseline 0.3.1 | 15.120916 | 1.931067 | 0.007259451217 | FAIL |
+| Current 0.3.2 | 13.489374 | 1.355579 | 0.005938472129 | FAIL |
+| Current, network pool off | 9.278032 | 0.640041 | 0.005845804777 | FAIL |
+| Current, direct SVD | 7914.264135 | 1.012679 | 0.005760963809 | FAIL |
+
+All four Python runs pass the existing manifold, distance, and p-value
+criteria, and their rounded CP networks match the official outputs exactly.
+Their final Z scores still fail `atol=1e-8, rtol=1e-7`. The separate pcNet
+scope review leaves the first three Python failures in place. The direct-SVD
+run uses the corrected diagnostic pcNet scope and also fails Z; changing the
+pcNet backend did not fix it. These single-run timings and memory measurements
+are observations, not an accepted accuracy result; the pool-off arm is faster
+than the default at this scale.
+
+Diagnostics of the first four runs found 531 genes with zero rows and
+columns in both final networks.
+Independent manifold solvers leave different distances around `1e-16`; the
+official power transformation amplifies these residuals. Python and official
+scoring pass the original criteria when given the same saved distance or
+manifold input, but that does not resolve the full-pipeline Z failure.
+
+The first direct-backend attempt was stopped for diagnosis and retained as
+an incomplete failure. Its rerun has now completed with the same frozen
+algorithm; the original four records remain unchanged. The 10000-gene
+official arm stopped with `severe_timeout` at `pcNet_X_5` after
+30235.278245 s of recorded process time, at 4.650532864 GB peak RSS. Its
+reference output is incomplete, so it supplies no complete accuracy verdict.
+The subsequent 10000-gene baseline was stopped at the user's request during
+`tensorDecomposition_X`; that interruption is neither an algorithm failure
+nor OOM. The other three 10000-gene arms were not completed.
+
+Local experiments are stopped. Larger experiments are deferred to another
+machine under [实验计划.md](实验计划.md); the existing results are preserved.
+Only the documented pcNet criterion scope and reporting were corrected;
+no numerical algorithm, input, or final-score tolerance was changed. See the
+[validation notes](benchmarks/gse131907/README.md) and
+[optimization report](OPTIMIZATION_REPORT.md).
+
+## Historical runtime
+
+The following published/local figures predate 0.3.2; they are not results of
+the current Mac GSE131907 validation.
 
 | Cells | Genes | Official (published) | Official memory | Local Fast | Local memory |
 |------:|------:|---------------------:|----------------:|-----------:|-------------:|
@@ -26,9 +96,12 @@ Exact-equivalent speedups for [scTenifoldNet](https://github.com/cailab-tamu/scT
 | prior | — | Same quantile soft-recovery as 1.4 |
 | Manifold | Materialize 2n×2n (the +1 densifies it) | Structured matvec; **0.3.0** caches degrees; `auto` uses structured for n≥64 |
 
-**0.3.1**: `make_networks` runs independent pcNets on `os.cpu_count()` workers (do not gene-chunk a single bisection by default).
+**0.3.2**: `make_networks` uses up to `os.cpu_count()` workers subject to the shared working-memory budget (do not gene-chunk a single bisection by default).
 
-### Numbers
+### Historical kernel measurements
+
+These measurements and the test count below predate 0.3.2. They do not
+establish the outcome of the current complete-pipeline validation.
 
 | Scene | Figure |
 |---|---|
@@ -63,6 +136,10 @@ python -m pytest
 ```
 
 Optional GPU: CUDA-capable `torch`. Optional R goldens: `Rscript` on `PATH` or `RSCRIPT`, plus scTenifoldNet.
+
+For a local R installation, set `RSCRIPT` to its executable. R tests now use
+the existing portable test helper; missing R remains a skip, not a successful
+official comparison. `ALGORITHM_OPT_TMP` selects the temporary test directory.
 
 ## Usage
 

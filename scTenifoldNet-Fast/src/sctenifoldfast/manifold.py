@@ -25,6 +25,8 @@ import numpy as np
 from scipy.linalg import eig as dense_eig
 from scipy.sparse.linalg import LinearOperator, eigs, eigsh
 
+from .utils import _take_square
+
 ManifoldBackend = Literal["auto", "structured", "dense"]
 
 
@@ -139,10 +141,12 @@ def _select_vectors(
 
 
 def _is_symmetric_pair(x: np.ndarray, y: np.ndarray, tol: float = 1e-12) -> bool:
-    return (
-        float(np.max(np.abs(x - x.T))) <= tol
-        and float(np.max(np.abs(y - y.T))) <= tol
-    )
+    for matrix in (x, y):
+        for start in range(0, matrix.shape[0], 256):
+            block = matrix[start:start + 256] - matrix.T[start:start + 256]
+            if not np.all(np.abs(block) <= tol):
+                return False
+    return True
 
 
 def _eigs_structured(x: np.ndarray, y: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray]:
@@ -194,14 +198,15 @@ def manifold_alignment(
     x_arr, x_names = _as_square(x, None if x_genes is None else np.asarray(x_genes))
     y_arr, y_names = _as_square(y, None if y_genes is None else np.asarray(y_genes))
     x_lookup = {str(name): i for i, name in enumerate(x_names)}
-    shared = [str(name) for name in x_names if str(name) in {str(g) for g in y_names}]
+    y_name_set = {str(g) for g in y_names}
+    shared = [str(name) for name in x_names if str(name) in y_name_set]
     if not shared:
         raise ValueError("X and Y have no shared gene names")
     y_lookup = {str(name): i for i, name in enumerate(y_names)}
     x_idx = np.array([x_lookup[g] for g in shared], dtype=int)
     y_idx = np.array([y_lookup[g] for g in shared], dtype=int)
-    x_sub = np.ascontiguousarray(x_arr[np.ix_(x_idx, x_idx)], dtype=np.float64)
-    y_sub = np.ascontiguousarray(y_arr[np.ix_(y_idx, y_idx)], dtype=np.float64)
+    x_sub = _take_square(x_arr, x_idx)
+    y_sub = _take_square(y_arr, y_idx)
     n = x_sub.shape[0]
     if int(d) < 1:
         raise ValueError("d must be >= 1")

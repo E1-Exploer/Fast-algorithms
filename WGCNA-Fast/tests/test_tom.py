@@ -7,8 +7,7 @@ import pytest
 
 from wgcnafast import tom_similarity
 
-Rscript = "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
-TMP = Path("/root/data/algorithm_opt_pipeline/tmp")
+from conftest import RSCRIPT as Rscript, TMP
 
 
 def _random_adj(n=24, seed=3, signed=False):
@@ -145,6 +144,44 @@ def test_isolated_nodes_and_zero_denominators():
         tom_similarity(adjacency, tom_type="unsigned 2"),
         _tom_v1(adjacency, tom_type="unsigned 2"),
     )
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+@pytest.mark.parametrize("tom_denom", ["min", "mean"])
+@pytest.mark.parametrize("tom_type", [
+    "unsigned", "signed", "signed Nowick", "unsigned 2", "signed 2", "signed Nowick 2",
+])
+def test_shared_scratch_tiles_preserve_all_families(workers, tom_denom, tom_type):
+    adjacency = _random_adj(67, seed=12, signed=True)[::-1, ::-1]
+    adjacency[np.abs(adjacency) < 0.1] = 0.0
+    adjacency[4, 9] = np.nan
+    original = adjacency.copy()
+    adjacency.setflags(write=False)
+    for suppress in (False, True):
+        options = dict(tom_type=tom_type, tom_denom=tom_denom,
+                       suppress_tom_for_zero_adjacencies=suppress,
+                       suppress_negative_tom=suppress)
+        expected = _tom_v1(adjacency, **options)
+        actual = tom_similarity(adjacency, n_jobs=workers,
+                                working_memory_mb=0.005, **options)
+        np.testing.assert_array_equal(actual, expected)
+    np.testing.assert_array_equal(adjacency, original)
+
+
+def test_normalization_blocks_share_memory_budget(monkeypatch):
+    from wgcnafast import tom as module
+
+    lengths = []
+    original = module._normalise_block
+
+    def record(*args):
+        lengths.append(args[-1] - args[-2])
+        return original(*args)
+
+    monkeypatch.setattr(module, "_normalise_block", record)
+    tom_similarity(_random_adj(100), n_jobs=2, working_memory_mb=0.04)
+    assert max(lengths) <= int(0.04 * 1024 * 1024) // (2 * 100 * 32)
+    assert sum(lengths) == 100
 
 
 @pytest.mark.skipif(not Path(Rscript).is_file(), reason="R WGCNA missing")

@@ -7,7 +7,7 @@ Monorepo of exact-equivalent acceleration packages under [`E1-Exploer`](https://
 | Directory | Language | Role |
 |---|---|---|
 | [AUCell-Fast](AUCell-Fast) | Python | Recovery-AUC / pySCENIC-style AUCell |
-| [Arboreto-Fast](Arboreto-Fast) | Python | GRN inference (GENIE3 / GRNBoost-style) |
+| [Arboreto-Fast](Arboreto-Fast) | Python | Shared-plan depth-1 stump importance (limited GRN kernel) |
 | [CellChat-Fast](CellChat-Fast) | Python | Cell–cell communication |
 | [CellOracle-Fast](CellOracle-Fast) | Python | GRN / perturbation |
 | [CSOmap-Fast](CSOmap-Fast) | R / C++ | 3D t-SNE / affinity (package name `CSOmapR`) |
@@ -19,6 +19,11 @@ Monorepo of exact-equivalent acceleration packages under [`E1-Exploer`](https://
 | [scTenifoldNet-Fast](scTenifoldNet-Fast) | Python | Tensor-based GRN |
 
 Each package has `README.md` and `OPTIMIZATION_REPORT.md` for methods, numbers, and caveats versus the original tools.
+
+The [GSE131907 results summary](benchmarks/gse131907/RESULTS.md) records the
+latest WGCNA, GSVA, Arboreto and scTenifoldNet changes and validation status.
+This update includes code, tests, experiment scripts and summaries; raw data
+and generated experiment arrays remain outside the repository.
 
 ## Install one package
 

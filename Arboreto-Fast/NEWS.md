@@ -1,3 +1,36 @@
+# Arboreto-Fast 0.2.2
+
+- Fix default target scheduling: large target sets now use the selected
+  worker count, including the `ARBORETOFAST_JOBS` override.
+- Prepare candidate masks, left/right counts, and valid-split flags once
+  per tree block and share them read-only across target workers.
+- Reuse one thread pool and accumulate into disjoint rows of one output
+  array, avoiding per-worker outputs followed by a full concatenation.
+- Center each response and compute the equivalent MSE decrease from the
+  difference between child means. This removes the squared-response matrix
+  product and avoids subtracting nearly equal variance terms.
+- Recompute rounding-sensitive candidate comparisons with the original
+  scalar `np.var` calculation, in candidate order and using strict `>`.
+  Recompute selected weights when large-offset mean rounding can matter.
+  These changes correct earlier floating-point choices without changing
+  the shared plan, estimator, or forbidden-feature rules.
+- Use the original scalar `np.var` evaluator as the sole accuracy reference.
+  Retain the independent sum/sumsq evaluator and frozen Fast 0.2.1 as
+  diagnostics, including their complementary-split rounding differences.
+  Preserve the first GSE131907 attempt and reuse its saved inputs and plan
+  in a separate second attempt. Scope remains shared-plan depth-1 stumps only.
+
+- Complete the second fixed-input GSE131907 attempt: 14 requested runs
+  executed; the new implementation and both performance ablations pass the
+  original scalar criterion. New max-abs errors are 5.83e-15/2.31e-14 for
+  2000/10000 targets. Frozen 0.2.1 and the old-numerics ablation still fail;
+  all first-attempt evidence remains preserved.
+- In single runs, 10000-target kernel time changes from 1.053765 to
+  0.466735 s (2.26×), and peak RSS from 0.3054 to 0.2576 GB (-15.7%).
+  The pool helps at 10000 targets but is slower than one worker at 2000.
+  The precision-off arm restores the whole old arithmetic path; it is not
+  an isolated measurement of fallback cost.
+
 # Arboreto-Fast 0.2.1
 
 - Batch `os.cpu_count()` trees' root masks into one taller GEMM, then

@@ -17,6 +17,8 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import sparse
 
+from .utils import _max_abs
+
 
 @dataclass(frozen=True)
 class CPResult:
@@ -128,9 +130,9 @@ def cp_als_sparse(
     else:
         raise ValueError("reconstruct must be 'mean' or 'full_mean'")
 
-    scale = float(np.max(np.abs(network)))
+    scale = _max_abs(network)
     if np.isfinite(scale) and scale > 0.0:
-        network = network / scale
+        network /= scale
     norm_percent = (1.0 - (residual / tnsr_norm)) * 100.0 if tnsr_norm else 100.0
     return CPResult(
         lambdas=lambdas,
@@ -163,4 +165,4 @@ def tensor_decomposition_fast(
         seed=seed,
         reconstruct="mean",
     )
-    return np.round(result.network, int(n_decimal))
+    return np.round(result.network, int(n_decimal), out=result.network)

@@ -1,3 +1,16 @@
+# WGCNA-Fast 0.2.2
+
+- Normalize all TOM families in bounded row blocks, including type-2 and
+  suppression paths. Workers share `working_memory_mb=64.0` MiB of scratch
+  instead of simultaneously building full-size denominator temporaries.
+- Preserve the original GEMM, connectivity reduction and elementwise operation
+  order. Input matrices, including read-only and noncontiguous inputs, remain
+  unchanged.
+- Bound NaN and negative-value scan masks, and connect the existing official R
+  tests to the portable `RSCRIPT`/`R`/PATH discovery helper.
+- Inputs, the private adjacency, final Gram, BLAS and connectivity workspace
+  are outside the normalization budget; one row is the minimum block.
+
 # WGCNA-Fast 0.2.1
 
 - Replace the remaining Python row walk that filled `min(k_i,k_j)-A_ij`

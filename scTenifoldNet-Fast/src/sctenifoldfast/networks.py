@@ -3,9 +3,8 @@
 Official ``makeNetworks`` is a sequential ``lapply`` over ``nNet``. Each
 draw is independent once the cell indices are known, so Fast pre-draws
 every subsample (same RNG order as a serial loop) and can run the pcNet
-kernels concurrently. The default keeps nets sequential and spends host
-cores inside secular PCR (``os.cpu_count()`` gene chunks) so BLAS ``eigh``
-is not oversubscribed.
+kernels concurrently. A shared working-memory budget caps concurrent dense
+pcNet work; sparse output is converted within each task before it completes.
 """
 
 from __future__ import annotations
@@ -37,11 +36,12 @@ def cpm_normalization(counts: np.ndarray) -> np.ndarray:
 
 
 def make_networks_threadpool_workers(n_net: int) -> int:
-    """Net-axis ``ThreadPoolExecutor`` size ``make_networks`` will use.
+    """Requested net-axis worker limit before the working-memory cap.
 
     Host logical cores (``os.cpu_count()``), capped at ``n_net``. Each
     replicate's secular PCR stays serial so we do not nest pools. Never a
-    hardcoded 8. ``SCTENIFOLD_NET_JOBS`` overrides the host count.
+    hardcoded 8. ``SCTENIFOLD_NET_JOBS`` overrides the host count; the
+    temporary-memory budget may lower the number of simultaneous jobs.
     """
     n = int(n_net)
     if n <= 0:
@@ -67,6 +67,38 @@ def _embed_network(net: np.ndarray, keep: np.ndarray, n_genes: int) -> np.ndarra
     return out
 
 
+def _embed_sparse_network(net: np.ndarray, keep: np.ndarray, n_genes: int):
+    """Embed only retained edges, without first allocating a dense G x G."""
+    if int(np.sum(keep)) == n_genes:
+        return sparse.csr_matrix(net)
+    kept = np.flatnonzero(keep)
+    coo = sparse.coo_matrix(net)
+    return sparse.csr_matrix(
+        (coo.data, (kept[coo.row], kept[coo.col])),
+        shape=(n_genes, n_genes),
+    )
+
+
+def _memory_limited_workers(
+    requested: int, n_genes: int, n_cells: int, n_comp: int,
+    working_memory_mb: float, *, has_prior: bool = False,
+) -> int:
+    """Conservative pcNet scratch estimate; inputs and retained outputs excluded.
+
+    At least one job must run even if it individually exceeds the budget.
+    The G x G coefficient/quantile arrays and cell-space secular temporaries
+    dominate. This is a scheduling budget, not a process RSS limit.
+    """
+    budget = float(working_memory_mb)
+    if not np.isfinite(budget) or budget <= 0:
+        raise ValueError("working_memory_mb must be finite and positive")
+    g, c, r = int(n_genes), int(n_cells), int(n_comp)
+    dense_arrays = 3 if has_prior else 2
+    per_job = 8 * (dense_arrays * g * g + (20 + 3 * r) * g * c + 4 * c * c)
+    available = max(1, int(budget * 1024 * 1024) // max(1, per_job))
+    return max(1, min(int(requested), available))
+
+
 def make_networks(
     counts: np.ndarray,
     gene_names: np.ndarray | None = None,
@@ -84,6 +116,7 @@ def make_networks(
     n_jobs: int | None = None,
     pcnet_n_jobs: int | None = None,
     as_sparse: bool = False,
+    working_memory_mb: float = 4096.0,
 ) -> list:
     """``makeNetworks`` with Fast pcNet.
 
@@ -91,6 +124,10 @@ def make_networks(
     ``sample(..., replace=TRUE)`` minus one). When omitted, NumPy
     ``default_rng(seed)`` draws ``n_net`` replacements up front so a
     threaded net loop cannot change the sample sequence.
+
+    ``working_memory_mb`` shares temporary-work memory across network jobs.
+    It excludes input and retained output arrays and permits at least one
+    job. ``as_sparse=False`` retains the public dense-list return contract.
     """
     array = np.asarray(counts, dtype=np.float64)
     if gene_names is None:
@@ -122,11 +159,17 @@ def make_networks(
     # ("lazy wrapper should be called at most once").
     if str(backend).lower() == "gpu":
         workers = 1
+    requested_workers = workers
+    workers = _memory_limited_workers(
+        workers, n_genes, max((len(idx) for idx in draws), default=int(n_cells)),
+        int(n_comp), working_memory_mb, has_prior=prior_network is not None,
+    )
     inner_jobs = pcnet_n_jobs
-    if workers > 1 and inner_jobs is None:
+    if requested_workers > 1 and inner_jobs is None:
         # Avoid n_net × os.cpu_count() nested pools.
         inner_jobs = 1
-    allow_gpu = workers <= 1
+    # A memory cap must not change auto backend selection or BLAS settings.
+    allow_gpu = requested_workers <= 1
 
     def _one(k: int) -> np.ndarray:
         subset = array[:, draws[k]]
@@ -145,9 +188,11 @@ def make_networks(
             n_jobs=inner_jobs,
             allow_gpu=allow_gpu,
         )
+        if as_sparse:
+            return _embed_sparse_network(net, keep, n_genes)
         return _embed_network(net, keep, n_genes)
 
-    if workers <= 1:
+    if requested_workers <= 1:
         networks = [_one(k) for k in range(n_net_i)]
     else:
         # Parent-thread LAPACK so workers do not race a lazy first call.
@@ -160,8 +205,9 @@ def make_networks(
             else nullcontext()
         )
         with ctx:
-            with ThreadPoolExecutor(max_workers=workers) as pool:
-                networks = list(pool.map(_one, range(n_net_i)))
-    if as_sparse:
-        return [sparse.csr_matrix(net) for net in networks]
+            if workers <= 1:
+                networks = [_one(k) for k in range(n_net_i)]
+            else:
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    networks = list(pool.map(_one, range(n_net_i)))
     return networks
