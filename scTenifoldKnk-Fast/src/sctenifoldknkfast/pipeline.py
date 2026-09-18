@@ -13,7 +13,11 @@ from sctenifoldfast import d_regulation, tensor_decomposition_fast
 from sctenifoldfast.dregulation import DRegulationResult
 
 from .direction import apply_knockout, strict_direction
-from .manifold_knk import manifold_alignment_knk
+from .manifold_knk import (
+    _align_knockout,
+    _prepare_knockout_reference,
+    manifold_alignment_knk,
+)
 from .preprocess import cpm_normalization, make_networks, sc_qc
 
 try:
@@ -67,16 +71,22 @@ def _knockout_and_score(
     *,
     ma_n_dim: int,
     manifold_backend: str,
+    manifold_reference=None,
 ) -> tuple[np.ndarray, np.ndarray, dict, DRegulationResult]:
     knocked = apply_knockout(wild, str(gene_ko), names)
-    coords, info = manifold_alignment_knk(
-        wild,
-        knocked,
-        d=int(ma_n_dim),
-        x_genes=names,
-        y_genes=names,
-        backend=manifold_backend,
-    )
+    if manifold_reference is None:
+        coords, info = manifold_alignment_knk(
+            wild,
+            knocked,
+            d=int(ma_n_dim),
+            x_genes=names,
+            y_genes=names,
+            backend=manifold_backend,
+        )
+    else:
+        coords, info = _align_knockout(
+            wild, knocked, gene_ko, manifold_reference, d=int(ma_n_dim)
+        )
     regulation = d_regulation(coords, row_names=info["row_names"])
     return knocked, coords, info, regulation
 
@@ -121,10 +131,10 @@ def sc_tenifold_knk(
 
     PCR / CP are ``sctenifoldfast`` kernels. Manifold alignment uses the
     Knk cached structured matvec by default (``manifold_backend='auto'``).
-    Pass ``networks=`` to skip resampling when comparing to R on a fixed
+    Pass ``networks=`` to skip CPM and resampling when comparing to R on a fixed
     tensor input.
     """
-    array = np.asarray(counts, dtype=np.float64)
+    array = np.asarray(counts)
     if gene_names is None:
         names = np.array([f"g{i}" for i in range(array.shape[0])], dtype=object)
     else:
@@ -144,8 +154,8 @@ def sc_tenifold_knk(
             raise ValueError(
                 f"{gene_ko} is not present in the count matrix after quality control"
             )
-    normalized = cpm_normalization(array)
     if networks is None:
+        normalized = cpm_normalization(array)
         networks = make_networks(
             normalized,
             names,
@@ -161,6 +171,8 @@ def sc_tenifold_knk(
             cell_indices=cell_indices,
             n_jobs=n_jobs,
         )
+        del normalized
+    del array
     wild = _prepare_wild_type(
         networks,
         nc_lambda=nc_lambda,
@@ -171,12 +183,16 @@ def sc_tenifold_knk(
         seed=seed,
         td_init=td_init,
     )
+    returned_networks = networks if keep_networks else None
+    del networks
+    manifold_reference = _prepare_knockout_reference(wild, names, manifold_backend)
     knocked, coords, info, regulation = _knockout_and_score(
         wild,
         str(gene_ko),
         names,
         ma_n_dim=ma_n_dim,
         manifold_backend=manifold_backend,
+        manifold_reference=manifold_reference,
     )
     return KnkResult(
         wild_type=wild,
@@ -185,7 +201,7 @@ def sc_tenifold_knk(
         regulation=regulation,
         gene_names=names,
         manifold_info=info,
-        networks=networks if keep_networks else None,
+        networks=returned_networks,
     )
 
 
@@ -225,13 +241,14 @@ def sc_tenifold_knk_many(
 
     Each result matches ``sc_tenifold_knk`` for the same gene when the same
     seed / ``networks`` / ``cell_indices`` are supplied. The expensive
-    CPM → ``makeNetworks`` → CP path is shared across the gene list.
+    CPM → ``makeNetworks`` → CP path is shared across the gene list, as are
+    WT column sums and symmetry checks for the structured row-KO operator.
     Knockout scoring uses ``os.cpu_count()`` workers (never a hardcoded 8).
     """
     kos = [str(gene) for gene in np.asarray(gene_kos).tolist()]
     if not kos:
         raise ValueError("gene_kos must be non-empty")
-    array = np.asarray(counts, dtype=np.float64)
+    array = np.asarray(counts)
     if gene_names is None:
         names = np.array([f"g{i}" for i in range(array.shape[0])], dtype=object)
     else:
@@ -255,8 +272,8 @@ def sc_tenifold_knk_many(
                 raise ValueError(
                     f"{gene} is not present in the count matrix after quality control"
                 )
-    normalized = cpm_normalization(array)
     if networks is None:
+        normalized = cpm_normalization(array)
         networks = make_networks(
             normalized,
             names,
@@ -272,6 +289,8 @@ def sc_tenifold_knk_many(
             cell_indices=cell_indices,
             n_jobs=n_jobs,
         )
+        del normalized
+    del array
     wild = _prepare_wild_type(
         networks,
         nc_lambda=nc_lambda,
@@ -283,6 +302,8 @@ def sc_tenifold_knk_many(
         td_init=td_init,
     )
     shared_networks = networks if keep_networks else None
+    del networks
+    manifold_reference = _prepare_knockout_reference(wild, names, manifold_backend)
     n_ko = len(kos)
     ko_workers = (
         knockout_threadpool_workers(n_ko)
@@ -297,6 +318,7 @@ def sc_tenifold_knk_many(
             names,
             ma_n_dim=ma_n_dim,
             manifold_backend=manifold_backend,
+            manifold_reference=manifold_reference,
         )
         return KnkResult(
             wild_type=wild,

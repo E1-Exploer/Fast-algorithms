@@ -2,6 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy.stats import ttest_1samp
+from sklearn.ensemble import BaggingRegressor
+from sklearn.linear_model import Ridge
 
 from celloraclefast import (
     bagging_ridge_cpu,
@@ -117,6 +119,49 @@ def test_cpu_handles_single_predictor():
     result = bagging_ridge_cpu(X, y, n_estimators=5, n_jobs=1)
     assert result.shape == (5, 1)
     assert np.isfinite(result.to_numpy()).all()
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("n_features,n_estimators", [(1, 3), (9, 1), (9, 7)])
+def test_cpu_matches_original_sklearn_series_assembly(dtype, n_features, n_estimators):
+    rng = np.random.RandomState(67)
+    X = rng.normal(size=(31, n_features)).astype(dtype)
+    y = rng.normal(size=31).astype(dtype)
+    names = np.asarray([f"tf{i}" for i in range(n_features)], dtype=object)
+    kwargs = dict(n_estimators=n_estimators, bootstrap=True, max_features=0.8,
+                  random_state=123, n_jobs=1)
+    ridge = Ridge(alpha=1.0, solver="auto", random_state=123)
+    try:
+        model = BaggingRegressor(estimator=ridge, **kwargs)
+    except TypeError:
+        model = BaggingRegressor(base_estimator=ridge, **kwargs)
+    model.fit(X, y)
+    expected = pd.concat(
+        [pd.Series(est.coef_, index=names[idx])
+         for est, idx in zip(model.estimators_, model.estimators_features_, strict=True)],
+        axis=1, sort=False,
+    ).transpose()
+    observed = bagging_ridge_cpu(
+        X, y, feature_names=names, n_estimators=n_estimators, n_jobs=1
+    )
+    pd.testing.assert_frame_equal(observed, expected, check_exact=True)
+    pd.testing.assert_frame_equal(
+        stats_from_coefficients(observed), stats_from_coefficients(expected),
+        check_exact=True,
+    )
+
+
+def test_duplicate_feature_names_keep_pandas_assembly_semantics():
+    from types import SimpleNamespace
+    from celloraclefast.core import _coefficient_frame
+
+    model = SimpleNamespace(
+        estimators_=[SimpleNamespace(coef_=np.array([1.0, 2.0]))],
+        estimators_features_=[np.array([0, 1])],
+    )
+    names = np.array(["same", "same"], dtype=object)
+    expected = pd.Series([1.0, 2.0], index=names).to_frame().transpose()
+    pd.testing.assert_frame_equal(_coefficient_frame(model, names), expected)
 
 
 @pytest.mark.parametrize("dtype,tolerance", [(np.float32, 2e-5), (np.float64, 1e-12)])

@@ -92,6 +92,66 @@ def test_from_svd_matches_loop():
     assert float(np.max(np.abs(H - Hr))) < 1e-15
 
 
+@pytest.mark.parametrize("shape", [(78, 45), (45, 78)])
+@pytest.mark.parametrize("layout", ["C", "F", "strided", "sparse"])
+def test_exact_layouts_do_not_modify_input(shape, layout):
+    dense = np.random.default_rng(52).random(shape)
+    if layout == "sparse":
+        dense[dense < 0.6] = 0
+        A = sparse.csr_matrix(dense)
+    elif layout == "strided":
+        storage = np.zeros((shape[0] * 2, shape[1] * 2))
+        A = storage[::2, ::2]
+        A[:] = dense
+    else:
+        A = np.array(dense, order=layout)
+    if not sparse.issparse(A):
+        A.flags.writeable = False
+    actual = nndsvd(A, 7, backend="exact")
+    expected = nndsvd(dense, 7, backend="full")
+    for result, reference in zip(actual, expected):
+        np.testing.assert_allclose(result, reference, atol=2e-12, rtol=2e-12)
+    np.testing.assert_array_equal(A.toarray() if sparse.issparse(A) else A, dense)
+
+
+def test_sign_components_across_block_boundary():
+    rng = np.random.default_rng(53)
+    U, _ = np.linalg.qr(rng.normal(size=(90, 66)))
+    V, _ = np.linalg.qr(rng.normal(size=(80, 66)))
+    S = np.linspace(20, 0.1, 66)
+    expected = _nndsvd_loop(U, S, V)
+    actual = nndsvd_from_svd(U, S, V)
+    for result, reference in zip(actual, expected):
+        np.testing.assert_allclose(result, reference, atol=1e-15, rtol=1e-15)
+    U[:, 34] = 0
+    V[:, 34] = 0
+    W, H = nndsvd_from_svd(U, S, V)
+    assert np.all(W[:, 34] == 0) and np.all(H[34] == 0)
+
+
+@pytest.mark.parametrize("k", [2, 34, 66])
+def test_near_equal_sign_norms_keep_original_branch_at_tail(k):
+    # Paired magnitudes give almost equal norms. Reducing the final column
+    # in isolation used to change the rounding and select the opposite sign.
+    rng = np.random.default_rng(2)
+    z = rng.normal(size=100) ** 2
+    v = np.concatenate((z, -z[rng.permutation(100)]))
+    v /= np.linalg.norm(v)
+    q, _ = np.linalg.qr(np.column_stack((v, rng.normal(size=(200, k - 1)))))
+    U = np.ascontiguousarray(np.column_stack((q[:, 1:], q[:, 0])))
+    S = np.linspace(3, 1, k)
+    # Original full-width sign decision, before block partitioning.
+    positive = np.clip(U[:, 1:], 0, None)
+    negative = np.clip(-U[:, 1:], 0, None)
+    up = np.linalg.norm(positive, axis=0)
+    un = np.linalg.norm(negative, axis=0)
+    chosen = positive[:, -1] if up[-1] ** 2 >= un[-1] ** 2 else negative[:, -1]
+    expected = np.sqrt(S[-1]) * chosen  # U == V, so the two norms cancel.
+    W, H = nndsvd_from_svd(U, S, U.copy())
+    np.testing.assert_allclose(W[:, -1], expected, atol=1e-15, rtol=1e-15)
+    np.testing.assert_allclose(H[-1], expected, atol=1e-15, rtol=1e-15)
+
+
 def test_factors_nonnegative_and_zeroed():
     rng = np.random.default_rng(1)
     A = rng.random((40, 25))

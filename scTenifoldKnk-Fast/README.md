@@ -23,6 +23,10 @@
 - Vectorized `strictDirection` / row-zero KO
 - **0.2.0**: CSR sparse nets; cached manifold degrees; `sc_tenifold_knk_many` **shares the WT tensor**
 - **0.2.1**: `make_networks` and multi-KO scoring on `os.cpu_count()` workers (BLAS pinned to 1 per net)
+- **2026-09-18 CPU/memory update**: share WT statistics across row knockouts,
+  remove redundant network copies, and bound direction-filter temporaries.
+  Only short correctness checks have run; planned large comparisons are in
+  [实验计划.md](实验计划.md). The speed figures below are historical results.
 
 ### Numbers (`pytest` 11 passed)
 

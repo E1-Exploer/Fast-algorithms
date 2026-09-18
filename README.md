@@ -25,6 +25,15 @@ latest WGCNA, GSVA, Arboreto and scTenifoldNet changes and validation status.
 This update includes code, tests, experiment scripts and summaries; raw data
 and generated experiment arrays remain outside the repository.
 
+## CPU and memory optimization, 2026-09-18
+
+The remaining six packages (AUCell, NMF, NicheNet, CellOracle,
+scTenifoldKnk and CSOmap) now include CPU/memory changes, short correctness
+checks and per-package `实验计划.md` files. See the
+[analysis and validation summary](CPU内存优化汇总.md).
+Large experiments have not been run; current checks and known limitations
+are listed separately from historical performance results.
+
 ## Install one package
 
 Python (from this repo root):

@@ -6,8 +6,8 @@ pair and mixes it with the original matrix:
     S[|S| < |Sᵀ|] ← 0
     O = (1 − λ) X + λ S
 
-The R implementation assigns element-wise. The same rule is one
-boolean mask on ``|X|`` versus ``|Xᵀ|``. Ties (equal magnitude,
+The R implementation assigns element-wise. The same rule uses
+block-local boolean masks on ``|X|`` versus ``|Xᵀ|``. Ties (equal magnitude,
 including the diagonal) are kept, matching the strict ``<``.
 
 Default Knk ``nc_lambda = 0`` returns ``X`` unchanged.
@@ -26,12 +26,21 @@ def strict_direction(network: np.ndarray, lambda_mix: float = 0.0) -> np.ndarray
     lam = float(lambda_mix)
     if lam == 0.0:
         return np.array(matrix, dtype=np.float64, copy=True)
-    if lam == 1.0:
-        return np.where(np.abs(matrix) < np.abs(matrix.T), 0.0, matrix)
     if not (0.0 <= lam <= 1.0):
         raise ValueError("lambda_mix must be in [0, 1]")
-    kept = np.where(np.abs(matrix) < np.abs(matrix.T), 0.0, matrix)
-    return (1.0 - lam) * matrix + lam * kept
+    # Keep the original element-wise arithmetic, but bound its temporaries.
+    # A whole-matrix abs / comparison / mixture otherwise needs several n²
+    # buffers in addition to the returned network.
+    result = np.empty_like(matrix)
+    for start in range(0, matrix.shape[0], 128):
+        rows = slice(start, start + 128)
+        block = matrix[rows]
+        kept = np.where(np.abs(block) < np.abs(matrix.T[rows]), 0.0, block)
+        if lam == 1.0:
+            result[rows] = kept
+        else:
+            result[rows] = (1.0 - lam) * block + lam * kept
+    return result
 
 
 def apply_knockout(

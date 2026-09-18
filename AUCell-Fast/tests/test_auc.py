@@ -125,3 +125,50 @@ def test_numpy_threadpool_matches_serial_tiles():
     from aucellfast import aucell_thread_count
 
     assert aucell_thread_count() >= 1
+
+
+@pytest.mark.parametrize("seed", [None, 17])
+def test_block_ranking_preserves_ties_nonfinite_and_input(seed, monkeypatch):
+    import importlib
+
+    module = importlib.import_module("aucellfast.auc")
+    monkeypatch.setattr(module, "_WORKSPACE_BYTES", 2048)
+    rng = np.random.default_rng(88)
+    expr = rng.integers(-2, 4, (260, 41)).astype(np.float32)
+    expr[0, :3] = [np.nan, np.inf, -np.inf]
+    before = expr.copy()
+    perm = np.arange(41) if seed is None else np.random.RandomState(seed).permutation(41)
+    order = np.argsort(-expr[:, perm].astype(np.float64), axis=1, kind="stable")
+    expected = np.empty(expr.shape, dtype=np.uint32)
+    expected[np.arange(len(expr))[:, None], perm[order]] = np.arange(41)
+    np.testing.assert_array_equal(rank_expression(expr, seed=seed, n_jobs=2), expected)
+    np.testing.assert_array_equal(expr, before)
+
+
+@pytest.mark.parametrize("backend", ["numpy", "numba"])
+def test_compact_signatures_against_scalar_reference(backend, monkeypatch):
+    import importlib
+
+    module = importlib.import_module("aucellfast.auc")
+    if backend == "numba" and not module._HAS_NUMBA:
+        pytest.skip("Numba unavailable; compiled path requires its own run")
+    monkeypatch.setattr(module, "_WORKSPACE_BYTES", 4096)
+    rng = np.random.default_rng(89)
+    ranks = np.vstack([rng.permutation(100) for _ in range(19)]).astype(np.uint32)
+    genes = [np.array([], dtype=int), np.array([2, 2, 7]), np.arange(100),
+             np.array([], dtype=int), np.array([0]), np.array([1, 2])]
+    weights = [rng.random(g.size) for g in genes]
+    weights[-1][:] = 0
+    signature_sizes = np.array([0, 3, 100, 0, 10, 2])
+    expected = np.zeros((19, 6))
+    cutoff = derive_rank_cutoff(0.1, 100)
+    for c in range(19):
+        for r, (g, w) in enumerate(zip(genes, weights)):
+            if w.sum() > 0 and len(g) >= .8 * signature_sizes[r]:
+                expected[c, r] = sum(float(ww) * max(cutoff - int(ranks[c, gg]), 0)
+                                     for gg, ww in zip(g, w)) / ((cutoff + 1) * w.sum())
+    actual = aucell_from_ranks(ranks, genes, weights, auc_threshold=.1,
+                              n_signature_genes=signature_sizes, backend=backend, n_jobs=2)
+    np.testing.assert_allclose(actual, expected, rtol=1e-14, atol=1e-15)
+    empty = aucell_from_ranks(ranks, [np.array([], dtype=int)], backend=backend)
+    np.testing.assert_array_equal(empty, np.zeros((19, 1)))

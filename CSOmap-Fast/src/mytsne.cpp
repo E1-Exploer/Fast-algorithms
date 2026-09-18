@@ -359,7 +359,7 @@ void computeExactGradient(double* P, double* Y, int N, int D, double* dC, double
         if (mode == 1) {
           std::vector<double> partial(static_cast<std::size_t>(nchunks), 0.0);
 #ifdef _OPENMP
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static, 1)
 #endif
           for (int c = 0; c < nchunks; ++c) {
             const int i0 = c * ROW_CHUNK;
@@ -381,16 +381,24 @@ void computeExactGradient(double* P, double* Y, int N, int D, double* dC, double
         }
 
         const int ND = N * D;
-        const int slots = mode == 1 ? nchunks : csomap_omp_threads();
+        const int slots = mode == 1 ? std::min(nchunks, 4 * csomap_omp_threads())
+                                    : csomap_omp_threads();
         ws.gradient_partials.assign(
             static_cast<std::size_t>(slots) * static_cast<std::size_t>(ND), 0.0);
         if (mode == 1) {
+          // Merge the original fixed chunks in order, but retain only a wave
+          // of chunks. Peak scratch is O(threads * N * D), not O(N^2 * D/64).
+          // Wave size changes with threads; the order of every sum does not.
+          for (int first = 0; first < nchunks; first += slots) {
+            const int count = std::min(slots, nchunks - first);
+            std::fill(ws.gradient_partials.begin(), ws.gradient_partials.end(), 0.0);
 #ifdef _OPENMP
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static, 1)
 #endif
-          for (int c = 0; c < nchunks; ++c) {
+          for (int slot = 0; slot < count; ++slot) {
+            const int c = first + slot;
             double *local = ws.gradient_partials.data() +
-                            static_cast<std::size_t>(c) * ND;
+                            static_cast<std::size_t>(slot) * ND;
             const int i0 = c * ROW_CHUNK;
             const int i1 = std::min(i0 + ROW_CHUNK, N);
             for (int i = i0; i < i1; ++i) {
@@ -408,6 +416,17 @@ void computeExactGradient(double* P, double* Y, int N, int D, double* dC, double
               }
             }
           }
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+            for (int idx = 0; idx < ND; ++idx) {
+              double value = dC[idx];
+              for (int slot = 0; slot < count; ++slot)
+                value += ws.gradient_partials[static_cast<std::size_t>(slot) * ND + idx];
+              dC[idx] = value;
+            }
+          }
+          return;
         } else {
 #ifdef _OPENMP
 #pragma omp parallel
@@ -697,7 +716,7 @@ double evaluateError(double* P, double* Y, int N, int D, double df, bool verbose
         if (mode == 1) {
           std::vector<double> partial(static_cast<std::size_t>(nchunks), 0.0);
 #ifdef _OPENMP
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static, 1)
 #endif
           for (int c = 0; c < nchunks; ++c) {
             const int i0 = c * ROW_CHUNK;
@@ -722,7 +741,7 @@ double evaluateError(double* P, double* Y, int N, int D, double df, bool verbose
         if (mode == 1) {
           std::vector<double> partial(static_cast<std::size_t>(nchunks), 0.0);
 #ifdef _OPENMP
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static, 1)
 #endif
           for (int c = 0; c < nchunks; ++c) {
             const int i0 = c * ROW_CHUNK;

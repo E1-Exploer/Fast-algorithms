@@ -37,7 +37,9 @@ def cpm_normalization(counts: np.ndarray) -> np.ndarray:
     lib = array.sum(axis=0)
     if np.any(lib <= 0):
         raise ValueError("at least one cell has a non-positive library size")
-    return array / lib * 1e6
+    normalized = array / lib
+    normalized *= 1e6
+    return normalized
 
 
 def sc_qc(
@@ -191,10 +193,14 @@ def make_networks(
     def _one(k: int):
         subset = array[:, draws[k]]
         keep = subset.sum(axis=1) > 0
-        if int(keep.sum()) <= int(n_comp):
+        n_keep = int(keep.sum())
+        if n_keep <= int(n_comp):
             raise ValueError("too few expressed genes in a network subsample")
+        # All expressed genes is the common case; boolean indexing would
+        # duplicate the entire subsample in every concurrent worker.
+        expressed = subset if n_keep == n_genes else subset[keep]
         net, _backend = pcnet(
-            subset[keep],
+            expressed,
             n_comp=int(n_comp),
             scale_scores=scale_scores,
             symmetric=symmetric,

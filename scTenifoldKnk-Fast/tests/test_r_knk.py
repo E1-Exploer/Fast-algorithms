@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import os
 import subprocess
-from pathlib import Path
 
 import numpy as np
 import pytest
+from conftest import RSCRIPT, r_library_available, work_tmp
 
 from sctenifoldfast import d_regulation, manifold_alignment
 from sctenifoldknkfast import (
@@ -18,12 +18,10 @@ from sctenifoldknkfast import (
     strict_direction,
 )
 
-Rscript = "/root/data/conda_envs/NMU_Doctor_F_r453/bin/Rscript"
-TMP = Path("/root/data/algorithm_opt_pipeline/tmp")
-
-
-def _r_ok() -> bool:
-    return Path(Rscript).is_file()
+Rscript = RSCRIPT
+TMP = work_tmp()
+NET_R_AVAILABLE = r_library_available("scTenifoldNet")
+KNK_R_AVAILABLE = r_library_available("scTenifoldKnk", "scTenifoldNet")
 
 
 def _run_r(code: str, timeout: int = 90) -> subprocess.CompletedProcess:
@@ -46,7 +44,7 @@ def _run_r(code: str, timeout: int = 90) -> subprocess.CompletedProcess:
         script.unlink(missing_ok=True)
 
 
-@pytest.mark.skipif(not _r_ok(), reason="R missing")
+@pytest.mark.skipif(not KNK_R_AVAILABLE, reason="R scTenifoldKnk/scTenifoldNet missing")
 def test_strict_direction_matches_r():
     TMP.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(4)
@@ -71,7 +69,7 @@ def test_strict_direction_matches_r():
         assert err < 1e-12, (lam, err)
 
 
-@pytest.mark.skipif(not _r_ok(), reason="R missing")
+@pytest.mark.skipif(not NET_R_AVAILABLE, reason="R scTenifoldNet missing")
 def test_cpm_matches_r():
     TMP.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(1)
@@ -91,7 +89,7 @@ def test_cpm_matches_r():
     assert float(np.max(np.abs(py - r))) < 1e-8
 
 
-@pytest.mark.skipif(not _r_ok(), reason="R missing")
+@pytest.mark.skipif(not KNK_R_AVAILABLE, reason="R scTenifoldKnk/scTenifoldNet missing")
 def test_knockout_and_downstream_match_r():
     TMP.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(6)
@@ -146,7 +144,7 @@ def test_knockout_and_downstream_match_r():
         np.testing.assert_allclose(dist, r_dist[str(gene)], atol=1e-10)
 
 
-@pytest.mark.skipif(not _r_ok(), reason="R missing")
+@pytest.mark.skipif(not NET_R_AVAILABLE, reason="R scTenifoldNet missing")
 def test_make_networks_fixed_cells_matches_r_pcnet():
     TMP.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(3)

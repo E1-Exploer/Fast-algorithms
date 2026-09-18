@@ -35,12 +35,13 @@ getSignificance = function(coordinates, labels, k = 3, adjusted.method = "fdr",
   if (verbose) loginfo("identify topK (blocked)")
   topKs <- numeric(n)
   coords <- coordinates
+  bb <- rowSums(coords * coords)
+  coords_t <- t(coords)
   for (i0 in seq(1L, n, by = block_size)) {
     i1 <- min(i0 + block_size - 1L, n)
     A <- coords[i0:i1, , drop = FALSE]
-    aa <- rowSums(A * A)
-    bb <- rowSums(coords * coords)
-    d2 <- outer(aa, rep(1, n)) + outer(rep(1, nrow(A)), bb) - 2 * (A %*% t(coords))
+    aa <- bb[i0:i1]
+    d2 <- outer(aa, rep(1, n)) + outer(rep(1, nrow(A)), bb) - 2 * (A %*% coords_t)
     d2[d2 < 0] <- 0
     for (ii in seq_len(nrow(A))) {
       row_i <- i0 + ii - 1L
@@ -69,9 +70,8 @@ getSignificance = function(coordinates, labels, k = 3, adjusted.method = "fdr",
   for (i0 in seq(1L, n, by = block_size)) {
     i1 <- min(i0 + block_size - 1L, n)
     A <- coords[i0:i1, , drop = FALSE]
-    aa <- rowSums(A * A)
-    bb <- rowSums(coords * coords)
-    d2 <- outer(aa, rep(1, n)) + outer(rep(1, nrow(A)), bb) - 2 * (A %*% t(coords))
+    aa <- bb[i0:i1]
+    d2 <- outer(aa, rep(1, n)) + outer(rep(1, nrow(A)), bb) - 2 * (A %*% coords_t)
     d2[d2 < 0] <- 0
     for (ii in seq_len(nrow(A))) {
       row_i <- i0 + ii - 1L
@@ -81,15 +81,13 @@ getSignificance = function(coordinates, labels, k = 3, adjusted.method = "fdr",
       if (!length(hits)) next
       li <- lab_idx[row_i]
       lj <- lab_idx[hits]
-      # tabulate into counts row
-      for (t in seq_along(standards)) {
-        counts[li, t] <- counts[li, t] + sum(lj == t)
-      }
+      counts[li, ] <- counts[li, ] + tabulate(lj, nbins = length(standards))
       if (isTRUE(detailed)) {
         nh <- length(hits)
         if (n_edge + nh > length(edge_i)) {
-          edge_i <- c(edge_i, integer(length(edge_i)))
-          edge_j <- c(edge_j, integer(length(edge_j)))
+          capacity <- max(2 * length(edge_i), n_edge + nh)
+          length(edge_i) <- capacity
+          length(edge_j) <- capacity
         }
         idx <- (n_edge + 1L):(n_edge + nh)
         edge_i[idx] <- row_i
@@ -111,26 +109,27 @@ getSignificance = function(coordinates, labels, k = 3, adjusted.method = "fdr",
       edge_j <- integer(0)
     }
     cell_names <- names(labels)
-    clusterPairs2run <- rbind(t(utils::combn(standards, 2)), matrix(rep(standards, 2), ncol = 2))
-    type_cell_index <- split(seq_len(n), labels)
+    cross_pairs <- if (length(standards) > 1L) t(utils::combn(standards, 2)) else matrix(character(), 0L, 2L)
+    clusterPairs2run <- rbind(cross_pairs, cbind(standards, standards))
+    # Index directed edges once. Preserve the row-major edge order in each
+    # group and retain the old within-type upper-triangle convention.
+    edge_group <- lab_idx[edge_i] + length(standards) * (lab_idx[edge_j] - 1L)
+    groups <- split(seq_along(edge_i), edge_group)
+    pair_left <- match(clusterPairs2run[, 1], standards)
+    pair_right <- match(clusterPairs2run[, 2], standards)
+    group_positions <- match(
+      as.character(pair_left + length(standards) * (pair_right - 1L)), names(groups)
+    )
     for (i_row in seq_len(nrow(clusterPairs2run))) {
       cluster1 <- clusterPairs2run[i_row, 1]
       cluster2 <- clusterPairs2run[i_row, 2]
       key <- paste0(cluster1, "---", cluster2)
-      cellsfrom1 <- type_cell_index[[cluster1]]
-      cellsfrom2 <- type_cell_index[[cluster2]]
-      if (is.null(cellsfrom1)) cellsfrom1 <- integer(0)
-      if (is.null(cellsfrom2)) cellsfrom2 <- integer(0)
-      # edges with i in c1 and j in c2 (matches connects_mt[cellsfrom1, cellsfrom2])
-      keep <- lab_idx[edge_i] == match(cluster1, standards) &
-              lab_idx[edge_j] == match(cluster2, standards)
-      ei <- edge_i[keep]
-      ej <- edge_j[keep]
+      position <- group_positions[i_row]
+      selected <- if (is.na(position)) integer(0) else groups[[position]]
+      ei <- edge_i[selected]
+      ej <- edge_j[selected]
       if (identical(cluster1, cluster2)) {
-        # Match lower.tri filter on submatrix ordered by cellsfrom1
-        pos_i <- match(ei, cellsfrom1)
-        pos_j <- match(ej, cellsfrom2)
-        ok <- !is.na(pos_i) & !is.na(pos_j) & (pos_i < pos_j)
+        ok <- ei < ej
         ei <- ei[ok]
         ej <- ej[ok]
       }

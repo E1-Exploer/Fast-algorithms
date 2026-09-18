@@ -54,4 +54,12 @@ report = fit_genes_fast(net, bagging_number=200, alpha=1, backend="auto")
 net.updateLinkList()
 ```
 
+For CPU work, `target_batch_size` also bounds expression slices and temporary
+bag coefficients. For example, `fit_genes_fast(net, backend="cpu", n_jobs=4,
+target_batch_size=16, save_coefs=False)` fits up to four targets at once and
+keeps at most one 16-target batch of slices. Completed batches retain their
+summary tables; `save_coefs=True` additionally retains all requested coefficients.
+The sklearn sampling and Ridge estimator are unchanged. CPU experiment commands
+and validation limits are in [实验计划.md](实验计划.md).
+
 Cite Kamimoto et al., Nature (2023). Deep dive: `OPTIMIZATION_REPORT.md`.

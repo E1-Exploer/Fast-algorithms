@@ -84,28 +84,35 @@ def _blas_ctx():
     return threadpool_limits(limits=n)
 
 
+def _dense_gram(A: np.ndarray, *, transpose: bool) -> np.ndarray:
+    """Only the lower triangle is consumed by eigh; no symmetry copy.
+
+    A C-contiguous input has an F-contiguous transpose view, so neither
+    common input layout needs a second full expression matrix for BLAS.
+    """
+    if A.flags.f_contiguous:
+        operand, trans = A, int(transpose)
+    elif A.flags.c_contiguous:
+        operand, trans = A.T, int(not transpose)
+    else:
+        operand, trans = np.asfortranarray(A), int(transpose)
+    return dsyrk(1.0, operand, trans=trans, lower=1)
+
+
 def _gram_ata(A_op) -> np.ndarray:
-    """Upper-triangle SYRK of ``A.T @ A``, then symmetrized for eigh."""
+    """Lower triangle of A.T @ A, in column-major storage for eigh."""
     if sparse.issparse(A_op):
         gram = A_op.T @ A_op
-        if sparse.issparse(gram):
-            gram = gram.toarray()
-        return np.asarray(gram, dtype=np.float64)
-    Af = np.asfortranarray(A_op, dtype=np.float64)
-    upper = dsyrk(1.0, Af, trans=1, lower=0)
-    return np.triu(upper) + np.triu(upper, 1).T
+        return np.asarray(gram.toarray(order="F"), dtype=np.float64)
+    return _dense_gram(A_op, transpose=True)
 
 
 def _gram_aat(A_op) -> np.ndarray:
-    """Upper-triangle SYRK of ``A @ A.T``, then symmetrized for eigh."""
+    """Lower triangle of A @ A.T, in column-major storage for eigh."""
     if sparse.issparse(A_op):
         gram = A_op @ A_op.T
-        if sparse.issparse(gram):
-            gram = gram.toarray()
-        return np.asarray(gram, dtype=np.float64)
-    Af = np.asfortranarray(A_op, dtype=np.float64)
-    upper = dsyrk(1.0, Af, trans=0, lower=0)
-    return np.triu(upper) + np.triu(upper, 1).T
+        return np.asarray(gram.toarray(order="F"), dtype=np.float64)
+    return _dense_gram(A_op, transpose=False)
 
 
 def gram_svd(
@@ -125,7 +132,7 @@ def gram_svd(
     number.
     """
     if sparse.issparse(A):
-        A_op = A.tocsr().astype(np.float64)
+        A_op = A.tocsr().astype(np.float64, copy=False)
         m, n = A_op.shape
     else:
         A_op = np.asarray(A, dtype=np.float64)
@@ -143,6 +150,7 @@ def gram_svd(
                 gram,
                 subset_by_index=[n - k, n - 1],
                 driver="evr",
+                lower=True,
                 check_finite=False,
                 overwrite_a=True,
             )
@@ -166,6 +174,7 @@ def gram_svd(
             gram,
             subset_by_index=[m - k, m - 1],
             driver="evr",
+            lower=True,
             check_finite=False,
             overwrite_a=True,
         )
@@ -191,7 +200,8 @@ def _full_svd(
 ) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     dense = A.toarray() if sparse.issparse(A) else np.asarray(A)
     u, s, vh = np.linalg.svd(dense, full_matrices=False)
-    return u[:, :k], s[:k].copy(), vh[:k].copy()
+    u_retained = u[:, :k].copy() if k < u.shape[1] else u
+    return u_retained, s[:k].copy(), vh[:k].copy()
 
 
 def nndsvd_from_svd(
@@ -245,9 +255,16 @@ def nndsvd_from_svd(
     W[:, 0] = scale0 * np.abs(U[:, 0])
     H[0, :] = scale0 * np.abs(V[:, 0])
 
-    if k > 1:
-        u_rest = U[:, 1:]
-        v_rest = V[:, 1:]
+    # Bound sign-splitting scratch independently of the requested rank.
+    # A singleton tail changes NumPy's norm reduction order for C-order
+    # vectors. Near equal positive/negative norms that can flip the selected
+    # sign, so keep at least two columns when the original had multiple.
+    starts = list(range(1, k, 32))
+    if len(starts) > 1 and k - starts[-1] == 1:
+        starts[-1] -= 1
+    for start, stop in zip(starts, starts[1:] + [k]):
+        u_rest = U[:, start:stop]
+        v_rest = V[:, start:stop]
         u_pos = np.clip(u_rest, 0.0, None)
         u_neg = np.clip(-u_rest, 0.0, None)
         v_pos = np.clip(v_rest, 0.0, None)
@@ -261,14 +278,19 @@ def nndsvd_from_svd(
         use_p = term_p >= term_n
         n_u = np.where(use_p, n_up, n_un)
         n_v = np.where(use_p, n_vp, n_vn)
-        u_pick = np.where(use_p, u_pos, u_neg)
-        v_pick = np.where(use_p, v_pos, v_neg)
+        np.copyto(u_pos, u_neg, where=~use_p)
+        np.copyto(v_pos, v_neg, where=~use_p)
+        del u_neg, v_neg
         sigma = np.where(use_p, term_p, term_n)
-        scale = np.sqrt(S[1:] * sigma)
+        scale = np.sqrt(S[start:stop] * sigma)
         safe_u = np.where(n_u > 0.0, n_u, 1.0)
         safe_v = np.where(n_v > 0.0, n_v, 1.0)
-        W[:, 1:] = scale * (u_pick / safe_u)
-        H[1:, :] = (scale * (v_pick / safe_v)).T
+        np.divide(u_pos, safe_u, out=u_pos)
+        np.divide(v_pos, safe_v, out=v_pos)
+        np.multiply(u_pos, scale, out=u_pos)
+        np.multiply(v_pos, scale, out=v_pos)
+        W[:, start:stop] = u_pos
+        H[start:stop, :] = v_pos.T
 
     W[W < eps] = 0.0
     H[H < eps] = 0.0

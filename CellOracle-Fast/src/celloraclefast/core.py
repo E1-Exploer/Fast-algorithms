@@ -136,6 +136,39 @@ def bagging_ridge_cpu(
 ) -> pd.DataFrame:
     """Run CellOracle's original sklearn bagging ridge definition."""
     X_array, y_array, names = _validate_inputs(X, y, feature_names, n_estimators, alpha)
+    return _bagging_ridge_cpu_validated(
+        X_array, y_array, names, n_estimators, alpha, n_jobs, solver
+    )
+
+
+def _coefficient_frame(model, names: np.ndarray) -> pd.DataFrame:
+    """Assemble bags once, preserving pandas' first-seen feature order."""
+    # Duplicate labels have pandas-specific alignment/error semantics. Keep
+    # the original assembly for that uncommon input instead of merging them.
+    if not pd.Index(names).is_unique:
+        return pd.concat(
+            [pd.Series(est.coef_, index=names[idx])
+             for est, idx in zip(model.estimators_, model.estimators_features_, strict=True)],
+            axis=1, sort=False,
+        ).transpose()
+    features = np.asarray(model.estimators_features_, dtype=np.intp)
+    flat = features.ravel()
+    unique, first = np.unique(flat, return_index=True)
+    order = unique[np.argsort(first, kind="stable")]
+    positions = np.empty(len(names), dtype=np.intp)
+    positions[order] = np.arange(len(order))
+    dtype = np.result_type(*(est.coef_.dtype for est in model.estimators_))
+    values = np.full((len(model.estimators_), len(order)), np.nan, dtype=dtype)
+    for row, (estimator, indices) in enumerate(
+        zip(model.estimators_, features, strict=True)
+    ):
+        values[row, positions[indices]] = estimator.coef_
+    return pd.DataFrame(values, columns=names[order])
+
+
+def _bagging_ridge_cpu_validated(
+    X_array, y_array, names, n_estimators, alpha, n_jobs, solver
+) -> pd.DataFrame:
     kwargs = {
         "n_estimators": int(n_estimators),
         "bootstrap": True,
@@ -150,11 +183,7 @@ def bagging_ridge_cpu(
     except TypeError:
         model = BaggingRegressor(base_estimator=estimator, **kwargs)
     model.fit(X_array, y_array)
-    coef_rows = [
-        pd.Series(model.estimators_[i].coef_, index=names[indices])
-        for i, indices in enumerate(model.estimators_features_)
-    ]
-    return pd.concat(coef_rows, axis=1, sort=False).transpose()
+    return _coefficient_frame(model, names)
 
 
 def bagging_ridge_cpu_many(
@@ -170,9 +199,9 @@ def bagging_ridge_cpu_many(
     """Fit independent targets with the sklearn CPU definition.
 
     Each target still uses CellOracle's ``random_state=123`` bagging ridge.
-    Targets are independent, so the loop is threaded over
-    ``os.cpu_count()`` workers.  Each worker keeps ``n_jobs=1`` inside
-    sklearn to avoid BLAS oversubscription.
+    A positive ``n_jobs`` threads over targets (capped at the host core count),
+    with one sklearn/BLAS worker per target. ``None`` and ``-1`` keep sklearn's
+    bag-level parallelism. Validation/casting happens only as a target runs.
     """
     if len(X) == 0:
         return []
@@ -180,13 +209,9 @@ def bagging_ridge_cpu_many(
         feature_names = [None] * len(X)
     if len(X) != len(y) or len(X) != len(feature_names):
         raise ValueError("X, y and feature_names must have equal lengths")
-    validated = [
-        _validate_inputs(Xi, yi, names, n_estimators, alpha)
-        for Xi, yi, names in zip(X, y, feature_names, strict=True)
-    ]
     # n_jobs=-1 keeps sklearn's bag-level parallelism (old Fast CPU).
     # A positive n_jobs means that many target threads, each with n_jobs=1.
-    if n_jobs in (None, -1) or len(validated) == 1:
+    if n_jobs in (None, -1) or len(X) == 1:
         return [
             bagging_ridge_cpu(
                 Xi,
@@ -197,10 +222,10 @@ def bagging_ridge_cpu_many(
                 n_jobs=-1 if n_jobs in (None, -1) else 1,
                 solver=solver,
             )
-            for Xi, yi, names in validated
+            for Xi, yi, names in zip(X, y, feature_names, strict=True)
         ]
 
-    workers = min(max(1, int(n_jobs)), len(validated), host_thread_count())
+    workers = min(max(1, int(n_jobs)), len(X), host_thread_count())
 
     def _one(item: tuple[np.ndarray, np.ndarray, np.ndarray]) -> pd.DataFrame:
         Xi, yi, names = item
@@ -214,14 +239,19 @@ def bagging_ridge_cpu_many(
             solver=solver,
         )
 
+    tasks = zip(X, y, feature_names, strict=True)
     try:
         from threadpoolctl import threadpool_limits
     except ImportError:
+        if workers == 1:
+            return [_one(item) for item in tasks]
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            return list(pool.map(_one, validated))
+            return list(pool.map(_one, tasks))
     with threadpool_limits(limits=1):
+        if workers == 1:
+            return [_one(item) for item in tasks]
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            return list(pool.map(_one, validated))
+            return list(pool.map(_one, tasks))
 
 
 def _gpu_coefficients(
@@ -483,13 +513,14 @@ def bagging_ridge(
             device=device,
         )
     else:
-        result = bagging_ridge_cpu(
+        result = _bagging_ridge_cpu_validated(
             X_array,
             y_array,
-            feature_names=names,
-            n_estimators=n_estimators,
-            alpha=alpha,
-            n_jobs=n_jobs,
+            names,
+            n_estimators,
+            alpha,
+            n_jobs,
+            "auto",
         )
     return result, info
 
@@ -512,8 +543,10 @@ def stats_from_coefficients(coefficients: pd.DataFrame) -> pd.DataFrame:
         mean_values = np.nanmean(values, axis=0)
         work = values.astype(np.float64, copy=False)
         mean64 = np.asarray(mean_values, dtype=np.float64)
-        centered = np.where(finite, work - mean64[None, :], 0.0)
-        variance = np.sum(centered * centered, axis=0) / (count - 1)
+        centered = work - mean64[None, :]
+        np.copyto(centered, 0.0, where=~finite)
+        np.square(centered, out=centered)
+        variance = np.sum(centered, axis=0) / (count - 1)
         statistic = mean64 / np.sqrt(variance / count)
         pvalue_values = 2.0 * stdtr(count - 1, -np.abs(statistic))
     pvalue_values = np.where(np.isfinite(pvalue_values), pvalue_values, 1.0)
