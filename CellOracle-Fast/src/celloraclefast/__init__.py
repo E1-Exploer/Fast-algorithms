@@ -5,6 +5,7 @@ from .core import (
     BackendInfo,
     bagging_ridge,
     bagging_ridge_cpu,
+    bagging_ridge_cpu_batched,
     bagging_ridge_cpu_many,
     bagging_ridge_gpu,
     bagging_ridge_gpu_many,
@@ -20,6 +21,7 @@ __all__ = [
     "FitReport",
     "bagging_ridge",
     "bagging_ridge_cpu",
+    "bagging_ridge_cpu_batched",
     "bagging_ridge_cpu_many",
     "bagging_ridge_gpu",
     "bagging_ridge_gpu_many",
@@ -31,4 +33,4 @@ __all__ = [
     "stats_from_coefficients",
 ]
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"

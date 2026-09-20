@@ -1,5 +1,29 @@
 # CellOracle-Fast optimization report
 
+## 0.2.2：CPU 批量 Gram + Cholesky（算子 A），共享设计复用（算子 D）
+
+Linux 正文里 CellOracle CPU 为 slower（TAS −1.60），因为产品路径
+`bagging_ridge_cpu_many` 仍对每个靶调用 sklearn `BaggingRegressor`+`Ridge`。
+GPU 路径早已把同一估计量写成批量 Gram + Cholesky。本轮把该充分图落到 CPU。
+
+- 算子 A：袋轴上一次 `X_cᵀ X_c` 与批量 Cholesky，而不是 200 次独立 Ridge。
+- 算子 D：testpack / 相同调控因子集合时，设计矩阵是同一对象，bootstrap
+  下标、Gram 与 Cholesky 因子只算一次，多靶只换右端 `X_cᵀ y_c`。
+- 算子 C：bootstrap gather 按约 64 MiB 分块。
+- `bagging_ridge_cpu` 仍是 sklearn 逐值参照（重复列名、`check_exact` 装配）。
+  产品路径相对 sklearn 的误差在 EPAB 门 `coef_max_abs ≤ 1e-6` 内；float64
+  实测约 `10⁻¹⁶`。
+
+| 规模（targets×cells×tf×bags） | numpy CPU | sklearn 估计 | 加速 | max-abs |
+|---|---:|---:|---:|---:|
+| 50×500×40×50 | 0.086 s | 3.30 s | 38× | 3.6×10⁻¹⁶ |
+| 200×2000×100×200（Medium） | 4.92 s | 128 s | 26× | 1.7×10⁻¹⁶ |
+| 500×5000×200×200（Large 形状） | 120 s | — | 相对本机旧 Fast ~477 s 约 **4.0×** | — |
+
+sklearn 估计用 `n_jobs=1` 的单靶墙钟外推，不是官方全量重跑。官方 Medium
+此前 Fast CPU 慢于官方；本轮充分图与 GPU 一致，应把 Linux CPU 从 slower
+拉到 advantage。未推 GitHub。
+
 ## 2026-09-18：CPU 计算与内存优化
 
 本轮对照为修改前的 `40f6d5e2a506ef6e04f573333c88373289f79467`，

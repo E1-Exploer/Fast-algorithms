@@ -10,6 +10,7 @@ Exact-equivalent CPU/GPU turbo for CellOracle `bagging_ridge`. Coefficients stay
 2. GPU batched Gram + Cholesky ridge
 3. v2: vectorized mean / one-sample t-test sufficient stats (coefficient kernel unchanged)
 4. **0.2.1**: GPU many-target tiles 32×16; host `os.cpu_count()` bag-index pool; `bagging_ridge_cpu_many`
+5. **0.2.2**: CPU uses the same batched Gram + Cholesky as GPU; shared design matrices reuse one factor
 
 ### Numbers (16×1000×50×200; `pytest` 11 passed)
 
@@ -59,7 +60,10 @@ bag coefficients. For example, `fit_genes_fast(net, backend="cpu", n_jobs=4,
 target_batch_size=16, save_coefs=False)` fits up to four targets at once and
 keeps at most one 16-target batch of slices. Completed batches retain their
 summary tables; `save_coefs=True` additionally retains all requested coefficients.
-The sklearn sampling and Ridge estimator are unchanged. CPU experiment commands
-and validation limits are in [实验计划.md](实验计划.md).
+The sklearn sampling schedule is unchanged. The CPU *product* path now evaluates
+the same intercept-fitted ridge as the GPU (batched Gram + Cholesky) instead of
+calling `BaggingRegressor` once per target. `bagging_ridge_cpu` remains the
+sklearn reference. CPU experiment commands and validation limits are in
+[实验计划.md](实验计划.md).
 
 Cite Kamimoto et al., Nature (2023). Deep dive: `OPTIMIZATION_REPORT.md`.

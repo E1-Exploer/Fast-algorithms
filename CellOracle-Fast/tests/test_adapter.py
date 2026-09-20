@@ -78,9 +78,21 @@ def test_adapter_batches_match_individual_fits(scaling, batch_size):
     assert report.cpu_genes == 4
     assert net.failed_genes == ["E"]
     for target, coefficients in expected.items():
-        pd.testing.assert_frame_equal(net.coefs_dict[target], coefficients, check_exact=True)
-        pd.testing.assert_frame_equal(
-            net.stats_dict[target], stats_from_coefficients(coefficients), check_exact=True
+        observed = net.coefs_dict[target]
+        assert list(observed.columns) == list(coefficients.columns)
+        np.testing.assert_allclose(
+            observed.to_numpy(),
+            coefficients.to_numpy(),
+            atol=2e-5,
+            rtol=2e-5,
+            equal_nan=True,
+        )
+        np.testing.assert_allclose(
+            net.stats_dict[target].to_numpy(),
+            stats_from_coefficients(coefficients).to_numpy(),
+            atol=2e-4,
+            rtol=2e-4,
+            equal_nan=True,
         )
 
 

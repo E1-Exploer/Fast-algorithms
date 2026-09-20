@@ -7,6 +7,7 @@ from sklearn.linear_model import Ridge
 
 from celloraclefast import (
     bagging_ridge_cpu,
+    bagging_ridge_cpu_batched,
     bagging_ridge_cpu_many,
     bagging_ridge_gpu,
     bagging_ridge_gpu_many,
@@ -100,7 +101,7 @@ def test_cpu_many_matches_serial_cpu():
     responses = [rng.normal(size=71).astype(np.float32) for _ in range(6)]
     names = [[f"tf{t}_{j}" for j in range(9)] for t in range(6)]
     serial = [
-        bagging_ridge_cpu(X, y, feature_names=nm, n_estimators=13, n_jobs=1)
+        bagging_ridge_cpu_batched(X, y, feature_names=nm, n_estimators=13)
         for X, y, nm in zip(matrices, responses, names, strict=True)
     ]
     for jobs in (-1, 4):
@@ -109,7 +110,51 @@ def test_cpu_many_matches_serial_cpu():
         )
         for left, right in zip(serial, observed, strict=True):
             assert list(left.columns) == list(right.columns)
-            np.testing.assert_array_equal(left.to_numpy(), right.to_numpy())
+            np.testing.assert_allclose(
+                left.to_numpy(), right.to_numpy(), atol=2e-6, rtol=2e-6, equal_nan=True
+            )
+
+
+def test_cpu_batched_matches_sklearn(dtype=np.float64):
+    rng = np.random.RandomState(19)
+    X = rng.normal(size=(97, 11)).astype(dtype)
+    y = rng.normal(size=97).astype(dtype)
+    names = [f"tf{i}" for i in range(X.shape[1])]
+    reference = bagging_ridge_cpu(
+        X, y, feature_names=names, n_estimators=17, alpha=1, n_jobs=1
+    )
+    observed = bagging_ridge_cpu_batched(
+        X, y, feature_names=names, n_estimators=17, alpha=1
+    )
+    assert list(observed.columns) == list(reference.columns)
+    np.testing.assert_allclose(
+        observed.to_numpy(),
+        reference.to_numpy(),
+        atol=1e-6,
+        rtol=1e-6,
+        equal_nan=True,
+    )
+
+
+def test_cpu_many_shared_X_matches_separate():
+    rng = np.random.RandomState(3)
+    X = rng.normal(size=(80, 10)).astype(np.float64)
+    Y = rng.normal(size=(80, 5)).astype(np.float64)
+    names = [f"tf{i}" for i in range(10)]
+    Xs = [X] * 5
+    ys = [Y[:, i] for i in range(5)]
+    name_lists = [names] * 5
+    shared = bagging_ridge_cpu_many(
+        Xs, ys, feature_names=name_lists, n_estimators=11, n_jobs=1
+    )
+    separate = [
+        bagging_ridge_cpu_batched(X.copy(), yi, feature_names=names, n_estimators=11)
+        for yi in ys
+    ]
+    for left, right in zip(shared, separate, strict=True):
+        np.testing.assert_allclose(
+            left.to_numpy(), right.to_numpy(), atol=1e-10, rtol=1e-10, equal_nan=True
+        )
 
 
 def test_cpu_handles_single_predictor():

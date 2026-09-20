@@ -1,3 +1,17 @@
+# CellOracle-Fast 0.2.2
+
+- CPU product path (`bagging_ridge_cpu_many`) uses the same Gram + Cholesky
+  bagging ridge as the GPU path (operator A) instead of sklearn
+  `BaggingRegressor` per target. Duplicate feature names and non-Cholesky
+  solvers still call the sklearn reference (`bagging_ridge_cpu`).
+- When every target shares one design matrix object, bootstrap gathers, the
+  Gram and the Cholesky factor are computed once and reused across targets
+  (operator D). Bootstrap tiles keep the gather near 64 MiB (operator C).
+- Paper Medium 200×2000×100×200, seed 21, float64: 4.92 s vs sklearn
+  `n_jobs=1` extrapolated 128 s (**26×**); coefficient max-abs `1.7×10⁻¹⁶`.
+  Smaller shared-X checks: 16–38×, max-abs `≤5×10⁻¹⁶`.
+- Unit tests: 31 passed (py312). GitHub push is held until confirmation.
+
 # CellOracle-Fast 0.2.1
 
 - GPU many-target: upload expression and the shared bagging schedule once,
