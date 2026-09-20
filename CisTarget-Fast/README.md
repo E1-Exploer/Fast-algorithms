@@ -20,6 +20,11 @@ Official times stay near 5 s across rungs (import + pandas + per-feature `weight
 | 7500 | 5000 | 5.038 s | 6.96 ms |
 | 7500 | 7500 | 4.926 s | 5.68 ms |
 
+The table above is **synthetic**. On another machine rank genes per cell on
+the GSE131907 slice and recover Hallmark members (`auc_threshold=0.05`).
+Prefer ctxcore 0.2.0 as the official arm. Config: [`实验计划.md`](实验计划.md)
+and [`../benchmarks/gse131907/five_kernels/`](../benchmarks/gse131907/five_kernels/).
+
 ## 加速方法与效果
 
 ```text

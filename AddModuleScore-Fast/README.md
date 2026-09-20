@@ -20,6 +20,12 @@ On 7500×5000 and 7500×7500 Fast is **not** faster than the per-cell loop (1.53
 | 7500 | 5000 | 1.322 s | 1.536 s |
 | 7500 | 7500 | 2.114 s | 2.186 s |
 
+The table above is **synthetic**. On another machine score Hallmark 7.5 sets
+(≥2 genes in the slice) on the same GSE131907 `expression` (cells × genes),
+`nbin=24`, `ctrl=100`, `seed=1`, BLAS threads 1. Config:
+[`实验计划.md`](实验计划.md) and
+[`../benchmarks/gse131907/five_kernels/`](../benchmarks/gse131907/five_kernels/).
+
 ## 加速方法与效果
 
 ### 方法

@@ -19,6 +19,11 @@ Paper-scale ladder, same cells×genes as scTenifoldKnk-Fast through **7500×7500
 | 7500 | 5000 | 6.011 s | 3.975 s |
 | 7500 | 7500 | 7.621 s | 6.168 s |
 
+The table above is **synthetic**. On another machine score Hallmark signatures
+on the GSE131907 slice, `maxRank=min(1500,n_genes)`, BLAS threads 1. Config:
+[`实验计划.md`](实验计划.md) and
+[`../benchmarks/gse131907/five_kernels/`](../benchmarks/gse131907/five_kernels/).
+
 ## 加速方法与效果
 
 ```text

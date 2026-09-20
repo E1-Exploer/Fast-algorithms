@@ -4,6 +4,11 @@ The [published results summary](RESULTS.md) covers WGCNA, GSVA, Arboreto and
 scTenifoldNet. Raw data, generated matrices and local runtime environments
 are not included in this repository update.
 
+CellPhoneDB / AddModuleScore / CisTarget / UCell / ULM use the **same
+seed-21 GSE131907 slices** on the test machine. Procedure and `config.env`
+template: [five_kernels](five_kernels/README.md). Do not mix those walls with
+the synthetic 7500×7500 ladders.
+
 These scripts reuse the existing seed-21, 800-cell slices at 2,000 and 10,000
 genes. They never resample the cells or genes. Prepare the inputs once, then
 run each algorithm separately while no other benchmark is running.

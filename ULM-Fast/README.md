@@ -19,6 +19,11 @@ Paper-scale ladder, same cells×genes as scTenifoldKnk-Fast through **7500×7500
 | 7500 | 5000 | 10.20 s | 1.027 s |
 | 7500 | 7500 | 11.12 s | 2.042 s |
 
+The table above is **synthetic**. On another machine run ULM of cells × genes
+against Hallmark 0/1 weights on the GSE131907 slice. Prefer decoupler 2.2.0.
+Config: [`实验计划.md`](实验计划.md) and
+[`../benchmarks/gse131907/five_kernels/`](../benchmarks/gse131907/five_kernels/).
+
 ## 加速方法与效果
 
 ```text

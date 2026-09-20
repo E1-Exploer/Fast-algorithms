@@ -20,6 +20,13 @@ Paper-scale ladder, same cells×genes as scTenifoldKnk-Fast through **7500×7500
 | 7500 | 5000 | 25.30 s | 1.342 s |
 | 7500 | 7500 | 34.38 s | 2.275 s |
 
+The table above is **synthetic**. The GSE131907 task on another machine must
+use that host’s RDS / seed-21 slices (800 cells, nested 2000 and 10000 genes),
+CellChatDB LR pairs stored in the slice JSON, Louvain labels from the 2000-gene
+partition, `n_perms=100`, `threshold=0.1`, permutation seed 1, BLAS threads 1.
+Config and commands: [`实验计划.md`](实验计划.md) and
+[`../benchmarks/gse131907/five_kernels/`](../benchmarks/gse131907/five_kernels/).
+
 ## 加速方法与效果
 
 ### 方法
