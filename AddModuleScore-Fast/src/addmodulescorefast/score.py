@@ -1,0 +1,123 @@
+"""Seurat ``AddModuleScore`` (Tirosh 2016 / Satija lab).
+
+Official Φ (Seurat v5 ``utilities.R``):
+
+1. Gene means over cells; order genes by mean; jitter ``rnorm/1e30``.
+2. ``ggplot2::cut_number(..., n = nbin, labels = FALSE, right = FALSE)``.
+3. For each feature, ``sample`` ``ctrl`` genes from the **same bin**
+   (the feature itself is in the pool). Concatenate, then ``unique``.
+4. Score = ``colMeans(features) − colMeans(control)``.
+
+Operators: **A** mean as a reduction along genes; **B** unique control
+index set (the multiset of draws is not the score); **D** shared bins
+across gene sets; **C** no extra copies of the expression matrix.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+
+def cut_number(x: np.ndarray, nbin: int) -> np.ndarray:
+    """ggplot2 ``cut_number`` / R ``cut(..., right=FALSE, include.lowest=TRUE)``.
+
+    Quantiles are R type 7 (NumPy ``linear``). Duplicate breaks raise, matching
+    ggplot2 when there are not enough distinct values for ``nbin`` bins.
+    """
+    x = np.asarray(x, dtype=np.float64)
+    nbin = int(nbin)
+    if nbin < 1:
+        raise ValueError("nbin must be >= 1")
+    brk = np.quantile(x, np.linspace(0.0, 1.0, nbin + 1), method="linear")
+    if np.any(np.diff(brk) == 0.0):
+        raise ValueError("Insufficient data values to produce n bins")
+    bins = np.digitize(x, brk[1:], right=False)
+    return np.clip(bins, 0, nbin - 1).astype(np.intp)
+
+
+def sample_control_genes(
+    feature_index: np.ndarray,
+    bins: np.ndarray,
+    *,
+    ctrl: int,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Seurat per-feature same-bin ``sample``, then ``unique``."""
+    ctrl = int(ctrl)
+    if ctrl < 1:
+        raise ValueError("ctrl must be >= 1")
+    feature_index = np.asarray(feature_index, dtype=np.intp)
+    drawn: list[np.ndarray] = []
+    for g in feature_index:
+        pool = np.flatnonzero(bins == bins[int(g)])
+        if pool.size < ctrl:
+            raise ValueError(
+                f"bin of gene {int(g)} has {pool.size} genes; ctrl={ctrl}"
+            )
+        drawn.append(rng.choice(pool, size=ctrl, replace=False))
+    if not drawn:
+        return np.array([], dtype=np.intp)
+    return np.unique(np.concatenate(drawn))
+
+
+def module_score_from_indices(
+    expression: np.ndarray,
+    feature_index: np.ndarray,
+    control_index: np.ndarray,
+) -> np.ndarray:
+    """``colMeans(features) − colMeans(ctrl)`` on a cells × genes matrix."""
+    expression = np.asarray(expression, dtype=np.float64)
+    feature_index = np.asarray(feature_index, dtype=np.intp)
+    control_index = np.asarray(control_index, dtype=np.intp)
+    if feature_index.size < 1:
+        raise ValueError("empty feature set")
+    feat = expression[:, feature_index].mean(axis=1)
+    if control_index.size < 1:
+        return feat
+    return feat - expression[:, control_index].mean(axis=1)
+
+
+def add_module_score(
+    expression: np.ndarray,
+    features,
+    *,
+    nbin: int = 24,
+    ctrl: int = 100,
+    seed: int = 1,
+    control_indices=None,
+) -> np.ndarray:
+    """Seurat AddModuleScore on a **cells × genes** matrix.
+
+    ``features`` is a sequence of integer gene-index arrays. Returns
+    ``(n_cells, n_sets)``.
+
+    Pass ``control_indices`` (one array per set) to skip sampling and
+    evaluate the exact mean-difference Φ on a given control set. NumPy
+    ``Generator(PCG64)`` does **not** match R ``sample()``; use the
+    R path or shared indices when bit-identity with Seurat is required.
+    """
+    expression = np.asarray(expression, dtype=np.float64)
+    if expression.ndim != 2:
+        raise ValueError("expression must be cells × genes")
+    sets = [np.atleast_1d(np.asarray(s, dtype=np.intp)) for s in features]
+    if not sets:
+        raise ValueError("need at least one feature set")
+
+    n_cells, n_genes = expression.shape
+    gene_means = expression.mean(axis=0)
+    rng = np.random.default_rng(int(seed))
+    jitter = rng.normal(loc=0.0, scale=1.0, size=n_genes) / 1e30
+    order = np.argsort(gene_means, kind="mergesort")
+    ordered_vals = gene_means[order] + jitter[order]
+    ordered_bins = cut_number(ordered_vals, nbin)
+    bins = np.empty(n_genes, dtype=np.intp)
+    bins[order] = ordered_bins
+
+    scores = np.empty((n_cells, len(sets)), dtype=np.float64)
+    for j, feat in enumerate(sets):
+        if control_indices is None:
+            ctrl_idx = sample_control_genes(feat, bins, ctrl=ctrl, rng=rng)
+        else:
+            ctrl_idx = np.asarray(control_indices[j], dtype=np.intp)
+        scores[:, j] = module_score_from_indices(expression, feat, ctrl_idx)
+    return scores

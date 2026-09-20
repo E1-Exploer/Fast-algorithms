@@ -1,0 +1,58 @@
+# AddModuleScore-Fast
+
+Seurat ``AddModuleScore`` / Tirosh 2016 gene-module scores. Kernel
+only: not Seurat S4 or ggplot2.
+
+## Runtime
+
+Paper-scale ladder, same cells×genes as scTenifoldKnk-Fast through **7500×7500**. Not a ceiling / 16G cgroup / host 1.3× walk. Seed 21, synthetic, 10 sets × 20 genes, `nbin=24`, `ctrl≤100`. One discarded 300×1000 Fast warmup, then one timed process per rung. Linux, `OPENBLAS/OMP/MKL_NUM_THREADS=8`. Contrasts are per-cell mean loops of the same Φ (Seurat R was not installed). JSON: `benchmarks/paper_scale_ladder.json`. Steps: `实验计划.md`.
+
+On 7500×5000 and 7500×7500 Fast is **not** faster than the per-cell loop (1.536 s vs 1.322 s; 2.186 s vs 2.114 s). Those rungs are reported, not dropped.
+
+| Cells | Genes | Per-cell official algebra | Local Fast |
+|------:|------:|--------------------------:|-----------:|
+| 300 | 1000 | 0.038 s | 0.008 s |
+| 1000 | 1000 | 0.118 s | 0.025 s |
+| 1000 | 5000 | 0.244 s | 0.130 s |
+| 2500 | 5000 | 0.808 s | 0.340 s |
+| 5000 | 5000 | 0.884 s | 0.752 s |
+| 5000 | 7500 | 1.946 s | 1.438 s |
+| 7500 | 5000 | 1.322 s | 1.536 s |
+| 7500 | 7500 | 2.114 s | 2.186 s |
+
+## 加速方法与效果
+
+### 方法
+
+```text
+score = mean(features) − mean(unique same-bin controls)
+```
+
+Bins: gene means, `rnorm/1e30` jitter, `cut_number` (R type-7 quantiles,
+`right=FALSE`). Controls: `ctrl` draws per feature from that gene's bin
+(the gene itself is in the pool), then `unique`.
+
+| 算子 | 用法 |
+|---|---|
+| A | 细胞方向 `mean` |
+| B | 对照下标的集合（不是抽到的多重集） |
+| C | 不复制表达矩阵 |
+| D | 分箱对所有基因集只算一次 |
+
+NumPy RNG ≠ R `sample()`. Bit-identity with Seurat needs shared control
+indices or an R path.
+
+## Installation
+
+```bash
+pip install /path/to/AddModuleScore-Fast
+```
+
+## Usage
+
+```python
+from addmodulescorefast import add_module_score
+
+# expression: cells × genes
+scores = add_module_score(expression, features=[[0, 1, 2], [10, 11]], nbin=24, ctrl=100, seed=1)
+```
