@@ -85,6 +85,7 @@ def add_module_score(
     ctrl: int = 100,
     seed: int = 1,
     control_indices=None,
+    gene_means=None,
 ) -> np.ndarray:
     """Seurat AddModuleScore on a **cells × genes** matrix.
 
@@ -95,6 +96,8 @@ def add_module_score(
     evaluate the exact mean-difference Φ on a given control set. NumPy
     ``Generator(PCG64)`` does **not** match R ``sample()``; use the
     R path or shared indices when bit-identity with Seurat is required.
+    ``gene_means`` may reuse means computed on the same cells, genes and
+    expression values. It does not change sampling or the control pools.
     """
     expression = np.asarray(expression, dtype=np.float64)
     if expression.ndim != 2:
@@ -104,7 +107,12 @@ def add_module_score(
         raise ValueError("need at least one feature set")
 
     n_cells, n_genes = expression.shape
-    gene_means = expression.mean(axis=0)
+    if gene_means is None:
+        gene_means = expression.mean(axis=0)
+    else:
+        gene_means = np.asarray(gene_means, dtype=np.float64)
+        if gene_means.shape != (n_genes,) or not np.isfinite(gene_means).all():
+            raise ValueError("gene_means must be finite and match the gene axis")
     rng = np.random.default_rng(int(seed))
     jitter = rng.normal(loc=0.0, scale=1.0, size=n_genes) / 1e30
     order = np.argsort(gene_means, kind="mergesort")

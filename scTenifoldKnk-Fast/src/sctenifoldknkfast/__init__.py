@@ -4,6 +4,7 @@ from .direction import apply_knockout, strict_direction
 from .manifold_knk import manifold_alignment_knk
 from .pipeline import (
     KnkResult,
+    knockout_tensor_network,
     knockout_threadpool_workers,
     sc_tenifold_knk,
     sc_tenifold_knk_many,
@@ -20,6 +21,7 @@ __all__ = [
     "apply_knockout",
     "cpm_normalization",
     "knockout_threadpool_workers",
+    "knockout_tensor_network",
     "make_networks",
     "make_networks_threadpool_workers",
     "manifold_alignment_knk",

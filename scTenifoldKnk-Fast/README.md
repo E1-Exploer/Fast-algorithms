@@ -73,4 +73,14 @@ result = sc_tenifold_knk(counts, gene_ko="GATA1", gene_names=ids, qc=False)
 batch = sc_tenifold_knk_many(counts, ["GATA1", "SPI1"], gene_names=ids)
 ```
 
+`knockout_tensor_network(raw_tensor, ["GATA1", "SPI1"], gene_names=ids)`
+continues from an existing directed CP output. Supply the tensor **before**
+Net's symmetrization and before Knk's direction filter or transpose. The
+function copies it, preserves Knk's direction/transpose rules, and shares
+the WT matrix across all knockouts. Upstream filtering, gene order,
+resampling, quantile and CP settings must describe the desired experiment.
+The explicit common-configuration example is in
+[`CellWorkflow`](../CellWorkflow/src/cellworkflow/network.py); existing
+`sc_tenifold_knk` and `sc_tenifold_knk_many` defaults remain unchanged.
+
 Cite Osorio / Cai et al. Deep dive: `OPTIMIZATION_REPORT.md`.

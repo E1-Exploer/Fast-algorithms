@@ -156,3 +156,55 @@ class AreaPlan:
             sign = np.where(directed == 0, 1, np.sign(directed))
             es[:, start:end] = (abs(directed) + np.maximum(undirected, 0)) * sign
         return AreaResult(es, es * self.scales[:, None], self.names, method)
+
+    def score_from_ranks(self, average_ranks, *, block_size: int = 64,
+                         method: str = "auto", matrix_tail_shift=None):
+        """Score precomputed 1-based ascending average ranks, genes x cells.
+
+        The ranks must cover every gene in this plan, in the same order;
+        ranking just the target union changes aREA. This entry point does
+        not sort. ``matrix_tail_shift`` lets a streaming caller supply the
+        tail shift from its complete matrix, preserving R's matrix method
+        across blocks. Without it the shift is computed over these ranks.
+        """
+        ranks = np.asarray(average_ranks, dtype=np.float64)
+        if (ranks.ndim != 2 or ranks.shape[0] != len(self.genes)
+                or ranks.shape[1] < 1):
+            raise ValueError("ranks must be genes x cells in the plan's gene order")
+        if (not np.isfinite(ranks).all() or (ranks < 1).any()
+                or (ranks > len(self.genes)).any()):
+            raise ValueError("average ranks must be finite and between 1 and n_genes")
+        if not isinstance(block_size, (int, np.integer)) or block_size < 1:
+            raise ValueError("block_size must be a positive integer")
+        if method not in ("auto", "matrix", "loop"):
+            raise ValueError("method must be auto, matrix or loop")
+        if method == "auto":
+            method = "loop" if len(self.targets) > 1000 else "matrix"
+        if matrix_tail_shift is not None:
+            if (method != "matrix" or not np.isfinite(matrix_tail_shift)
+                    or not 0 < matrix_tail_shift <= .5):
+                raise ValueError("matrix_tail_shift requires matrix method and (0, .5]")
+        ngenes, ncells = ranks.shape
+        needs_unsigned = self.unsigned.nnz > 0
+        shift = matrix_tail_shift
+        if method == "matrix" and needs_unsigned and shift is None:
+            tail_max = 2 * max(abs(ranks.min() / (ngenes + 1) - .5),
+                               abs(ranks.max() / (ngenes + 1) - .5))
+            shift = (1 - tail_max) / 2
+        es = np.empty((len(self.names), ncells), dtype=np.float64)
+        for start in range(0, ncells, block_size):
+            end = min(start + block_size, ncells)
+            part = ranks[:, start:end]
+            if method == "loop" and needs_unsigned:
+                tail_max = np.maximum(abs(part.min(axis=0) / (ngenes + 1) - .5),
+                                      abs(part.max(axis=0) / (ngenes + 1) - .5)) * 2
+                shift = (1 - tail_max) / 2
+            selected = part[self.targets] / (ngenes + 1)
+            directed = self.signed @ ndtri(selected)
+            if needs_unsigned:
+                undirected = self.unsigned @ ndtri(abs(selected - .5) * 2 + shift)
+            else:
+                undirected = 0
+            sign = np.where(directed == 0, 1, np.sign(directed))
+            es[:, start:end] = (abs(directed) + np.maximum(undirected, 0)) * sign
+        return AreaResult(es, es * self.scales[:, None], self.names, method)

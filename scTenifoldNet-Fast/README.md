@@ -148,4 +148,14 @@ from sctenifoldfast import pcnet, tensor_decomposition_fast, manifold_alignment,
 network, backend = pcnet(X, n_comp=3, q=0.95, prior_network=edges, backend="auto")
 ```
 
+To reuse a CP-denoised network in another analysis, call
+`compare_tensor_networks(raw_x, raw_y, gene_names=ids)`. The two inputs must
+have the same ordered gene universe. This entry point copies and symmetrizes
+them, preserving the directed originals for `knockout_tensor_network` in
+scTenifoldKnk-Fast. The combined example in
+[`CellWorkflow`](../CellWorkflow/src/cellworkflow/network.py) constructs X/Y
+once and uses X for both comparison and knockout. It explicitly requires
+common edge quantile and CP rounding settings, since the two packages'
+defaults differ.
+
 Cite the scTenifoldNet paper. Deep dive: `OPTIMIZATION_REPORT.md`.

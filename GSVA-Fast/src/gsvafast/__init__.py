@@ -4,17 +4,25 @@ from .gsva import (
     col_ranks_integer,
     gsva_threadpool_workers,
     plage,
+    plage_from_scaled,
+    prepare_gene_scaling,
     scale_genes,
     ssgsea,
+    ssgsea_from_ranks,
     zscore,
+    zscore_from_scaled,
 )
 
 __all__ = [
     "col_ranks_integer",
     "gsva_threadpool_workers",
     "plage",
+    "plage_from_scaled",
+    "prepare_gene_scaling",
     "scale_genes",
     "ssgsea",
+    "ssgsea_from_ranks",
     "zscore",
+    "zscore_from_scaled",
 ]
 __version__ = "0.2.2"

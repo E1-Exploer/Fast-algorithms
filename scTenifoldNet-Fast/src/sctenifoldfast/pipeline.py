@@ -31,6 +31,54 @@ class TenifoldResult:
     networks_y: list | None
 
 
+def compare_tensor_networks(
+    tensor_x: np.ndarray,
+    tensor_y: np.ndarray,
+    *,
+    gene_names: np.ndarray | None = None,
+    ma_n_dim: int = 30,
+    manifold_backend: str = "auto",
+) -> TenifoldResult:
+    """Continue scTenifoldNet from two CP-denoised, directed networks.
+
+    Inputs must describe the same genes in the same order. They are copied
+    before Net's symmetrization so another consumer (for example Knk) can
+    still use their original directions. This does not infer or change any
+    upstream normalization, PCR, sampling, or CP settings.
+    """
+    x = np.array(tensor_x, dtype=np.float64, copy=True)
+    y = np.array(tensor_y, dtype=np.float64, copy=True)
+    if x.ndim != 2 or x.shape[0] != x.shape[1] or y.shape != x.shape:
+        raise ValueError("tensor networks must be square and have equal shapes")
+    names = (
+        np.array([f"g{i}" for i in range(x.shape[0])], dtype=object)
+        if gene_names is None else np.asarray(gene_names)
+    )
+    if names.shape != (x.shape[0],):
+        raise ValueError("gene_names length must match the tensor networks")
+    return _compare_owned_tensors(
+        x, y, names, ma_n_dim=ma_n_dim, manifold_backend=manifold_backend,
+    )
+
+
+def _compare_owned_tensors(
+    tensor_x, tensor_y, names, *, ma_n_dim, manifold_backend,
+    networks_x=None, networks_y=None,
+) -> TenifoldResult:
+    _symmetrize_owned(tensor_x)
+    _symmetrize_owned(tensor_y)
+    coords, info = manifold_alignment(
+        tensor_x, tensor_y, d=int(ma_n_dim), x_genes=names, y_genes=names,
+        backend=manifold_backend,
+    )
+    regulation = d_regulation(coords, row_names=info["row_names"])
+    return TenifoldResult(
+        tensor_x=tensor_x, tensor_y=tensor_y, manifold=coords,
+        regulation=regulation, gene_names=names, manifold_info=info,
+        networks_x=networks_x, networks_y=networks_y,
+    )
+
+
 def sc_tenifold_net(
     x: np.ndarray,
     y: np.ndarray,
@@ -162,24 +210,9 @@ def sc_tenifold_net(
     if not keep_networks:
         nets_y = None
     del y_sub
-    _symmetrize_owned(tensor_x)
-    _symmetrize_owned(tensor_y)
-    coords, info = manifold_alignment(
-        tensor_x,
-        tensor_y,
-        d=int(ma_n_dim),
-        x_genes=names,
-        y_genes=names,
-        backend=manifold_backend,
-    )
-    regulation = d_regulation(coords, row_names=info["row_names"])
-    return TenifoldResult(
-        tensor_x=tensor_x,
-        tensor_y=tensor_y,
-        manifold=coords,
-        regulation=regulation,
-        gene_names=names,
-        manifold_info=info,
+    return _compare_owned_tensors(
+        tensor_x, tensor_y, names, ma_n_dim=ma_n_dim,
+        manifold_backend=manifold_backend,
         networks_x=nets_x if keep_networks else None,
         networks_y=nets_y if keep_networks else None,
     )

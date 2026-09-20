@@ -68,10 +68,11 @@ def _pad_sets(
     return idx, mask, sizes
 
 
-def scale_genes(X: ArrayLike) -> NDArray[np.float64]:
-    """Row-center and scale with R ``scale`` sample sd (``n-1``).
+def prepare_gene_scaling(X: ArrayLike):
+    """Return (gene means, sample variances, scaled genes × samples).
 
-    Matches ``t(scale(t(X)))`` used by GSVA 2.4 PLAGE / z-score.
+    The same operations as scale_genes, with statistics made available for
+    other methods on the exact same expression and cell/gene order.
     """
     A = np.asarray(X, dtype=np.float64)
     if A.ndim != 2:
@@ -81,10 +82,19 @@ def scale_genes(X: ArrayLike) -> NDArray[np.float64]:
         raise ValueError("need at least 2 samples to scale")
     mu = A.mean(axis=1, keepdims=True)
     xc = A - mu
-    sd = np.sqrt((xc * xc).sum(axis=1, keepdims=True) / (n - 1))
+    variance = (xc * xc).sum(axis=1, keepdims=True) / (n - 1)
+    sd = np.sqrt(variance)
     sd = np.where(sd == 0.0, 1.0, sd)
     np.divide(xc, sd, out=xc)
-    return xc
+    return mu[:, 0], variance[:, 0], xc
+
+
+def scale_genes(X: ArrayLike) -> NDArray[np.float64]:
+    """Row-center and scale with R ``scale`` sample sd (``n-1``).
+
+    Matches ``t(scale(t(X)))`` used by GSVA 2.4 PLAGE / z-score.
+    """
+    return prepare_gene_scaling(X)[2]
 
 
 def _gather_sets(Z: NDArray[np.float64], idx: NDArray[np.intp], mask: NDArray[np.bool_]) -> NDArray[np.float64]:
@@ -112,6 +122,14 @@ def plage(X: ArrayLike, gene_sets: GeneSets) -> NDArray[np.float64]:
     """
     A = np.asarray(X, dtype=np.float64)
     Z = scale_genes(A)
+    return plage_from_scaled(Z, gene_sets)
+
+
+def plage_from_scaled(Z: ArrayLike, gene_sets: GeneSets) -> NDArray[np.float64]:
+    """PLAGE continuation from scale_genes output; no repeated standardization."""
+    Z = np.asarray(Z, dtype=np.float64)
+    if Z.ndim != 2:
+        raise ValueError("Z must be scaled genes × samples")
     sets = _validate_sets(gene_sets, Z.shape[0])
     n_sets = len(sets)
     scores = np.empty((n_sets, Z.shape[1]), dtype=np.float64)
@@ -148,6 +166,14 @@ def zscore(X: ArrayLike, gene_sets: GeneSets) -> NDArray[np.float64]:
     """GSVA z-score: ``colSums(Z[set, ]) / sqrt(|set|)`` on row-scaled X."""
     A = np.asarray(X, dtype=np.float64)
     Z = scale_genes(A)
+    return zscore_from_scaled(Z, gene_sets)
+
+
+def zscore_from_scaled(Z: ArrayLike, gene_sets: GeneSets) -> NDArray[np.float64]:
+    """GSVA z-score continuation from scale_genes output."""
+    Z = np.asarray(Z, dtype=np.float64)
+    if Z.ndim != 2:
+        raise ValueError("Z must be scaled genes × samples")
     sets = _validate_sets(gene_sets, Z.shape[0])
     scores = np.empty((len(sets), Z.shape[1]), dtype=np.float64)
     for i, indices in enumerate(sets):
@@ -229,6 +255,11 @@ def _ssgsea_block(
     pos = np.empty_like(order)
     pos[order, np.arange(n_samples)] = np.arange(n_genes)[:, None]
     del order
+    return _ssgsea_rank_block(ranks, pos, sets, alpha)
+
+
+def _ssgsea_rank_block(ranks, pos, sets, alpha):
+    n_genes, n_samples = ranks.shape
     scores = np.empty((len(sets), n_samples), dtype=np.float64)
     for i, indices in enumerate(sets):
         # Preserve the previous arithmetic and ascending gene-index reduction
@@ -240,6 +271,45 @@ def _ssgsea_block(
             n_genes - float(indices.size)
         )
         scores[i] = step_in - step_out
+    return scores
+
+
+def ssgsea_from_ranks(
+    average_ranks: ArrayLike,
+    descending_positions: ArrayLike,
+    gene_sets: GeneSets,
+    *,
+    alpha: float = 0.25,
+    normalize: bool = True,
+) -> NDArray[np.float64]:
+    """ssGSEA from shared ranks without sorting the expression again.
+
+    Both inputs are genes x samples. ``average_ranks`` are 1-based,
+    ascending average ranks of the complete gene background; this function
+    truncates them to integers as GSVA does. ``descending_positions`` are
+    0-based descending positions with original gene order breaking ties.
+    AUCell's randomly broken ties are not interchangeable with these.
+    For streaming blocks set ``normalize=False`` and normalize the final
+    concatenated score matrix once, using its complete score range.
+    """
+    average = np.asarray(average_ranks)
+    pos = np.asarray(descending_positions)
+    if average.ndim != 2 or pos.shape != average.shape:
+        raise ValueError("ranks and positions must have matching genes x samples shape")
+    n_genes = average.shape[0]
+    if (not np.isfinite(average).all() or (average < 1).any()
+            or (average > n_genes).any()):
+        raise ValueError("average ranks must be finite and between 1 and n_genes")
+    if (not np.issubdtype(pos.dtype, np.integer) or (pos < 0).any()
+            or (pos >= n_genes).any()):
+        raise ValueError("descending positions must be integers from 0 to n_genes - 1")
+    sets = _validate_sets(gene_sets, n_genes)
+    scores = _ssgsea_rank_block(average.astype(np.int64), pos, sets, alpha)
+    if normalize:
+        span = float(scores.max() - scores.min())
+        if span == 0.0 or not np.isfinite(span):
+            raise ValueError("cannot normalize ssGSEA scores")
+        scores /= span
     return scores
 
 

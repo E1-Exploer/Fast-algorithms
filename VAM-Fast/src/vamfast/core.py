@@ -12,7 +12,7 @@ import numpy as np
 from scipy import sparse
 
 
-def _expression_and_stats(expression, block_size):
+def _expression_and_stats(expression, block_size, gene_means=None, gene_variances=None):
     if sparse.issparse(expression):
         x = sparse.csr_matrix(expression, dtype=np.float64)
         if not x.has_canonical_format:
@@ -26,6 +26,17 @@ def _expression_and_stats(expression, block_size):
         raise ValueError("expression must have at least two cells and one gene")
     if not np.all(np.isfinite(values)) or np.any(values < 0):
         raise ValueError("VAM expects finite, nonnegative normalized expression")
+
+    if gene_means is not None or gene_variances is not None:
+        if gene_means is None or gene_variances is None:
+            raise ValueError("gene_means and gene_variances must be supplied together")
+        means = np.asarray(gene_means, dtype=np.float64)
+        variances = np.asarray(gene_variances, dtype=np.float64)
+        if (means.shape != (x.shape[1],) or variances.shape != means.shape
+                or not np.isfinite(means).all() or not np.isfinite(variances).all()
+                or np.any(means < 0) or np.any(variances < 0)):
+            raise ValueError("precomputed statistics must be finite nonnegative vectors matching genes")
+        return x, means, variances
 
     if sparse.issparse(x):
         means = np.asarray(x.sum(axis=0)).ravel() / x.shape[0]
@@ -70,6 +81,8 @@ def vam_distance(
     set_weights=None,
     center: bool = False,
     block_size: int = 256,
+    gene_means=None,
+    gene_variances=None,
 ) -> np.ndarray:
     """Return cells × gene sets VAM squared distances.
 
@@ -81,6 +94,9 @@ def vam_distance(
         each gene set in its original index order.
     center: subtract the per-gene mean before computing squared distances.
     block_size: maximum cells in a temporary expression block.
+    gene_means/gene_variances: optional statistics from this exact expression
+        matrix and cell/gene order. Variances use n-1 and must be zero for
+        constant genes. Passing both avoids computing these statistics again.
 
     Sample variances use n-1, just like R's var(). Zero-mean and constant genes
     are removed, matching VAM's distance domain. A set with no remaining genes
@@ -89,7 +105,8 @@ def vam_distance(
     """
     if not isinstance(block_size, (int, np.integer)) or isinstance(block_size, bool) or block_size < 1:
         raise ValueError("block_size must be a positive integer")
-    x, means, variances = _expression_and_stats(expression, block_size)
+    x, means, variances = _expression_and_stats(
+        expression, block_size, gene_means, gene_variances)
     n_cells, n_genes = x.shape
     sets = list(gene_sets)
     if not sets:

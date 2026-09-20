@@ -23,7 +23,7 @@ from .pcnet import (
     prior_mask_from_edges,
     select_pcnet_backend,
 )
-from .pipeline import TenifoldResult, sc_tenifold_net
+from .pipeline import TenifoldResult, compare_tensor_networks, sc_tenifold_net
 from .secular import secular_batch_threadpool_workers, secular_topr_batch
 from .utils import cuda_available, cuda_device_info, standardize_like_r
 
@@ -33,6 +33,7 @@ __all__ = [
     "TenifoldResult",
     "apply_prior_soft_constraint",
     "boxcox_lambda_mass",
+    "compare_tensor_networks",
     "correspondence_weight",
     "cp_als_sparse",
     "cpm_normalization",

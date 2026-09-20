@@ -37,6 +37,49 @@ class KnkResult:
     networks: list | None
 
 
+def knockout_tensor_network(
+    tensor: np.ndarray,
+    gene_kos: list[str] | tuple[str, ...] | np.ndarray,
+    *,
+    gene_names: np.ndarray | None = None,
+    nc_lambda: float = 0.0,
+    ma_n_dim: int = 2,
+    manifold_backend: str = "auto",
+    n_jobs: int | None = None,
+) -> list[KnkResult]:
+    """Continue many Knk experiments from one directed CP-denoised network.
+
+    ``tensor`` is the untransposed, unsymmetrized CP output, before Knk's
+    direction filter. This function copies it, applies ``strictDirection``,
+    clears the diagonal, transposes, then shares the WT reference across
+    knockouts. It never constructs a new GRN or changes the input tensor.
+    Upstream preprocessing and CP parameters belong to the caller.
+    """
+    raw = np.asarray(tensor, dtype=np.float64)
+    if raw.ndim != 2 or raw.shape[0] != raw.shape[1]:
+        raise ValueError("tensor must be square")
+    names = (
+        np.array([f"g{i}" for i in range(raw.shape[0])], dtype=object)
+        if gene_names is None else np.asarray(gene_names)
+    )
+    if names.shape != (raw.shape[0],):
+        raise ValueError("gene_names length must match the tensor")
+    kos = [str(gene) for gene in np.asarray(gene_kos).tolist()]
+    if not kos:
+        raise ValueError("gene_kos must be non-empty")
+    name_set = {str(name) for name in names}
+    for gene in kos:
+        if gene not in name_set:
+            raise ValueError(f"{gene} is not present in the tensor")
+    wild = strict_direction(raw, nc_lambda)
+    np.fill_diagonal(wild, 0.0)
+    wild = np.ascontiguousarray(wild.T)
+    return _score_wild_type_many(
+        wild, kos, names, ma_n_dim=ma_n_dim,
+        manifold_backend=manifold_backend, n_jobs=n_jobs,
+    )
+
+
 def _prepare_wild_type(
     networks: list,
     *,
@@ -303,6 +346,17 @@ def sc_tenifold_knk_many(
     )
     shared_networks = networks if keep_networks else None
     del networks
+    return _score_wild_type_many(
+        wild, kos, names, ma_n_dim=ma_n_dim,
+        manifold_backend=manifold_backend, n_jobs=n_jobs,
+        shared_networks=shared_networks,
+    )
+
+
+def _score_wild_type_many(
+    wild, kos, names, *, ma_n_dim, manifold_backend, n_jobs,
+    shared_networks=None,
+) -> list[KnkResult]:
     manifold_reference = _prepare_knockout_reference(wild, names, manifold_backend)
     n_ko = len(kos)
     ko_workers = (
