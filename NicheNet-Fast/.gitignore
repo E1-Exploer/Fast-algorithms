@@ -21,17 +21,3 @@ __pycache__/
 nichenetfast.Rcheck/
 nichenetfast_*.tar.gz
 .venv/
-
-# Cross-platform / IDE
-.DS_Store
-Thumbs.db
-.idea/
-.vscode/
-.env
-.env.*
-.venv/
-venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
-*.egg-info/

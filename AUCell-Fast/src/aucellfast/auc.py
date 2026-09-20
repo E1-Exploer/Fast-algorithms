@@ -14,9 +14,10 @@ for all regulons.
 (0 = highest expression), ties broken left-to-right after an optional
 column shuffle (pySCENIC ``create_rankings``).
 
-The default path streams a compact member table in a Numba kernel.
-The NumPy fallback gathers only real members in bounded cell chunks.
-Neither path pads every regulon to the largest signature size.
+Version 0.2.0 keeps that estimator exactly. The default path fuses the
+padded gather into a Numba kernel so the ``(n_cells, n_regulons, max_k)``
+float64 tensor is never materialised. A chunked NumPy path remains as
+fallback when Numba is unavailable.
 """
 
 from __future__ import annotations
@@ -28,7 +29,6 @@ from contextlib import nullcontext
 import numpy as np
 
 try:
-    from numba import config as numba_config
     from numba import njit, prange, set_num_threads
 
     _HAS_NUMBA = True
@@ -47,7 +47,7 @@ def aucell_thread_count() -> int:
 
     Never a hardcoded 8. ``AUCELLFAST_NUM_THREADS`` overrides.
     """
-    raw = os.environ.get("AUCELLFAST_NUM_THREADS")
+    raw = os.environ.get("AUCELLFAST_NUM_THREADS") or os.environ.get("EPAB_FAST_N_JOBS")
     if raw is not None and raw != "":
         try:
             host = int(raw)
@@ -58,14 +58,15 @@ def aucell_thread_count() -> int:
     return max(1, int(host))
 
 
-_WORKSPACE_BYTES = 64 * 1024**2
+_NUMBA_BOUND = False
 
 
-def _bind_numba_threads(n_jobs: int | None = None) -> int:
-    n = aucell_thread_count() if n_jobs is None else max(1, int(n_jobs))
-    if _HAS_NUMBA and set_num_threads is not None:
-        n = min(n, numba_config.NUMBA_NUM_THREADS)
+def _bind_numba_threads() -> int:
+    global _NUMBA_BOUND
+    n = aucell_thread_count()
+    if _HAS_NUMBA and set_num_threads is not None and not _NUMBA_BOUND:
         set_num_threads(n)
+        _NUMBA_BOUND = True
     return n
 
 
@@ -95,67 +96,74 @@ def rank_expression(
     matches pandas ``DataFrame.sample(..., random_state=seed)``.
     Independent cell rows are ranked on ``os.cpu_count()`` workers.
     """
-    expr = np.asarray(expression)
+    expr = np.asarray(expression, dtype=np.float64)
     if expr.ndim != 2:
         raise ValueError("expression must be cells × genes")
     n_cells, n_genes = expr.shape
-    perm = None if seed is None else np.random.RandomState(int(seed)).permutation(n_genes)
-    workers = aucell_thread_count() if n_jobs is None else max(1, int(n_jobs))
-    workers = min(workers, max(1, n_cells // 64))
-    # Shared ~64 MiB temporary budget: float64 values, intp order, and
-    # shuffled-index workspace. The returned uint32 ranks are unavoidable.
-    chunk = max(1, _WORKSPACE_BYTES // max(1, 24 * n_genes * workers))
-    chunk = min(chunk, max(1, (n_cells + workers - 1) // workers))
-    ranks = np.empty((n_cells, n_genes), dtype=np.uint32)
-    ordinal = np.arange(n_genes, dtype=np.uint32)
-
-    def _rank_block(start: int) -> None:
-        stop = min(start + chunk, n_cells)
-        block = np.array(expr[start:stop], dtype=np.float64, copy=True)
-        if perm is not None:
-            block = block[:, perm]
-        np.negative(block, out=block)
-        order = np.argsort(block, axis=1, kind="stable")
-        del block
-        if perm is not None:
-            np.take(perm, order, out=order)
-        rows = np.arange(stop - start, dtype=np.intp)[:, None]
-        ranks[start:stop][rows, order] = ordinal
-
-    starts = range(0, n_cells, chunk)
-    if workers <= 1:
-        for start in starts:
-            _rank_block(start)
+    if seed is None:
+        perm = np.arange(n_genes)
+        work = expr
     else:
+        perm = np.random.RandomState(int(seed)).permutation(n_genes)
+        work = expr[:, perm]
+    workers = aucell_thread_count() if n_jobs is None else max(1, int(n_jobs))
+    ranks_shuf = np.empty((n_cells, n_genes), dtype=np.uint32)
+    rows = np.arange(n_cells, dtype=np.intp)[:, None]
+    if workers <= 1 or n_cells < 256:
+        order = np.argsort(-work, axis=1, kind="stable")
+        ranks_shuf[rows, order] = np.arange(n_genes, dtype=np.uint32)
+    else:
+        bounds = np.linspace(0, n_cells, workers + 1, dtype=np.int64)
+
+        def _rank_block(start: int, stop: int) -> None:
+            order = np.argsort(-work[start:stop], axis=1, kind="stable")
+            block_rows = np.arange(stop - start, dtype=np.intp)[:, None]
+            block = np.empty((stop - start, n_genes), dtype=np.uint32)
+            block[block_rows, order] = np.arange(n_genes, dtype=np.uint32)
+            ranks_shuf[start:stop] = block
+
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            for _ in pool.map(_rank_block, starts):
-                pass
+            futs = []
+            for i in range(workers):
+                start = int(bounds[i])
+                stop = int(bounds[i + 1])
+                if stop > start:
+                    futs.append(pool.submit(_rank_block, start, stop))
+            for fut in futs:
+                fut.result()
+    if seed is None:
+        return ranks_shuf
+    ranks = np.empty_like(ranks_shuf)
+    ranks[:, perm] = ranks_shuf
     return ranks
 
 
-def _pack_regulons(
+def _pad_regulons(
     gene_indices: list[np.ndarray],
     weights: list[np.ndarray] | None,
     n_genes: int,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Store only real members, retaining their order and repeated indices."""
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     n_reg = len(gene_indices)
-    lengths = np.array([np.asarray(g).size for g in gene_indices], dtype=np.intp)
-    offsets = np.concatenate(([0], np.cumsum(lengths, dtype=np.intp)))
-    idx = np.empty(int(offsets[-1]), dtype=np.intp)
-    wgt = np.ones(idx.size, dtype=np.float64)
+    lengths = np.array([np.asarray(g).size for g in gene_indices], dtype=int)
+    max_k = int(lengths.max()) if n_reg else 0
+    idx = np.full((n_reg, max_k), -1, dtype=np.intp)
+    wgt = np.zeros((n_reg, max_k), dtype=np.float64)
+    present = np.zeros(n_reg, dtype=np.float64)
     for i, genes in enumerate(gene_indices):
         g = np.asarray(genes, dtype=np.intp)
         if np.any((g < 0) | (g >= n_genes)):
             raise ValueError("gene index out of range")
-        sl = slice(offsets[i], offsets[i + 1])
-        idx[sl] = g
-        if weights is not None:
+        k = g.size
+        idx[i, :k] = g
+        if weights is None:
+            wgt[i, :k] = 1.0
+        else:
             ww = np.asarray(weights[i], dtype=np.float64)
-            if ww.size != g.size:
+            if ww.size != k:
                 raise ValueError("weights and gene_indices length mismatch")
-            wgt[sl] = ww
-    return idx, wgt, offsets, lengths.astype(np.float64)
+            wgt[i, :k] = ww
+        present[i] = k
+    return idx, wgt, present
 
 
 def _apply_min_overlap(
@@ -185,21 +193,24 @@ if _HAS_NUMBA:
         ranks: np.ndarray,
         idx: np.ndarray,
         wgt: np.ndarray,
-        offsets: np.ndarray,
         cutoff: float,
         denom: np.ndarray,
         out: np.ndarray,
     ) -> None:
         """Exact weighted recovery AUC without a 3-D gather tensor."""
         n_cells = ranks.shape[0]
-        n_reg = offsets.size - 1
+        n_reg = idx.shape[0]
+        max_k = idx.shape[1]
         for c in prange(n_cells):
             for r in range(n_reg):
                 s = 0.0
-                for k in range(offsets[r], offsets[r + 1]):
-                    d = cutoff - ranks[c, idx[k]]
+                for k in range(max_k):
+                    j = idx[r, k]
+                    if j < 0:
+                        continue
+                    d = cutoff - ranks[c, j]
                     if d > 0.0:
-                        s += wgt[k] * d
+                        s += wgt[r, k] * d
                 den = denom[r]
                 out[c, r] = (s / den) if den > 0.0 else 0.0
 
@@ -208,50 +219,56 @@ def _auc_numpy_chunked(
     ranks: np.ndarray,
     idx: np.ndarray,
     wgt: np.ndarray,
-    offsets: np.ndarray,
     cutoff: float,
     *,
     cell_chunk: int | None = None,
     n_jobs: int | None = None,
 ) -> np.ndarray:
-    """Compact member gather with a shared budget across concurrent tiles."""
+    """v1 algebra with optional cell tiling to bound peak gather memory.
+
+    Padding slots keep weight 0, so the pad mask used in 0.1.0 is redundant
+    once weights are applied. Cells are processed in tiles so the temporary
+    ``(chunk, n_reg, max_k)`` array stays within a fixed float64 budget.
+    Independent tiles run on ``os.cpu_count()`` workers.
+    """
     n_cells = ranks.shape[0]
-    n_reg = offsets.size - 1
-    auc = np.zeros((n_cells, n_reg), dtype=np.float64)
-    nonempty = np.flatnonzero(np.diff(offsets))
-    if not nonempty.size or not n_cells:
-        return auc
-    starts_reg = offsets[nonempty]
-    denom = (float(cutoff) + 1.0) * np.add.reduceat(wgt, starts_reg)
-    good = denom > 0
-    workers = aucell_thread_count() if n_jobs is None else max(1, int(n_jobs))
-    workers = min(workers, n_cells)
+    n_reg, max_k = idx.shape
+    if n_reg == 0:
+        return np.zeros((n_cells, 0), dtype=np.float64)
     if cell_chunk is None:
-        # Gather conversion can briefly hold input-dtype and float64 arrays.
-        bytes_per_cell = max(1, idx.size * (ranks.dtype.itemsize + 8))
-        workers = min(workers, max(1, _WORKSPACE_BYTES // bytes_per_cell))
-        cell_chunk = max(1, _WORKSPACE_BYTES // (bytes_per_cell * workers))
+        # Aim for roughly 64 MiB of gather workspace.
+        denom_elems = max(1, n_reg * max(1, max_k))
+        cell_chunk = max(1, min(n_cells, (8_000_000 // denom_elems)))
     cell_chunk = max(1, int(cell_chunk))
-    starts = range(0, n_cells, cell_chunk)
-    workers = min(workers, len(starts))
+    safe = np.where(idx >= 0, idx, 0)
+    denom = (float(cutoff) + 1.0) * wgt.sum(axis=1)
+    auc = np.zeros((n_cells, n_reg), dtype=np.float64)
+    good = denom > 0
+    starts = list(range(0, n_cells, cell_chunk))
+    workers = aucell_thread_count() if n_jobs is None else max(1, int(n_jobs))
+    workers = max(1, min(workers, len(starts)))
 
     def _tile(start: int) -> None:
         stop = min(start + cell_chunk, n_cells)
-        contrib = ranks[start:stop, idx].astype(np.float64, copy=False)
-        np.subtract(float(cutoff), contrib, out=contrib)
-        np.maximum(contrib, 0.0, out=contrib)
-        np.multiply(contrib, wgt, out=contrib)
-        raw = np.add.reduceat(contrib, starts_reg, axis=1)
-        auc[start:stop, nonempty[good]] = raw[:, good] / denom[good]
+        gathered = ranks[start:stop][:, safe].astype(np.float64, copy=False)
+        contrib = np.maximum(float(cutoff) - gathered, 0.0)
+        raw = np.einsum("crk,rk->cr", contrib, wgt, optimize=True)
+        auc[start:stop, good] = raw[:, good] / denom[good]
 
     if workers <= 1:
         for start in starts:
             _tile(start)
-    else:
-        ctx = threadpool_limits(limits=1) if threadpool_limits is not None else nullcontext()
-        with ctx, ThreadPoolExecutor(max_workers=workers) as pool:
-            for _ in pool.map(_tile, starts):
-                pass
+        return auc
+    ctx = (
+        threadpool_limits(limits=1)
+        if threadpool_limits is not None
+        else nullcontext()
+    )
+    with ctx:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = [pool.submit(_tile, start) for start in starts]
+            for fut in futs:
+                fut.result()
     return auc
 
 
@@ -279,16 +296,15 @@ def aucell_from_ranks(
         ``numba`` requires Numba. ``numpy`` forces the chunked gather path.
     cell_chunk
         Only for the NumPy backend: cells per tile. ``None`` chooses a
-        tile that shares about 64 MiB of gather workspace across workers.
-        An explicit value overrides this automatic budget.
+        tile that keeps the gather workspace near 64 MiB.
     """
     ranks = np.asarray(ranks)
     if ranks.ndim != 2:
         raise ValueError("ranks must be cells × genes")
     n_cells, n_genes = ranks.shape
     cutoff = derive_rank_cutoff(auc_threshold, n_genes)
-    idx, wgt, offsets, n_present = _pack_regulons(gene_indices, weights, n_genes)
-    n_reg = offsets.size - 1
+    idx, wgt, n_present = _pad_regulons(gene_indices, weights, n_genes)
+    n_reg = idx.shape[0]
     if n_reg == 0:
         return np.zeros((n_cells, 0), dtype=np.float64)
 
@@ -300,17 +316,13 @@ def aucell_from_ranks(
         raise RuntimeError("backend='numba' requested but Numba is unavailable")
 
     if use_numba:
-        _bind_numba_threads(n_jobs)
-        denom = np.zeros(n_reg, dtype=np.float64)
-        nonempty = np.flatnonzero(np.diff(offsets))
-        if nonempty.size:
-            denom[nonempty] = (float(cutoff) + 1.0) * np.add.reduceat(wgt, offsets[nonempty])
+        _bind_numba_threads()
+        denom = (float(cutoff) + 1.0) * wgt.sum(axis=1)
         auc = np.zeros((n_cells, n_reg), dtype=np.float64)
         _auc_fused_kernel(
-            np.ascontiguousarray(ranks),
+            np.ascontiguousarray(ranks, dtype=np.float64),
             np.ascontiguousarray(idx, dtype=np.int64),
             np.ascontiguousarray(wgt, dtype=np.float64),
-            np.ascontiguousarray(offsets, dtype=np.int64),
             float(cutoff),
             np.ascontiguousarray(denom, dtype=np.float64),
             auc,
@@ -320,7 +332,6 @@ def aucell_from_ranks(
             ranks,
             idx,
             wgt,
-            offsets,
             float(cutoff),
             cell_chunk=cell_chunk,
             n_jobs=n_jobs,

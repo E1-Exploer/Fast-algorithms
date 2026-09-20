@@ -1,31 +1,5 @@
 # AUCell-Fast optimization report
 
-## 2026-09-18：CPU 和内存优化（本轮）
-
-本轮只修改算法实现并做小规模正确性验证。以下旧版本的性能表属于历史记录，不能代表本轮收益；大规模实验启动命令见 [实验计划.md](实验计划.md)。
-
-### 瓶颈与改法
-
-设细胞数为 C、基因数为 G、regulon 数为 R、最大成员数为 K、实际成员总数为 M。
-
-1. **不等长 regulon 的填充。** 旧版把每个 regulon 都补到 K：索引和权重占 O(RK)，NumPy 每个细胞还提取 RK 个元素，Numba 也遍历填充槽。现在用成员索引、权重和起止位置保存，存储和计算按实际 M 增长；空 regulon、重复基因、原始成员顺序均保留。NumPy 用分段求和，Numba 直接遍历各自起止位置。存在少数很长 regulon 时，收益取决于 RK/M，等长时不会获得这部分减少。
-2. **NumPy 临时副本和并行内存。** 旧版提取、浮点转换、相减及截断同时产生多个数组，且约 64 MiB 的预算按每个 worker 使用。现在相减、截断、加权原地进行，默认把约 64 MiB 的提取预算在所有 worker 间分配。该预算不包含输入、输出、求和结果和 Python 开销；单细胞的完整成员表超过预算时仍至少处理一行。显式 `cell_chunk` 仍由调用者决定大小。
-3. **排序整图复制。** 旧版先转整图 float64，打乱列时再复制整图，最后另分配一份 ranks 恢复列序。现在只转换当前细胞块，将排序索引映射回原基因列并直接写 uint32 输出；临时工作量按共享预算分块。排序复杂度仍为 O(CG log G)，输出仍需 4CG 字节，不采用近似排序。
-4. **Numba ranks 转型。** 不再把整张 uint32 排名复制为 float64；保留输入类型读取，在减法处与浮点 cutoff 运算。Numba 路径现在每次尊重 `n_jobs`，并限制在其运行时允许的线程数内，避免 `os.cpu_count()` 超过 Numba 上限时报错。
-
-恢复面积公式、cutoff 舍入、80% 覆盖过滤和 seed 对应的列排列未改。NumPy 分段归约改变浮点加法顺序，允许极小舍入差；不宣称逐位一致。
-
-### 已完成的简要验证
-
-- `PYTHONPATH=AUCell-Fast/src ../work/cellchat-optimization/runtime/env/bin/python -m pytest AUCell-Fast/tests -q`：**10 passed，4 skipped**。
-- 新测试用逐成员标量公式对照，覆盖不等长、空 regulon、重复索引、零权重、低覆盖过滤，以及强制小工作块下的单/多线程排序；含 ties、NaN、正负无穷和 float32 输入，检查输入未被改写。
-- 新旧实现分别运行微型入口：16 cells × 100 genes、7 regulons（首个 80，其余 3 成员）；排名完全一致，AUC 最大绝对差 **2.78e-17**。
-- 日志保存在 `../outputs/six-algorithm-validation/AUCell/`。进程耗时/RSS只证明入口可运行，不作为正式性能结果。
-
-### 尚未覆盖的边界
-
-当前环境无 ctxcore、pySCENIC、Numba，因此 4 项测试跳过：未实测 JIT 编译路径，也未重新验证官方 ctxcore。已增加 NumPy/Numba 共用的独立参考测试，装好 Numba 后会执行其分支。这里实现的是 ctxcore/pySCENIC 的公式；R AUCell 的最大面积归一化、rank cutoff 和 `normAUC` 选项需要独立对齐，不能把本次结果写成“与 R AUCell 全流程等价”。不对超出有效排名/权重输入范围的数据作新的科学等价承诺。
-
 ## Iteration 0.2.1: host-core Numba / tile pools
 
 ### Change

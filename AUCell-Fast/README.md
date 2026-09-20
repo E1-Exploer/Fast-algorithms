@@ -1,54 +1,51 @@
 # AUCell-Fast
 
-Same recovery-AUC math as AUCell / ctxcore ([pySCENIC](https://github.com/aertslab/pySCENIC)) — just without the waiting.
+AUCell / ctxcore 回收 AUC 的精确等价加速（[pySCENIC](https://github.com/aertslab/pySCENIC)）。
 
-## How we go faster
+## 加速方法与效果
 
-### Trick
+### 方法
 
 ```text
 AUC = Σ_g w_g · max(cutoff − rank, 0) / ((cutoff+1) · Σ w)
 ```
 
-| Version | What changed |
+| 版本 | 改法 |
 |---|---|
-| 0.1.0 | Closed-form formula + padded gather (bye-bye cell loops) |
-| 0.2.0 | Numba fused kernel — **no** materialized `(C×R×K)` gather; NumPy chunked fallback |
-| 0.2.1 | Bind Numba `prange` and NumPy cell tiles to `os.cpu_count()` (never a hardcoded 8) |
+| 0.1.0 | 闭式公式 + padded gather，去掉细胞循环 |
+| 0.2.0 | Numba 融合核，**不物化** `(C×R×K)` gather；NumPy 分块回退 |
+| 0.2.1 | `os.cpu_count()` Numba 线程 + NumPy 细胞分块线程池（不写死 8 核） |
 
-### Numbers (`pytest` 10 passed)
+### 效果（`pytest` 10 passed）
 
-| Scale | v1 kernel | v2 kernel | ctxcore | v1→v2 | ctx→v2 |
+单位权 vs 0.2.0：**误差 0**。核 800×1000×150×25 与 0.2.0 同量级（2–4 ms）。
+
+| 规模 | v1 核 | v2 核 | ctxcore | v1→v2 | ctx→v2 |
 |---|---:|---:|---:|---:|---:|
 | 800×1000×150×25 | 0.0246 s | 0.00232 s | 0.175 s | **10.6×** | **75×** |
 | 2000×2000×300×40 | 0.192 s | 0.0119 s | 2.11 s | **16.2×** | **178×** |
 
-Peak RSS: 702→229 MB. End-to-end (with ranking): about **1.36–1.58×**. Unit-weight vs ctxcore: **error 0**.
+峰值 RSS：702→229 MB。端到端（含排名）约 **1.36–1.58×**。单位权 vs ctxcore：**误差 0**。
 
-## Vs the original
+## 与原方法的差异
 
-| | AUCell / ctxcore / pySCENIC | This repo |
+| 项目 | 原 AUCell / ctxcore / pySCENIC | 本仓库 |
 |---|---|---|
-| Estimator (recovery AUC) | `weighted_auc1d` | **Same algebra** |
-| CLI / loom | pySCENIC `aucell` CLI | **Nope** — library functions only |
-| Ranking | pandas `sample` column shuffle + sort | Built-in `rank_expression` RNG **may differ**; pass the same rank matrix to lockstep |
-| Regulon filter | warn + zero if `<80%` genes missing | **Same rule** |
-| Deps | ctxcore / optional numba | Numba recommended; NumPy fallback without it |
-| Weighted floats | C/Numba accumulation order | ≤1 ulp possible; unit-weight path matches ctxcore golden at 0 |
+| 估计量（回收 AUC） | `weighted_auc1d` | **相同代数** |
+| CLI / loom | pySCENIC `aucell` CLI | **无**；仅库函数 |
+| 排名 | pandas `sample` 列洗牌 + 排序 | 内置 `rank_expression` RNG **可不一致**；对齐请传入同一 rank 矩阵 |
+| Regulon 过滤 | `<80%` 基因缺失则警告并置零 | **相同规则** |
+| 依赖 | ctxcore / numba 可选 | 默认推荐 Numba；无 Numba 时 NumPy 回退 |
+| 加权浮点 | C/Numba 累加顺序 | 可能 ≤1 ulp；单位权路径与 ctxcore 金标为 0 |
 
 ---
 
 ## Installation
 
-Python ≥ 3.10. From this folder:
-
 ```bash
-python -m pip install -e ".[test]"
-python -m pip install numba
-python -m pytest
+pip install /path/to/aucellfast
+pip install numba
 ```
-
-No Numba? The NumPy fallback still works. `pip install .` is fine too.
 
 ## Usage
 
@@ -57,4 +54,4 @@ from aucellfast import aucell, aucell_from_ranks
 ranks, auc = aucell(expression, gene_index_lists, auc_threshold=0.05, seed=1)
 ```
 
-Cite Aibar et al. (SCENIC). Deep dive: `OPTIMIZATION_REPORT.md`.
+Cite Aibar et al. (SCENIC). 细节见 `OPTIMIZATION_REPORT.md`。

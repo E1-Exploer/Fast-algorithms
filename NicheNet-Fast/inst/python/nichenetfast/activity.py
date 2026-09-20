@@ -69,6 +69,12 @@ def gpu_device_info() -> dict:
 
 def host_thread_count() -> int:
     """Logical host cores for Fast thread pools. Never a hardcoded 8."""
+    raw = os.environ.get("NICHENETFAST_JOBS") or os.environ.get("EPAB_FAST_N_JOBS")
+    if raw is not None and raw != "":
+        try:
+            return max(1, int(raw))
+        except (TypeError, ValueError):
+            pass
     return max(1, int(os.cpu_count() or 1))
 
 
@@ -320,72 +326,20 @@ def score_ligand_matrix(
     if backend == "gpu":
         return _score_gpu(x, y_bool)
 
-    # One stable sort supplies both AUROC and the tied PR curve. Group
-    # endpoints are compact 1-D arrays, avoiding padded curve/rank matrices.
-    outputs = {key: np.empty(x.shape[1], dtype=np.float64)
-               for key in ("auroc", "aupr", "pearson")}
-    yc = y_bool.astype(np.float64) - n_pos / float(n)
-    denom_y = np.sqrt(np.dot(yc, yc))
-    n_neg = n - n_pos
-    n_ligands = x.shape[1]
-    # Bound the combined slab workspace, including endpoint vectors, to
-    # roughly 64 MiB; one column remains the minimum unit of work.
-    workspace = 64 * 1024**2
-    workers = min(host_thread_count(), max(1, n_ligands // 32),
-                  max(1, workspace // (128 * n)))
-    width = max(1, workspace // (128 * n * workers))
-    width = min(width, max(1, (n_ligands + workers - 1) // workers))
-    spans = [(a, min(a + width, n_ligands)) for a in range(0, n_ligands, width)]
-
-    def _score_span(span: tuple[int, int]) -> None:
-        a, b = span
-        scores = x[:, a:b]
-        order = np.argsort(-scores, axis=0, kind="stable")
-        sorted_scores = np.take_along_axis(scores, order, axis=0)
-        tp_all = np.cumsum(y_bool[order], axis=0, dtype=np.float64)
-        end_mask = np.empty(order.shape, dtype=bool)
-        end_mask[:-1] = sorted_scores[:-1] != sorted_scores[1:]
-        end_mask[-1] = True
-        # nonzero on the transpose groups endpoints by ligand.
-        cols, rows = np.nonzero(end_mask.T)
-        first = np.r_[True, cols[1:] != cols[:-1]]
-        group_starts = np.flatnonzero(first)
-        tp = tp_all[rows, cols]
-        previous_tp = np.roll(tp, 1)
-        previous_tp[first] = 0.0
-        positive_in_group = tp - previous_tp
-        previous_count = np.roll(rows + 1, 1)
-        previous_count[first] = 0
-        average_rank = n - 0.5 * (previous_count + rows)
-        rank_sum = np.add.reduceat(positive_in_group * average_rank, group_starts)
-        outputs["auroc"][a:b] = (rank_sum - n_pos * (n_pos + 1.0) / 2.0) / (n_pos * n_neg)
-        if aupr_ties:
-            precision = tp / (rows + 1.0)
-            previous_precision = np.roll(precision, 1)
-            previous_precision[first] = 1.0
-            area = 0.5 * (precision + previous_precision) * positive_in_group
-            outputs["aupr"][a:b] = np.add.reduceat(area, group_starts) / n_pos
-        else:
-            precision = tp_all / np.arange(1.0, n + 1.0)[:, None]
-            delta_tp = np.empty_like(tp_all)
-            delta_tp[0] = tp_all[0] * 0.5 * (1.0 + precision[0])
-            delta_tp[1:] = np.diff(tp_all, axis=0) * 0.5 * (precision[1:] + precision[:-1])
-            outputs["aupr"][a:b] = delta_tp.sum(axis=0) / n_pos
-        centered = scores - scores.mean(axis=0)
-        denom_x = np.sqrt(np.einsum("ij,ij->j", centered, centered))
-        with np.errstate(divide="ignore", invalid="ignore"):
-            outputs["pearson"][a:b] = np.einsum("ij,i->j", centered, yc) / (denom_x * denom_y)
-        outputs["auroc"][a:b][np.isnan(scores).any(axis=0)] = np.nan
-
-    if workers <= 1:
-        for span in spans:
-            _score_span(span)
+    ranks = _rankdata_average(x)
+    auroc = _auroc_from_ranks(ranks, y_bool)
+    pearson = _pearson_cols(x, y_bool)
+    if aupr_ties:
+        aupr = _aupr_cols(x, y_bool)
     else:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            for _ in pool.map(_score_span, spans):
-                pass
-    outputs["aupr_corrected"] = outputs["aupr"] - n_pos / float(n)
-    return outputs
+        aupr = _aupr_cols_fast_noties(x, y_bool)
+    aupr_random = n_pos / float(n)
+    return {
+        "auroc": auroc,
+        "aupr": aupr,
+        "aupr_corrected": aupr - aupr_random,
+        "pearson": pearson,
+    }
 
 
 def _score_gpu(x: np.ndarray, y_bool: np.ndarray) -> dict:
@@ -520,16 +474,12 @@ def _aupr_one_ligand_batch(
     n_batch: int,
 ) -> np.ndarray:
     tp = true_positive[:, ends]
-    precision = tp / (ends + 1.0)[None, :]
-    # Integrate directly in TP coordinates, then divide by n_pos once.
-    # This removes recall arrays and two concatenations per ligand batch.
-    delta_tp = np.empty_like(tp)
-    delta_tp[:, 0] = tp[:, 0]
-    np.subtract(tp[:, 1:], tp[:, :-1], out=delta_tp[:, 1:])
-    delta_tp[:, 0] *= 0.5 * (1.0 + precision[:, 0])
-    delta_tp[:, 1:] *= 0.5 * (precision[:, 1:] + precision[:, :-1])
     with np.errstate(divide="ignore", invalid="ignore"):
-        return delta_tp.sum(axis=1) / n_pos
+        recall = tp / n_pos[:, None]
+    precision = tp / (ends + 1.0)[None, :]
+    recall = np.concatenate((np.zeros((n_batch, 1)), recall), axis=1)
+    precision = np.concatenate((np.ones((n_batch, 1)), precision), axis=1)
+    return _trapezoid(precision, recall, axis=1)
 
 
 def _aupr_cells_preordered(
@@ -540,40 +490,47 @@ def _aupr_cells_preordered(
     collapse_ties: bool,
     max_elements: int = 1_000_000,
 ) -> np.ndarray:
-    """Stream ligand columns; never allocate cells × genes × ligands."""
+    """Batch cell AUPR with one shared ligand ordering."""
     n_cells, n = y_cells.shape
     n_ligands = order.shape[1]
     out = np.empty((n_cells, n_ligands), dtype=np.float64)
-    if not n_cells or not n_ligands:
-        return out
-    workers = ligand_chunk_workers(n_ligands, kind="aupr")
-    # The budget is shared, never multiplied by the machine's core count.
-    # Six arrays cover the gather, tied endpoints and integration workspace.
-    elem_budget = max(1, int(max_elements))
-    workers = min(workers, max(1, elem_budget // max(6 * n, 1)))
-    batch_size = max(1, min(n_cells, elem_budget // max(6 * n * workers, 1)))
+    workers = host_thread_count()
+    # 0.2.0 capped the gather at ~8 MiB, which forced one cell per batch on
+    # the 4000×200 working point. Scale the budget with host cores.
+    elem_budget = max(int(max_elements), 2_000_000 * max(1, workers))
+    batch_size = max(1, min(n_cells, elem_budget // max(n * n_ligands, 1)))
     all_ends = np.arange(n, dtype=np.int64)
-    n_pos_all = y_cells.sum(axis=1)
-
-    def _work(span: tuple[int, int]) -> None:
-        for j in range(*span):
-            ends = ends_by_ligand[j] if collapse_ties else all_ends
-            for start in range(0, n_cells, batch_size):
-                stop = min(start + batch_size, n_cells)
-                # np.take keeps genes contiguous for the cumulative scan.
-                true_positive = np.take(y_cells[start:stop], order[:, j], axis=1)
-                np.cumsum(true_positive, axis=1, out=true_positive)
+    lig_workers = ligand_chunk_workers(n_ligands, kind="aupr")
+    for start in range(0, n_cells, batch_size):
+        stop = min(start + batch_size, n_cells)
+        y_batch = y_cells[start:stop]
+        n_batch = stop - start
+        n_pos = y_batch.sum(axis=1)
+        y_sorted = y_batch[:, order]
+        true_positive = np.cumsum(y_sorted, axis=1, dtype=np.float64)
+        if lig_workers <= 1:
+            for j in range(n_ligands):
+                ends = ends_by_ligand[j] if collapse_ties else all_ends
                 out[start:stop, j] = _aupr_one_ligand_batch(
-                    true_positive, n_pos_all[start:stop], ends, stop - start
+                    true_positive[:, :, j], n_pos, ends, n_batch
                 )
+        else:
+            spans = _ligand_spans(n_ligands, lig_workers)
 
-    spans = _ligand_spans(n_ligands, workers)
-    if workers <= 1:
-        _work(spans[0])
-    else:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            for _ in pool.map(_work, spans):
-                pass
+            def _work(span: tuple[int, int]) -> tuple[int, int, np.ndarray]:
+                a, b = span
+                local = np.empty((n_batch, b - a), dtype=np.float64)
+                for j in range(a, b):
+                    ends = ends_by_ligand[j] if collapse_ties else all_ends
+                    local[:, j - a] = _aupr_one_ligand_batch(
+                        true_positive[:, :, j], n_pos, ends, n_batch
+                    )
+                return a, b, local
+
+            with ThreadPoolExecutor(max_workers=len(spans)) as pool:
+                for a, b, chunk in pool.map(_work, spans):
+                    out[start:stop, a:b] = chunk
+        out[start:stop][n_pos == 0] = np.nan
     return out
 
 
@@ -587,16 +544,13 @@ def _score_cells_cpu(
     sum_pos = y_cells @ ranks
     with np.errstate(divide="ignore", invalid="ignore"):
         auroc = (sum_pos - n_pos * (n_pos + 1.0) / 2.0) / (n_pos * n_neg)
+    yc = y_cells - y_cells.mean(axis=1, keepdims=True)
     xc = x - x.mean(axis=0, keepdims=True)
-    denom_x = np.sqrt(np.einsum("ij,ij->j", xc, xc))[None, :]
-    pearson = np.empty_like(auroc)
-    batch_size = max(1, 8_000_000 // max(n, 1))
-    for start in range(0, y_cells.shape[0], batch_size):
-        stop = min(start + batch_size, y_cells.shape[0])
-        yc = y_cells[start:stop] - y_cells[start:stop].mean(axis=1, keepdims=True)
-        denom_y = np.sqrt(np.einsum("ij,ij->i", yc, yc))[:, None]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            pearson[start:stop] = (yc @ xc) / (denom_y * denom_x)
+    num = yc @ xc
+    denom_y = np.sqrt((yc * yc).sum(axis=1, keepdims=True))
+    denom_x = np.sqrt((xc * xc).sum(axis=0, keepdims=True))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        pearson = num / (denom_y * denom_x)
     aupr = _aupr_cells_preordered(
         y_cells, order, ends_by_ligand, collapse_ties=aupr_ties
     )

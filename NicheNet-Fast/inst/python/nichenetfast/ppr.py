@@ -78,25 +78,12 @@ def _ppr_cpu(adj, seeds, *, damping, tol, max_iter) -> np.ndarray:
     n, n_seeds = V.shape
     p = V.copy()
     d = float(damping)
-    # Reuse one temporary instead of materializing each dense expression.
-    scratch = np.empty_like(V)
-    has_dangling = bool(dangling.any())
     dang = dangling.astype(np.float64)
     for _ in range(max_iter):
-        p_new = PT @ p
-        if has_dangling:
-            dang_mass = dang @ p
-            np.multiply(V, dang_mass, out=scratch)
-            scratch *= d
-        else:
-            scratch.fill(0.0)
-        p_new *= d
-        p_new += scratch
-        np.multiply(V, 1.0 - d, out=scratch)
-        p_new += scratch
-        np.subtract(p_new, p, out=scratch)
-        np.abs(scratch, out=scratch)
-        delta = scratch.max()
+        walk = PT @ p
+        dang_mass = dang @ p  # (n_seeds,)
+        p_new = d * walk + d * (V * dang_mass) + (1.0 - d) * V
+        delta = np.abs(p_new - p).max()
         p = p_new
         if delta < tol:
             break
