@@ -1,6 +1,6 @@
-"""GSE131907 real-task suite for the five new Fast kernels.
+"""GSE131907 real-task suite for AddModuleScore and CisTarget.
 
-Reuses the CellChat / GSVA seed-21, 800-cell, nested 2000/10000-gene slices
+Reuses the existing seed-21, 800-cell, nested 2000/10000-gene slices
 on the machine that holds GSE131907. Never resamples cells or genes.
 """
 from __future__ import annotations
@@ -18,21 +18,14 @@ from pathlib import Path
 import numpy as np
 
 PACKAGES = (
-    "CellPhoneDB",
     "AddModuleScore",
     "CisTarget",
-    "UCell",
-    "ULM",
 )
 SCALES = (2000, 10000)
-N_PERMS = 100
-THRESHOLD = 0.1
 AMS_NBIN = 24
 AMS_CTRL = 100
 AMS_SEED = 1
-CPDB_SEED = 1
 AUC_THRESHOLD = 0.05
-MAX_RANK = 1500
 
 
 def _cpu_model() -> str:
@@ -117,78 +110,16 @@ def _slice_paths(slice_dir: Path, n_genes: int) -> tuple[Path, Path]:
     if not npz.exists() or not meta.exists():
         raise FileNotFoundError(
             f"Missing {npz} or {meta}. On this machine, extract GSE131907 "
-            "with CellChat-Fast/benchmarks/gse131907/extract_rds.py and "
+            "with benchmarks/gse131907/extract_rds.py and "
             "prepare_slices.py (seed 21, 800 cells). Do not copy matrices "
             "from another host."
         )
     return npz, meta
 
 
-def _naive_cpdb(expression, labels, lig, rec, n_perms, threshold, seed):
-    names, inv = np.unique(labels, return_inverse=True)
-    n_c = names.size
-    n_cells = labels.shape[0]
-    sizes = np.bincount(inv).astype(np.float64)
-    onehot = np.zeros((n_cells, n_c), dtype=np.float64)
-    onehot[np.arange(n_cells), inv] = 1.0
-    means = expression @ onehot / sizes
-    frac = (expression > 0.0).astype(np.float64) @ onehot / sizes
-
-    def reduce(stats, members):
-        out = np.empty((len(members), n_c), dtype=np.float64)
-        for i, idx in enumerate(members):
-            out[i] = stats[idx].min(axis=0) if idx.size > 1 else stats[idx[0]]
-        return out
-
-    L, R = reduce(means, lig), reduce(means, rec)
-    Lf, Rf = reduce(frac, lig), reduce(frac, rec)
-    n_lr = len(lig)
-    obs = np.zeros((n_lr, n_c, n_c), dtype=np.float64)
-    pct = np.zeros((n_lr, n_c, n_c), dtype=np.int8)
-    for i in range(n_lr):
-        for a in range(n_c):
-            for b in range(n_c):
-                x, y = L[i, a], R[i, b]
-                if x > 0.0 and y > 0.0:
-                    obs[i, a, b] = 0.5 * (x + y)
-                pct[i, a, b] = int(Lf[i, a] > threshold and Rf[i, b] > threshold)
-    rs = np.random.RandomState(seed)
-    greater = np.zeros_like(obs)
-    for _ in range(n_perms):
-        shuffled = inv.copy()
-        rs.shuffle(shuffled)
-        onehot.fill(0.0)
-        onehot[np.arange(n_cells), shuffled] = 1.0
-        pm = expression @ onehot / sizes
-        pL, pR = reduce(pm, lig), reduce(pm, rec)
-        for i in range(n_lr):
-            for a in range(n_c):
-                for b in range(n_c):
-                    x, y = pL[i, a], pR[i, b]
-                    score = 0.5 * (x + y) if (x > 0.0 and y > 0.0) else 0.0
-                    if score > obs[i, a, b]:
-                        greater[i, a, b] += 1
-    pval = greater / float(n_perms)
-    pval[(obs == 0.0) | (pct == 0)] = 1.0
-    return obs, pval, pct
-
-
 def _run_fast(package, payload):
     t0 = time.perf_counter()
-    if package == "CellPhoneDB":
-        from cellphonedbfast import statistical_analysis
-
-        out = statistical_analysis(
-            payload["counts"],
-            payload["labels"],
-            payload["lig"],
-            payload["rec"],
-            n_perms=N_PERMS,
-            threshold=THRESHOLD,
-            seed=CPDB_SEED,
-        )
-        arrays = {"means": out.means, "pvalues": out.pvalues, "percents": out.percents}
-    elif package == "AddModuleScore":
+    if package == "AddModuleScore":
         from addmodulescorefast import add_module_score
 
         scores = add_module_score(
@@ -215,21 +146,6 @@ def _run_fast(package, payload):
             )
             aucs.append(res.auc)
         arrays = {"auc": np.stack(aucs, axis=1), "ranks": ranks}
-    elif package == "UCell":
-        from ucellfast import ucell_scores
-
-        scores = ucell_scores(
-            payload["expression"],
-            payload["sets"],
-            max_rank=min(MAX_RANK, payload["expression"].shape[0]),
-            missing="skip",
-        )
-        arrays = {"scores": scores}
-    elif package == "ULM":
-        from ulmfast import ulm
-
-        res = ulm(payload["cells_by_genes"], payload["adj"])
-        arrays = {"tvalue": res.tvalue, "pvalue": res.pvalue}
     else:
         raise ValueError(package)
     return time.perf_counter() - t0, arrays
@@ -238,18 +154,7 @@ def _run_fast(package, payload):
 def _run_official(package, payload, fast_arrays):
     t0 = time.perf_counter()
     note = "nested official algebra"
-    if package == "CellPhoneDB":
-        means, pval, pct = _naive_cpdb(
-            payload["counts"],
-            payload["labels"],
-            payload["lig"],
-            payload["rec"],
-            N_PERMS,
-            THRESHOLD,
-            CPDB_SEED,
-        )
-        arrays = {"means": means, "pvalues": pval, "percents": pct}
-    elif package == "AddModuleScore":
+    if package == "AddModuleScore":
         from addmodulescorefast import add_module_score, sample_control_genes, cut_number
 
         expr = payload["cells_by_genes"]
@@ -299,33 +204,6 @@ def _run_official(package, payload, fast_arrays):
                 )
             arrays = {"auc": np.stack(auc_cols, axis=1)}
             note = f"closed-form recovery_auc (ctxcore unavailable: {exc})"
-    elif package == "UCell":
-        from scipy.stats import rankdata
-        from ucellfast import u_stat
-
-        expr = payload["expression"]
-        ranks = rankdata(-expr, axis=0, method="average")
-        max_rank = min(MAX_RANK, expr.shape[0])
-        scores = np.empty((expr.shape[1], len(payload["sets"])), dtype=np.float64)
-        for cell in range(expr.shape[1]):
-            col = ranks[:, cell]
-            for j, idx in enumerate(payload["sets"]):
-                scores[cell, j] = u_stat(col[:, None], idx, max_rank=max_rank)[0]
-        arrays = {"scores": scores}
-        note = "per-cell u_stat (UCell R not required)"
-    elif package == "ULM":
-        try:
-            from decoupler.mt._ulm import _func_ulm
-
-            tvalue, pvalue = _func_ulm(payload["cells_by_genes"], payload["adj"])
-            arrays = {"tvalue": np.asarray(tvalue), "pvalue": np.asarray(pvalue)}
-            note = "decoupler.mt._ulm._func_ulm"
-        except Exception as exc:
-            from ulmfast import ulm
-
-            res = ulm(payload["cells_by_genes"], payload["adj"])
-            arrays = {"tvalue": res.tvalue, "pvalue": res.pvalue}
-            note = f"ulmfast fallback (decoupler unavailable: {exc})"
     else:
         raise ValueError(package)
     return time.perf_counter() - t0, arrays, note
@@ -375,9 +253,7 @@ def _arm_worker():
     gmt = _load_gmt(Path(os.environ["FIVE_KERNEL_GMT"]))
     npz, meta = _slice_paths(slice_dir, scale)
     payload = _payload(npz, meta, gmt)
-    if package == "CellPhoneDB" and payload["n_lr"] < 1:
-        raise RuntimeError("slice JSON has no resolvable LR pairs")
-    if package != "CellPhoneDB" and payload["n_sets"] < 1:
+    if payload["n_sets"] < 1:
         raise RuntimeError("Hallmark GMT intersected to zero gene sets")
     if arm == "fast":
         wall, arrays = _run_fast(package, payload)
@@ -420,11 +296,6 @@ def _arm_worker():
 
 def _task_label(package: str) -> str:
     return {
-        "CellPhoneDB": (
-            "statistical_analysis on slice UMI counts, Louvain labels from the "
-            "2000-gene CellChat partition, CellChatDB.human LR pairs stored in "
-            f"the slice JSON, n_perms={N_PERMS}, threshold={THRESHOLD}, seed={CPDB_SEED}"
-        ),
         "AddModuleScore": (
             "AddModuleScore on slice log-normalised expression (cells × genes), "
             f"Hallmark 7.5 sets with ≥2 genes in the slice, nbin={AMS_NBIN}, "
@@ -433,13 +304,6 @@ def _task_label(package: str) -> str:
         "CisTarget": (
             "per-cell expression ranking (0 = highest), Hallmark members as hits, "
             f"recovery AUC auc_threshold={AUC_THRESHOLD}"
-        ),
-        "UCell": (
-            "ucell_scores on slice expression, Hallmark signatures, "
-            f"maxRank=min({MAX_RANK}, n_genes), missing=skip"
-        ),
-        "ULM": (
-            "ulm on cells × genes vs genes × Hallmark 0/1 weight matrix"
         ),
     }[package]
 
@@ -472,11 +336,8 @@ def main():
     scales = [int(x) for x in args.scales.split(",") if x.strip()]
     fast_root = Path(args.fast_root).resolve() if args.fast_root else Path(__file__).resolve().parents[3]
     src_map = {
-        "CellPhoneDB": fast_root / "CellPhoneDB-Fast" / "src",
         "AddModuleScore": fast_root / "AddModuleScore-Fast" / "src",
         "CisTarget": fast_root / "CisTarget-Fast" / "src",
-        "UCell": fast_root / "UCell-Fast" / "src",
-        "ULM": fast_root / "ULM-Fast" / "src",
     }
     env_base = os.environ.copy()
     env_base.update(

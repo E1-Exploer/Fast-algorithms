@@ -1,10 +1,10 @@
 # WGCNA and GSVA on fixed GSE131907 slices
 
-The [published results summary](RESULTS.md) covers WGCNA, GSVA, Arboreto and
-scTenifoldNet. Raw data, generated matrices and local runtime environments
+The [published results summary](RESULTS.md) covers GSVA, Arboreto and
+scTenifoldNet (historical WGCNA numbers remain in that file). Raw data, generated matrices and local runtime environments
 are not included in this repository update.
 
-CellPhoneDB / AddModuleScore / CisTarget / UCell / ULM use the **same
+AddModuleScore and CisTarget use the **same
 seed-21 GSE131907 slices** on the test machine. Procedure and `config.env`
 template: [five_kernels](five_kernels/README.md). Do not mix those walls with
 the synthetic 7500×7500 ladders.

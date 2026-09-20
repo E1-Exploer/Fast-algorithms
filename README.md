@@ -9,26 +9,25 @@ Monorepo of exact-equivalent acceleration packages under [`E1-Exploer`](https://
 | [AUCell-Fast](AUCell-Fast) | Python | Recovery-AUC / pySCENIC-style AUCell |
 | [AddModuleScore-Fast](AddModuleScore-Fast) | Python | Seurat AddModuleScore |
 | [Arboreto-Fast](Arboreto-Fast) | Python | Shared-plan depth-1 stump importance (limited GRN kernel) |
-| [CellChat-Fast](CellChat-Fast) | Python | Cell–cell communication |
 | [CellOracle-Fast](CellOracle-Fast) | Python | GRN / perturbation |
-| [CellPhoneDB-Fast](CellPhoneDB-Fast) | Python | CellPhoneDB statistical scores |
 | [CisTarget-Fast](CisTarget-Fast) | Python | ctxcore cisTarget recovery AUC / NES |
 | [CSOmap-Fast](CSOmap-Fast) | R / C++ | 3D t-SNE / affinity (package name `CSOmapR`) |
 | [GSVA-Fast](GSVA-Fast) | Python | Gene-set variation analysis |
 | [NMF-Fast](NMF-Fast) | Python | Non-negative matrix factorization |
 | [NicheNet-Fast](NicheNet-Fast) | R + Python | Ligand activity / PPR (`nichenetfast`) |
-| [UCell-Fast](UCell-Fast) | Python | UCell Mann–Whitney signature scores |
-| [ULM-Fast](ULM-Fast) | Python | decoupler univariate linear model |
-| [WGCNA-Fast](WGCNA-Fast) | Python | Weighted gene co-expression |
 | [scTenifoldKnk-Fast](scTenifoldKnk-Fast) | Python | Virtual knockout |
 | [scTenifoldNet-Fast](scTenifoldNet-Fast) | Python | Tensor-based GRN |
 
 Each package has `README.md` and `OPTIMIZATION_REPORT.md` for methods, numbers, and caveats versus the original tools.
 
-The [GSE131907 results summary](benchmarks/gse131907/RESULTS.md) records the
-latest WGCNA, GSVA, Arboreto and scTenifoldNet changes and validation status.
-CellPhoneDB, AddModuleScore, CisTarget, UCell and ULM reuse the same seed-21
-slices on the test machine; see [five_kernels](benchmarks/gse131907/five_kernels/README.md).
+UCell-Fast, ULM-Fast, WGCNA-Fast, CellChat-Fast and CellPhoneDB-Fast were
+removed because of high method overlap with existing public tools.
+
+The [GSE131907 results summary](benchmarks/gse131907/RESULTS.md) records
+GSVA, Arboreto and scTenifoldNet changes and validation status (historical
+WGCNA numbers remain in that file). AddModuleScore and CisTarget reuse the
+same seed-21 slices on the test machine; see
+[five_kernels](benchmarks/gse131907/five_kernels/README.md).
 This update includes code, tests, experiment scripts and summaries; raw data
 and generated experiment arrays remain outside the repository.
 
