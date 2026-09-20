@@ -41,6 +41,22 @@ VAM, aREA and a shared neighborhood graph. It does not imply every method uses
 the same normalization or tie handling, or that partial kernels replace the
 complete upstream software. The five removed packages remain excluded.
 
+## Shared computations across methods
+
+[CellWorkflow](CellWorkflow) combines compatible preparation steps across
+packages: gene statistics, expression sorting, and GRN construction/denoising.
+It also connects program and regulator scores to one supplied VISION graph.
+The independent execution baseline calls the current optimized packages with
+the same inputs and parameters.
+
+See the [14-method computation map](统一计算方法图谱.md),
+[800-cell validation results](共享计算验证结果.md), and
+[reproduction scripts](CellWorkflow/benchmarks/README.md). The map distinguishes
+identical reusable intermediates from merely similar computations; real motif
+rankings, ligand priors, expression ranks, and cell-state graphs keep their
+separate meanings. These comparisons measure additional cross-method savings,
+not historical speedups against the original upstream software.
+
 The [GSE131907 results summary](benchmarks/gse131907/RESULTS.md) records the
 historical changes and validation status, including results for packages
 that have since been removed. AddModuleScore and CisTarget reuse the same

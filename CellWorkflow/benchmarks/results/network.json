@@ -1,0 +1,273 @@
+{
+  "experiment": "scTenifoldNet plus three batched scTenifoldKnk knockouts",
+  "source": {
+    "path": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g2000_c800.npz",
+    "dataset": "GSE131907",
+    "seed": 21,
+    "source_counts_shape": [
+      2000,
+      800
+    ],
+    "selected_counts_shape": [
+      128,
+      800
+    ],
+    "gene_selection": "first 128 rows of the saved 2000-gene slice",
+    "cell_selection": "all saved 800 cells, same order; no new sampling of source cells",
+    "groups": {
+      "x": "columns 0:400",
+      "y": "columns 400:800"
+    },
+    "group_interpretation": "computational split only; not biological conditions",
+    "normalization": "per-cell CPM over the selected gene rows in each group",
+    "knockout_genes": [
+      "MALAT1",
+      "FTL",
+      "TMSB4X"
+    ]
+  },
+  "settings": {
+    "pcnet_q": 0.9,
+    "td_n_decimal": 3,
+    "nc_n_net": 3,
+    "nc_n_cells": 200,
+    "nc_n_comp": 3,
+    "td_k": 3,
+    "td_max_iter": 50,
+    "td_max_error": 1e-05,
+    "nc_lambda": 0.0,
+    "net_ma_n_dim": 2,
+    "knk_ma_n_dim": 2,
+    "pcnet_backend": "secular",
+    "manifold_backend": "dense",
+    "seed": 21,
+    "n_jobs": 1
+  },
+  "measurement": {
+    "fresh_processes_per_arm": 3,
+    "execution_order": [
+      "separate_1",
+      "shared_1",
+      "shared_2",
+      "separate_2",
+      "separate_3",
+      "shared_3"
+    ],
+    "timed_scope": "complete in-memory public calls; imports, input load, output writes excluded",
+    "peak_rss_scope": "whole worker process before output serialization, including imports and input loading",
+    "thread_environment": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1",
+      "SCTENIFOLD_NET_JOBS": "1",
+      "SCTENIFOLDKNK_NET_JOBS": "1",
+      "SCTENIFOLDKNK_KO_JOBS": "1"
+    },
+    "threadpoolctl_limit": 1,
+    "baseline": "existing sc_tenifold_net + sc_tenifold_knk_many, with the same common parameters",
+    "shared": "construct X/Y once; directed X CP output serves comparison and all knockouts"
+  },
+  "runtime": {
+    "python": "3.12.14",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "platform": "macOS-26.5.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "host_cpu_count": 10,
+    "rss_native_unit": "bytes",
+    "threadpools": [
+      {
+        "internal_api": "openblas",
+        "prefix": "libopenblas",
+        "num_threads": 1,
+        "version": "0.3.34",
+        "architecture": "VORTEX"
+      },
+      {
+        "internal_api": "openmp",
+        "prefix": "libomp",
+        "num_threads": 1,
+        "version": null,
+        "architecture": null
+      }
+    ]
+  },
+  "results": {
+    "separate": {
+      "seconds": [
+        0.12097891699522734,
+        0.11946333386003971,
+        0.1308258338831365
+      ],
+      "median_seconds": 0.12097891699522734,
+      "min_seconds": 0.11946333386003971,
+      "max_seconds": 0.1308258338831365,
+      "peak_rss_bytes": [
+        121552896,
+        124321792,
+        122241024
+      ],
+      "median_peak_rss_bytes": 122241024,
+      "operations_per_run": {
+        "cpm_normalization": 3,
+        "make_networks": 3,
+        "pcnet_replicates": 9,
+        "tensor_decomposition_fast": 3
+      },
+      "median_stage_seconds": {
+        "cpm_normalization": 0.0003237915225327015,
+        "make_networks": 0.06380045786499977,
+        "tensor_decomposition_fast": 0.009342957753688097
+      },
+      "all_runs_share_wild_type_across_knockouts": true
+    },
+    "shared": {
+      "seconds": [
+        0.09258579183369875,
+        0.09231704194098711,
+        0.08996454067528248
+      ],
+      "median_seconds": 0.09231704194098711,
+      "min_seconds": 0.08996454067528248,
+      "max_seconds": 0.09258579183369875,
+      "peak_rss_bytes": [
+        121585664,
+        120389632,
+        120324096
+      ],
+      "median_peak_rss_bytes": 120389632,
+      "operations_per_run": {
+        "cpm_normalization": 2,
+        "make_networks": 2,
+        "pcnet_replicates": 6,
+        "tensor_decomposition_fast": 2
+      },
+      "median_stage_seconds": {
+        "cpm_normalization": 0.0002643759362399578,
+        "make_networks": 0.04077341686934233,
+        "tensor_decomposition_fast": 0.005299000069499016
+      },
+      "all_runs_share_wild_type_across_knockouts": true
+    }
+  },
+  "median_speedup": 1.3104721994077984,
+  "median_peak_rss_ratio_separate_over_shared": 1.0153783342406097,
+  "equivalence": {
+    "rtol": 1e-10,
+    "atol": 1e-10,
+    "optional_missing_boxcox_lambda": "None stored as NaN and compared with equal_nan=True",
+    "all_passed": true,
+    "comparisons": [
+      {
+        "reference": "separate_1.npz",
+        "candidate": "shared_1.npz",
+        "arrays_checked": 48,
+        "arrays_exact_before_sign_alignment": 48,
+        "max_abs_by_group": {
+          "networks": 0.0,
+          "regulation": 0.0,
+          "manifold_sign_aligned": 0.0,
+          "eigenvalues": 0.0
+        },
+        "manifold_max_abs_before_sign_alignment": 0.0,
+        "manifold_sign_flips": 0,
+        "mismatched_arrays": []
+      },
+      {
+        "reference": "separate_1.npz",
+        "candidate": "shared_2.npz",
+        "arrays_checked": 48,
+        "arrays_exact_before_sign_alignment": 48,
+        "max_abs_by_group": {
+          "networks": 0.0,
+          "regulation": 0.0,
+          "manifold_sign_aligned": 0.0,
+          "eigenvalues": 0.0
+        },
+        "manifold_max_abs_before_sign_alignment": 0.0,
+        "manifold_sign_flips": 0,
+        "mismatched_arrays": []
+      },
+      {
+        "reference": "separate_1.npz",
+        "candidate": "separate_2.npz",
+        "arrays_checked": 48,
+        "arrays_exact_before_sign_alignment": 48,
+        "max_abs_by_group": {
+          "networks": 0.0,
+          "regulation": 0.0,
+          "manifold_sign_aligned": 0.0,
+          "eigenvalues": 0.0
+        },
+        "manifold_max_abs_before_sign_alignment": 0.0,
+        "manifold_sign_flips": 0,
+        "mismatched_arrays": []
+      },
+      {
+        "reference": "separate_1.npz",
+        "candidate": "separate_3.npz",
+        "arrays_checked": 48,
+        "arrays_exact_before_sign_alignment": 48,
+        "max_abs_by_group": {
+          "networks": 0.0,
+          "regulation": 0.0,
+          "manifold_sign_aligned": 0.0,
+          "eigenvalues": 0.0
+        },
+        "manifold_max_abs_before_sign_alignment": 0.0,
+        "manifold_sign_flips": 0,
+        "mismatched_arrays": []
+      },
+      {
+        "reference": "separate_1.npz",
+        "candidate": "shared_3.npz",
+        "arrays_checked": 48,
+        "arrays_exact_before_sign_alignment": 48,
+        "max_abs_by_group": {
+          "networks": 0.0,
+          "regulation": 0.0,
+          "manifold_sign_aligned": 0.0,
+          "eigenvalues": 0.0
+        },
+        "manifold_max_abs_before_sign_alignment": 0.0,
+        "manifold_sign_flips": 0,
+        "mismatched_arrays": []
+      }
+    ],
+    "nonzero_network_entries": {
+      "nonzero_tensor_x": 13132,
+      "nonzero_tensor_y": 13429,
+      "nonzero_wild_type": 12402
+    },
+    "nonfinite_arrays_excluding_optional_lambda": []
+  },
+  "artifacts": {
+    "raw_directory": "/Users/xiehongjie/Documents/Cell/outputs/shared-computation-validation/network",
+    "selected_input": "selected_input.npz",
+    "run_outputs": [
+      "separate_1.npz",
+      "shared_1.npz",
+      "shared_2.npz",
+      "separate_2.npz",
+      "separate_3.npz",
+      "shared_3.npz"
+    ],
+    "run_measurements": [
+      "separate_1.json",
+      "shared_1.json",
+      "shared_2.json",
+      "separate_2.json",
+      "separate_3.json",
+      "shared_3.json"
+    ]
+  },
+  "limits": [
+    "128 genes (or the explicit --genes subset) are a computation check, not a full transcriptome result.",
+    "Common q and CP rounding are explicitly chosen; neither independent package default is changed.",
+    "A fixed-seed three-run observation on this machine does not establish other scales, biological accuracy or original-R equivalence.",
+    "Whole-process peak RSS includes the Python/SciPy runtime and may be dominated by input loading."
+  ]
+}

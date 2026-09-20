@@ -1,0 +1,335 @@
+{
+  "scope": "AUCell recovery + GSVA ssGSEA + direct VIPER aREA; identical existing normalized expression and named priors",
+  "protocol": {
+    "repeats_per_arm": 3,
+    "fresh_process_per_run": true,
+    "order": "alternating arm order each repeat",
+    "warmup": "none; selected runtime and backends are recorded below",
+    "kernel_time": "includes ranking and all three score calculations; excludes imports, identical input/plan preparation and output writing",
+    "rss": "whole-process ru_maxrss after scoring and before output serialization; bytes on macOS, includes interpreter, imports, inputs and score arrays; not isolated working memory",
+    "sort_counter": "actual NumPy argsort calls, including those invoked by SciPy rankdata; counts full gene vectors, independent of blocking",
+    "cpu_threads": 1,
+    "data_replicated": false
+  },
+  "input": {
+    "slice": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g10000_c800.npz",
+    "gmt": "/Users/xiehongjie/Documents/Cell/work/multi-algorithm-optimization/resources/h.all.v7.5.symbols.gmt",
+    "network": "/Users/xiehongjie/Documents/Cell/work/new-methods/source/dorothea_abc.tsv",
+    "genes": 10000,
+    "cells": 800,
+    "normalization": "log1p(counts / all-gene library size * 10000), then divide each full slice by its maximum before any necessary-gene filtering",
+    "source_rds": "/Users/xiehongjie/Documents/Cell/GSE131907_Lung_Cancer_raw_UMI_matrix.rds",
+    "slice_seed": 21,
+    "gene_selection": "highest raw UMI mean on selected cells (stable original-order ties)",
+    "cell_selection": "all 800 cells of the existing seed-21 slice, in saved order",
+    "hallmark_sets": 50,
+    "hallmark_min_overlap_genes": 2,
+    "hallmark_gene_policy": "exact-name intersection with the saved gene universe; all three methods receive these matched subsets",
+    "aucell_overlap_policy": "n_signature_genes=None: matched subsets are the scored signatures; no original-Hallmark coverage filter is applied",
+    "hallmark_matched_sizes": [
+      179,
+      152,
+      63,
+      162,
+      25,
+      48,
+      70,
+      129,
+      148,
+      138,
+      26,
+      167,
+      144,
+      143,
+      89,
+      106,
+      90,
+      88,
+      181,
+      125,
+      25,
+      17,
+      156,
+      102,
+      85,
+      184,
+      152,
+      191,
+      50,
+      140,
+      143,
+      128,
+      125,
+      179,
+      157,
+      44,
+      168,
+      115,
+      110,
+      23,
+      136,
+      83,
+      152,
+      58,
+      78,
+      154,
+      49,
+      136,
+      50,
+      13
+    ],
+    "regulators": 156,
+    "matched_target_union": 3182,
+    "network_source_edges_by_confidence": {
+      "A": 5434,
+      "B": 974,
+      "C": 6815
+    }
+  },
+  "options": {
+    "aucell_seed": 21,
+    "auc_threshold": 0.05,
+    "min_overlap": 0.8,
+    "alpha": 0.25,
+    "normalize": true,
+    "area_method": "auto",
+    "sample_chunk": 64,
+    "aucell_backend": "auto",
+    "n_jobs": 1
+  },
+  "environment": {
+    "python_executable": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/bin/python",
+    "python": "3.12.14",
+    "platform": "macOS-26.5.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "threads": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1",
+      "AUCELLFAST_NUM_THREADS": "1",
+      "GSVAFAST_NUM_THREADS": "1",
+      "NUMBA_NUM_THREADS": "1"
+    },
+    "threadpools": [
+      {
+        "user_api": "blas",
+        "internal_api": "openblas",
+        "num_threads": 1,
+        "prefix": "libopenblas",
+        "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+        "version": "0.3.34",
+        "threading_layer": "openmp",
+        "architecture": "VORTEX"
+      },
+      {
+        "user_api": "openmp",
+        "internal_api": "openmp",
+        "num_threads": 1,
+        "prefix": "libomp",
+        "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+        "version": null
+      }
+    ],
+    "aucell_backend": "numpy",
+    "rank_derivation_backend": "numpy-scipy-linear-grouping"
+  },
+  "correctness": {
+    "all_runs_equivalent": true,
+    "atol": 1e-12,
+    "rtol": 1e-12,
+    "max_abs_difference_across_all_runs": {
+      "auc": 0.0,
+      "ssgsea": 0.0,
+      "viper_es": 0.0,
+      "viper_nes": 0.0
+    }
+  },
+  "summary": {
+    "separate": {
+      "median_kernel_seconds": 0.6625257912091911,
+      "median_process_wall_seconds": 1.2773651671595871,
+      "median_whole_process_peak_rss_bytes": 488849408
+    },
+    "bundle": {
+      "median_kernel_seconds": 0.43337162490934134,
+      "median_process_wall_seconds": 1.0466288751922548,
+      "median_whole_process_peak_rss_bytes": 261521408
+    }
+  },
+  "kernel_speedup": 1.528770581940586,
+  "runs": [
+    {
+      "arm": "separate",
+      "kernel_seconds": 0.6625257912091911,
+      "whole_process_peak_rss_bytes": 501071872,
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-computation-validation/ranking/gse131907_seed21_g10000_c800-separate-1.npz",
+      "measured_sort_work": {
+        "calls": 27,
+        "expression_vectors_sorted": 2400,
+        "by_origin": {
+          "aucellfast": {
+            "calls": 1,
+            "vectors": 800
+          },
+          "gsvafast": {
+            "calls": 13,
+            "vectors": 800
+          },
+          "viperfast": {
+            "calls": 13,
+            "vectors": 800
+          }
+        }
+      },
+      "bundle_work": null,
+      "actual_area_method": "loop",
+      "process_wall_seconds": 1.2773651671595871,
+      "repeat": 1
+    },
+    {
+      "arm": "bundle",
+      "kernel_seconds": 0.4298516670241952,
+      "whole_process_peak_rss_bytes": 288096256,
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-computation-validation/ranking/gse131907_seed21_g10000_c800-bundle-1.npz",
+      "measured_sort_work": {
+        "calls": 13,
+        "expression_vectors_sorted": 800,
+        "by_origin": {
+          "shared_expression_ranks": {
+            "calls": 13,
+            "vectors": 800
+          }
+        }
+      },
+      "bundle_work": {
+        "sort_calls": 13,
+        "expression_vectors_sorted": 800
+      },
+      "actual_area_method": "loop",
+      "process_wall_seconds": 1.017634625080973,
+      "repeat": 1
+    },
+    {
+      "arm": "bundle",
+      "kernel_seconds": 0.4359955838881433,
+      "whole_process_peak_rss_bytes": 261521408,
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-computation-validation/ranking/gse131907_seed21_g10000_c800-bundle-2.npz",
+      "measured_sort_work": {
+        "calls": 13,
+        "expression_vectors_sorted": 800,
+        "by_origin": {
+          "shared_expression_ranks": {
+            "calls": 13,
+            "vectors": 800
+          }
+        }
+      },
+      "bundle_work": {
+        "sort_calls": 13,
+        "expression_vectors_sorted": 800
+      },
+      "actual_area_method": "loop",
+      "process_wall_seconds": 1.0756642087362707,
+      "repeat": 2
+    },
+    {
+      "arm": "separate",
+      "kernel_seconds": 0.679152624681592,
+      "whole_process_peak_rss_bytes": 488849408,
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-computation-validation/ranking/gse131907_seed21_g10000_c800-separate-2.npz",
+      "measured_sort_work": {
+        "calls": 27,
+        "expression_vectors_sorted": 2400,
+        "by_origin": {
+          "aucellfast": {
+            "calls": 1,
+            "vectors": 800
+          },
+          "gsvafast": {
+            "calls": 13,
+            "vectors": 800
+          },
+          "viperfast": {
+            "calls": 13,
+            "vectors": 800
+          }
+        }
+      },
+      "bundle_work": null,
+      "actual_area_method": "loop",
+      "process_wall_seconds": 1.3274105829186738,
+      "repeat": 2
+    },
+    {
+      "arm": "separate",
+      "kernel_seconds": 0.6478948341682553,
+      "whole_process_peak_rss_bytes": 486850560,
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-computation-validation/ranking/gse131907_seed21_g10000_c800-separate-3.npz",
+      "measured_sort_work": {
+        "calls": 27,
+        "expression_vectors_sorted": 2400,
+        "by_origin": {
+          "aucellfast": {
+            "calls": 1,
+            "vectors": 800
+          },
+          "gsvafast": {
+            "calls": 13,
+            "vectors": 800
+          },
+          "viperfast": {
+            "calls": 13,
+            "vectors": 800
+          }
+        }
+      },
+      "bundle_work": null,
+      "actual_area_method": "loop",
+      "process_wall_seconds": 1.2611001250334084,
+      "repeat": 3
+    },
+    {
+      "arm": "bundle",
+      "kernel_seconds": 0.43337162490934134,
+      "whole_process_peak_rss_bytes": 259342336,
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-computation-validation/ranking/gse131907_seed21_g10000_c800-bundle-3.npz",
+      "measured_sort_work": {
+        "calls": 13,
+        "expression_vectors_sorted": 800,
+        "by_origin": {
+          "shared_expression_ranks": {
+            "calls": 13,
+            "vectors": 800
+          }
+        }
+      },
+      "bundle_work": {
+        "sort_calls": 13,
+        "expression_vectors_sorted": 800
+      },
+      "actual_area_method": "loop",
+      "process_wall_seconds": 1.0466288751922548,
+      "repeat": 3
+    }
+  ],
+  "reproduce": [
+    "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/bin/python",
+    "/Users/xiehongjie/Documents/Cell/Fast-algorithms/CellWorkflow/benchmarks/benchmark_ranking.py",
+    "--slice",
+    "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g10000_c800.npz",
+    "--gmt",
+    "/Users/xiehongjie/Documents/Cell/work/multi-algorithm-optimization/resources/h.all.v7.5.symbols.gmt",
+    "--network",
+    "/Users/xiehongjie/Documents/Cell/work/new-methods/source/dorothea_abc.tsv",
+    "--output",
+    "/Users/xiehongjie/Documents/Cell/Fast-algorithms/CellWorkflow/benchmarks/results/ranking_g10000.json",
+    "--arrays-dir",
+    "/Users/xiehongjie/Documents/Cell/outputs/shared-computation-validation/ranking",
+    "--repeats",
+    "3"
+  ]
+}

@@ -1,0 +1,428 @@
+{
+  "workload": "moments",
+  "input": {
+    "slice": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g10000_c800.npz",
+    "gmt": "/Users/xiehongjie/Documents/Cell/work/multi-algorithm-optimization/resources/h.all.v7.5.symbols.gmt",
+    "shape": [
+      10000,
+      800
+    ],
+    "selection": "all rows and all columns of the fixed seed-21 slice; no resampling",
+    "seed": 21,
+    "normalization": "log1p(counts / all-gene library size * 10000), then divide each full slice by its maximum before any necessary-gene filtering",
+    "gene_selection": "highest raw UMI mean on selected cells (stable original-order ties)",
+    "data_path": "/Users/xiehongjie/Documents/Cell/GSE131907_Lung_Cancer_raw_UMI_matrix.rds"
+  },
+  "parameters": {
+    "nbin": 24,
+    "ctrl": 50,
+    "seed": 21,
+    "include_plage": true,
+    "area_minsize": null,
+    "hallmark_policy": "exact-name intersection, >=2 genes; score matched subsets, no original-set coverage filter",
+    "area_likelihood": null,
+    "sample_chunk": 64,
+    "aucell_seed": 21,
+    "graph": null,
+    "network": null
+  },
+  "timing": "three fresh processes per arm by default; alternating order; one call per process; imports, loading, matching, writes excluded; no warmup",
+  "memory": "whole-process ru_maxrss through compute; includes imports and loading; not isolated allocation; macOS bytes / Linux KiB converted to bytes",
+  "counter_scope": "instrumented function calls that actually compute each statistic, not raw memory-pass counts",
+  "runs": {
+    "separate": [
+      {
+        "seconds": 0.4098522923886776,
+        "peak_rss_bytes": 558465024,
+        "precompute_peak_rss_bytes": 123502592,
+        "actual_statistics_calls": {
+          "mean": 4,
+          "variance": 3,
+          "standardization": 2
+        },
+        "ranking_work": {},
+        "shape": [
+          10000,
+          800
+        ],
+        "hallmark_sets": 50,
+        "mode": "separate",
+        "workload": "moments",
+        "environment": {
+          "python": "3.12.14",
+          "numpy": "2.5.3",
+          "scipy": "1.18.1",
+          "platform": "macOS-26.5.1-arm64-arm-64bit",
+          "shared_rank_backend": null,
+          "thread_env": {
+            "OPENBLAS_NUM_THREADS": "1",
+            "MKL_NUM_THREADS": "1",
+            "OMP_NUM_THREADS": "1",
+            "VECLIB_MAXIMUM_THREADS": "1",
+            "NUMEXPR_NUM_THREADS": "1",
+            "GSVAFAST_NUM_THREADS": "1",
+            "AUCELLFAST_NUM_THREADS": "1",
+            "NUMBA_NUM_THREADS": "1"
+          },
+          "threadpools": [
+            {
+              "user_api": "blas",
+              "internal_api": "openblas",
+              "num_threads": 1,
+              "prefix": "libopenblas",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+              "version": "0.3.34",
+              "threading_layer": "openmp",
+              "architecture": "VORTEX"
+            },
+            {
+              "user_api": "openmp",
+              "internal_api": "openmp",
+              "num_threads": 1,
+              "prefix": "libomp",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+              "version": null
+            }
+          ]
+        }
+      },
+      {
+        "seconds": 0.3521030410192907,
+        "peak_rss_bytes": 548569088,
+        "precompute_peak_rss_bytes": 123879424,
+        "actual_statistics_calls": {
+          "mean": 4,
+          "variance": 3,
+          "standardization": 2
+        },
+        "ranking_work": {},
+        "shape": [
+          10000,
+          800
+        ],
+        "hallmark_sets": 50,
+        "mode": "separate",
+        "workload": "moments",
+        "environment": {
+          "python": "3.12.14",
+          "numpy": "2.5.3",
+          "scipy": "1.18.1",
+          "platform": "macOS-26.5.1-arm64-arm-64bit",
+          "shared_rank_backend": null,
+          "thread_env": {
+            "OPENBLAS_NUM_THREADS": "1",
+            "MKL_NUM_THREADS": "1",
+            "OMP_NUM_THREADS": "1",
+            "VECLIB_MAXIMUM_THREADS": "1",
+            "NUMEXPR_NUM_THREADS": "1",
+            "GSVAFAST_NUM_THREADS": "1",
+            "AUCELLFAST_NUM_THREADS": "1",
+            "NUMBA_NUM_THREADS": "1"
+          },
+          "threadpools": [
+            {
+              "user_api": "blas",
+              "internal_api": "openblas",
+              "num_threads": 1,
+              "prefix": "libopenblas",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+              "version": "0.3.34",
+              "threading_layer": "openmp",
+              "architecture": "VORTEX"
+            },
+            {
+              "user_api": "openmp",
+              "internal_api": "openmp",
+              "num_threads": 1,
+              "prefix": "libomp",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+              "version": null
+            }
+          ]
+        }
+      },
+      {
+        "seconds": 0.3402916672639549,
+        "peak_rss_bytes": 546996224,
+        "precompute_peak_rss_bytes": 123568128,
+        "actual_statistics_calls": {
+          "mean": 4,
+          "variance": 3,
+          "standardization": 2
+        },
+        "ranking_work": {},
+        "shape": [
+          10000,
+          800
+        ],
+        "hallmark_sets": 50,
+        "mode": "separate",
+        "workload": "moments",
+        "environment": {
+          "python": "3.12.14",
+          "numpy": "2.5.3",
+          "scipy": "1.18.1",
+          "platform": "macOS-26.5.1-arm64-arm-64bit",
+          "shared_rank_backend": null,
+          "thread_env": {
+            "OPENBLAS_NUM_THREADS": "1",
+            "MKL_NUM_THREADS": "1",
+            "OMP_NUM_THREADS": "1",
+            "VECLIB_MAXIMUM_THREADS": "1",
+            "NUMEXPR_NUM_THREADS": "1",
+            "GSVAFAST_NUM_THREADS": "1",
+            "AUCELLFAST_NUM_THREADS": "1",
+            "NUMBA_NUM_THREADS": "1"
+          },
+          "threadpools": [
+            {
+              "user_api": "blas",
+              "internal_api": "openblas",
+              "num_threads": 1,
+              "prefix": "libopenblas",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+              "version": "0.3.34",
+              "threading_layer": "openmp",
+              "architecture": "VORTEX"
+            },
+            {
+              "user_api": "openmp",
+              "internal_api": "openmp",
+              "num_threads": 1,
+              "prefix": "libomp",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+              "version": null
+            }
+          ]
+        }
+      }
+    ],
+    "shared": [
+      {
+        "seconds": 0.3043540413491428,
+        "peak_rss_bytes": 544833536,
+        "precompute_peak_rss_bytes": 123764736,
+        "actual_statistics_calls": {
+          "mean": 1,
+          "variance": 1,
+          "standardization": 1
+        },
+        "ranking_work": {},
+        "shape": [
+          10000,
+          800
+        ],
+        "hallmark_sets": 50,
+        "mode": "shared",
+        "workload": "moments",
+        "environment": {
+          "python": "3.12.14",
+          "numpy": "2.5.3",
+          "scipy": "1.18.1",
+          "platform": "macOS-26.5.1-arm64-arm-64bit",
+          "shared_rank_backend": null,
+          "thread_env": {
+            "OPENBLAS_NUM_THREADS": "1",
+            "MKL_NUM_THREADS": "1",
+            "OMP_NUM_THREADS": "1",
+            "VECLIB_MAXIMUM_THREADS": "1",
+            "NUMEXPR_NUM_THREADS": "1",
+            "GSVAFAST_NUM_THREADS": "1",
+            "AUCELLFAST_NUM_THREADS": "1",
+            "NUMBA_NUM_THREADS": "1"
+          },
+          "threadpools": [
+            {
+              "user_api": "blas",
+              "internal_api": "openblas",
+              "num_threads": 1,
+              "prefix": "libopenblas",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+              "version": "0.3.34",
+              "threading_layer": "openmp",
+              "architecture": "VORTEX"
+            },
+            {
+              "user_api": "openmp",
+              "internal_api": "openmp",
+              "num_threads": 1,
+              "prefix": "libomp",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+              "version": null
+            }
+          ]
+        }
+      },
+      {
+        "seconds": 0.3029412077739835,
+        "peak_rss_bytes": 546832384,
+        "precompute_peak_rss_bytes": 123731968,
+        "actual_statistics_calls": {
+          "mean": 1,
+          "variance": 1,
+          "standardization": 1
+        },
+        "ranking_work": {},
+        "shape": [
+          10000,
+          800
+        ],
+        "hallmark_sets": 50,
+        "mode": "shared",
+        "workload": "moments",
+        "environment": {
+          "python": "3.12.14",
+          "numpy": "2.5.3",
+          "scipy": "1.18.1",
+          "platform": "macOS-26.5.1-arm64-arm-64bit",
+          "shared_rank_backend": null,
+          "thread_env": {
+            "OPENBLAS_NUM_THREADS": "1",
+            "MKL_NUM_THREADS": "1",
+            "OMP_NUM_THREADS": "1",
+            "VECLIB_MAXIMUM_THREADS": "1",
+            "NUMEXPR_NUM_THREADS": "1",
+            "GSVAFAST_NUM_THREADS": "1",
+            "AUCELLFAST_NUM_THREADS": "1",
+            "NUMBA_NUM_THREADS": "1"
+          },
+          "threadpools": [
+            {
+              "user_api": "blas",
+              "internal_api": "openblas",
+              "num_threads": 1,
+              "prefix": "libopenblas",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+              "version": "0.3.34",
+              "threading_layer": "openmp",
+              "architecture": "VORTEX"
+            },
+            {
+              "user_api": "openmp",
+              "internal_api": "openmp",
+              "num_threads": 1,
+              "prefix": "libomp",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+              "version": null
+            }
+          ]
+        }
+      },
+      {
+        "seconds": 0.3065619170665741,
+        "peak_rss_bytes": 551682048,
+        "precompute_peak_rss_bytes": 122339328,
+        "actual_statistics_calls": {
+          "mean": 1,
+          "variance": 1,
+          "standardization": 1
+        },
+        "ranking_work": {},
+        "shape": [
+          10000,
+          800
+        ],
+        "hallmark_sets": 50,
+        "mode": "shared",
+        "workload": "moments",
+        "environment": {
+          "python": "3.12.14",
+          "numpy": "2.5.3",
+          "scipy": "1.18.1",
+          "platform": "macOS-26.5.1-arm64-arm-64bit",
+          "shared_rank_backend": null,
+          "thread_env": {
+            "OPENBLAS_NUM_THREADS": "1",
+            "MKL_NUM_THREADS": "1",
+            "OMP_NUM_THREADS": "1",
+            "VECLIB_MAXIMUM_THREADS": "1",
+            "NUMEXPR_NUM_THREADS": "1",
+            "GSVAFAST_NUM_THREADS": "1",
+            "AUCELLFAST_NUM_THREADS": "1",
+            "NUMBA_NUM_THREADS": "1"
+          },
+          "threadpools": [
+            {
+              "user_api": "blas",
+              "internal_api": "openblas",
+              "num_threads": 1,
+              "prefix": "libopenblas",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+              "version": "0.3.34",
+              "threading_layer": "openmp",
+              "architecture": "VORTEX"
+            },
+            {
+              "user_api": "openmp",
+              "internal_api": "openmp",
+              "num_threads": 1,
+              "prefix": "libomp",
+              "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+              "version": null
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "medians": {
+    "separate": {
+      "seconds": 0.3521030410192907,
+      "peak_rss_bytes": 548569088.0,
+      "precompute_peak_rss_bytes": 123568128.0
+    },
+    "shared": {
+      "seconds": 0.3043540413491428,
+      "peak_rss_bytes": 546832384.0,
+      "precompute_peak_rss_bytes": 123731968.0
+    }
+  },
+  "speedup": 1.1568863664779536,
+  "peak_rss_ratio_shared_over_separate": 0.9968341198255779,
+  "equivalence": {
+    "all_runs_passed": true,
+    "atol": 2e-10,
+    "rtol": 2e-12,
+    "maximum_errors": {
+      "zscore": 0.0,
+      "plage": 0.0,
+      "vam": 4.547473508864641e-13,
+      "addmodulescore": 0.0
+    },
+    "output_shapes_and_nan_counts": {
+      "zscore": {
+        "max_absolute_error": 0.0,
+        "nan_count": 0,
+        "shape": [
+          50,
+          800
+        ]
+      },
+      "plage": {
+        "max_absolute_error": 0.0,
+        "nan_count": 0,
+        "shape": [
+          50,
+          800
+        ]
+      },
+      "vam": {
+        "max_absolute_error": 0.0,
+        "nan_count": 0,
+        "shape": [
+          50,
+          800
+        ]
+      },
+      "addmodulescore": {
+        "max_absolute_error": 0.0,
+        "nan_count": 0,
+        "shape": [
+          50,
+          800
+        ]
+      }
+    }
+  },
+  "artifacts": "/Users/xiehongjie/Documents/Cell/outputs/shared-computation-validation/moments_g10000"
+}
