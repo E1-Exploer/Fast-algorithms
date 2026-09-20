@@ -3,7 +3,7 @@
 This suite runs the complete scTenifoldNet pipeline on the existing seed-21
 2000/10000-gene × 800-cell slices. It does not create a new cell/gene sample.
 The original NPZ and RDS `counts` fields must match element for element.
-CellChat's separately saved `expression` field is not used.
+The separately saved `expression` field is not used.
 
 ## Current checkpoint: local collection stopped
 

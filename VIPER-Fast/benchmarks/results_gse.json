@@ -1,0 +1,902 @@
+{
+  "date": "2026-09-21",
+  "data": "GSE131907 seed 21; same saved 800 cells; DoRothEA ABC uniform likelihood; minsize 20",
+  "r_and_fast": {
+    "2000": {
+      "input": {
+        "shape": [
+          2000,
+          800
+        ],
+        "source": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g2000_c800.npz",
+        "network": "/Users/xiehongjie/Documents/Cell/work/new-methods/source/dorothea_abc.tsv",
+        "network_likelihood": "uniform 1.0",
+        "normalization": "saved expression unchanged",
+        "minsize": 20
+      },
+      "records": [
+        {
+          "seconds": 0.322,
+          "method": "matrix",
+          "shape": [
+            21,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 320372736,
+          "arm": "r_matrix",
+          "repeat": 0
+        },
+        {
+          "seconds": 0.313,
+          "method": "matrix",
+          "shape": [
+            21,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 312508416,
+          "arm": "r_matrix",
+          "repeat": 1
+        },
+        {
+          "seconds": 0.312,
+          "method": "matrix",
+          "shape": [
+            21,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 321191936,
+          "arm": "r_matrix",
+          "repeat": 2
+        },
+        {
+          "seconds": 0.375,
+          "method": "loop",
+          "shape": [
+            21,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 354369536,
+          "arm": "r_loop",
+          "repeat": 0
+        },
+        {
+          "seconds": 0.381,
+          "method": "loop",
+          "shape": [
+            21,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 337346560,
+          "arm": "r_loop",
+          "repeat": 1
+        },
+        {
+          "seconds": 0.373,
+          "method": "loop",
+          "shape": [
+            21,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 353615872,
+          "arm": "r_loop",
+          "repeat": 2
+        },
+        {
+          "seconds": 0.04375812504440546,
+          "prepare_seconds": 0.006500083953142166,
+          "method": "matrix",
+          "block_size": 64,
+          "peak_rss_bytes": 127860736,
+          "network_bytes": 14796,
+          "shape": [
+            21,
+            800
+          ],
+          "target_union": 485,
+          "network_edges": 13223,
+          "arm": "fast_matrix",
+          "repeat": 0,
+          "nes_max_abs": 2.6645352591003757e-14,
+          "nes_rmse": 2.0572290755449588e-15,
+          "es_max_abs": 2.3869795029440866e-15,
+          "es_rmse": 2.1186822202001155e-16
+        },
+        {
+          "seconds": 0.040450042113661766,
+          "prepare_seconds": 0.003474291879683733,
+          "method": "matrix",
+          "block_size": 64,
+          "peak_rss_bytes": 126566400,
+          "network_bytes": 14796,
+          "shape": [
+            21,
+            800
+          ],
+          "target_union": 485,
+          "network_edges": 13223,
+          "arm": "fast_matrix",
+          "repeat": 1,
+          "nes_max_abs": 2.6645352591003757e-14,
+          "nes_rmse": 2.0572290755449588e-15,
+          "es_max_abs": 2.3869795029440866e-15,
+          "es_rmse": 2.1186822202001155e-16
+        },
+        {
+          "seconds": 0.0396782080642879,
+          "prepare_seconds": 0.003577415831387043,
+          "method": "matrix",
+          "block_size": 64,
+          "peak_rss_bytes": 123420672,
+          "network_bytes": 14796,
+          "shape": [
+            21,
+            800
+          ],
+          "target_union": 485,
+          "network_edges": 13223,
+          "arm": "fast_matrix",
+          "repeat": 2,
+          "nes_max_abs": 2.6645352591003757e-14,
+          "nes_rmse": 2.0572290755449588e-15,
+          "es_max_abs": 2.3869795029440866e-15,
+          "es_rmse": 2.1186822202001155e-16
+        },
+        {
+          "seconds": 0.040393624920398,
+          "prepare_seconds": 0.0033721658401191235,
+          "method": "loop",
+          "block_size": 64,
+          "peak_rss_bytes": 130662400,
+          "network_bytes": 14796,
+          "shape": [
+            21,
+            800
+          ],
+          "target_union": 485,
+          "network_edges": 13223,
+          "arm": "fast_loop",
+          "repeat": 0,
+          "nes_max_abs": 2.4868995751603507e-14,
+          "nes_rmse": 2.2457281083149784e-15,
+          "es_max_abs": 2.220446049250313e-15,
+          "es_rmse": 2.296935464492438e-16
+        },
+        {
+          "seconds": 0.04031204106286168,
+          "prepare_seconds": 0.0033427909947931767,
+          "method": "loop",
+          "block_size": 64,
+          "peak_rss_bytes": 132005888,
+          "network_bytes": 14796,
+          "shape": [
+            21,
+            800
+          ],
+          "target_union": 485,
+          "network_edges": 13223,
+          "arm": "fast_loop",
+          "repeat": 1,
+          "nes_max_abs": 2.4868995751603507e-14,
+          "nes_rmse": 2.2457281083149784e-15,
+          "es_max_abs": 2.220446049250313e-15,
+          "es_rmse": 2.296935464492438e-16
+        },
+        {
+          "seconds": 0.03990037506446242,
+          "prepare_seconds": 0.0033317082561552525,
+          "method": "loop",
+          "block_size": 64,
+          "peak_rss_bytes": 128401408,
+          "network_bytes": 14796,
+          "shape": [
+            21,
+            800
+          ],
+          "target_union": 485,
+          "network_edges": 13223,
+          "arm": "fast_loop",
+          "repeat": 2,
+          "nes_max_abs": 2.4868995751603507e-14,
+          "nes_rmse": 2.2457281083149784e-15,
+          "es_max_abs": 2.220446049250313e-15,
+          "es_rmse": 2.296935464492438e-16
+        }
+      ],
+      "environment": {
+        "python": "3.12.14 (main, Sep  3 2026, 03:46:19) [Clang 21.1.8 ]",
+        "numpy": "2.5.3",
+        "scipy": "1.18.1",
+        "os": "Darwin",
+        "threads": {
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "VECLIB_MAXIMUM_THREADS": "1",
+          "NUMEXPR_NUM_THREADS": "1"
+        }
+      },
+      "timing": "network compile/filter + aREA; excludes imports, I/O; each trial fresh process",
+      "rss": "whole-process peak; cross-language runtime overhead included"
+    },
+    "10000": {
+      "input": {
+        "shape": [
+          10000,
+          800
+        ],
+        "source": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g10000_c800.npz",
+        "network": "/Users/xiehongjie/Documents/Cell/work/new-methods/source/dorothea_abc.tsv",
+        "network_likelihood": "uniform 1.0",
+        "normalization": "saved expression unchanged",
+        "minsize": 20
+      },
+      "records": [
+        {
+          "seconds": 1.126,
+          "method": "matrix",
+          "shape": [
+            156,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 820609024,
+          "arm": "r_matrix",
+          "repeat": 0
+        },
+        {
+          "seconds": 1.11,
+          "method": "matrix",
+          "shape": [
+            156,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 868515840,
+          "arm": "r_matrix",
+          "repeat": 1
+        },
+        {
+          "seconds": 1.119,
+          "method": "matrix",
+          "shape": [
+            156,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 1071153152,
+          "arm": "r_matrix",
+          "repeat": 2
+        },
+        {
+          "seconds": 1.499,
+          "method": "loop",
+          "shape": [
+            156,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 1076969472,
+          "arm": "r_loop",
+          "repeat": 0
+        },
+        {
+          "seconds": 1.501,
+          "method": "loop",
+          "shape": [
+            156,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 1099939840,
+          "arm": "r_loop",
+          "repeat": 1
+        },
+        {
+          "seconds": 1.5,
+          "method": "loop",
+          "shape": [
+            156,
+            800
+          ],
+          "scope": "upstream aREA + filterRowMatrix functions, not full VIPER",
+          "peak_rss_bytes": 1063026688,
+          "arm": "r_loop",
+          "repeat": 2
+        },
+        {
+          "seconds": 0.17065445939078927,
+          "prepare_seconds": 0.008232375141233206,
+          "method": "matrix",
+          "block_size": 64,
+          "peak_rss_bytes": 263798784,
+          "network_bytes": 123432,
+          "shape": [
+            156,
+            800
+          ],
+          "target_union": 3182,
+          "network_edges": 13223,
+          "arm": "fast_matrix",
+          "repeat": 0,
+          "nes_max_abs": 1.0391687510491465e-13,
+          "nes_rmse": 4.560180529886151e-15,
+          "es_max_abs": 5.995204332975845e-15,
+          "es_rmse": 3.196674945962894e-16
+        },
+        {
+          "seconds": 0.16795187536627054,
+          "prepare_seconds": 0.0070512923412024975,
+          "method": "matrix",
+          "block_size": 64,
+          "peak_rss_bytes": 264634368,
+          "network_bytes": 123432,
+          "shape": [
+            156,
+            800
+          ],
+          "target_union": 3182,
+          "network_edges": 13223,
+          "arm": "fast_matrix",
+          "repeat": 1,
+          "nes_max_abs": 1.0391687510491465e-13,
+          "nes_rmse": 4.560180529886151e-15,
+          "es_max_abs": 5.995204332975845e-15,
+          "es_rmse": 3.196674945962894e-16
+        },
+        {
+          "seconds": 0.1676772921346128,
+          "prepare_seconds": 0.0068649169988930225,
+          "method": "matrix",
+          "block_size": 64,
+          "peak_rss_bytes": 273874944,
+          "network_bytes": 123432,
+          "shape": [
+            156,
+            800
+          ],
+          "target_union": 3182,
+          "network_edges": 13223,
+          "arm": "fast_matrix",
+          "repeat": 2,
+          "nes_max_abs": 1.0391687510491465e-13,
+          "nes_rmse": 4.560180529886151e-15,
+          "es_max_abs": 5.995204332975845e-15,
+          "es_rmse": 3.196674945962894e-16
+        },
+        {
+          "seconds": 0.16526595875620842,
+          "prepare_seconds": 0.006851084064692259,
+          "method": "loop",
+          "block_size": 64,
+          "peak_rss_bytes": 269271040,
+          "network_bytes": 123432,
+          "shape": [
+            156,
+            800
+          ],
+          "target_union": 3182,
+          "network_edges": 13223,
+          "arm": "fast_loop",
+          "repeat": 0,
+          "nes_max_abs": 1.0302869668521453e-13,
+          "nes_rmse": 4.52268303044807e-15,
+          "es_max_abs": 5.9396931817445875e-15,
+          "es_rmse": 3.183579713666324e-16
+        },
+        {
+          "seconds": 0.1695286249741912,
+          "prepare_seconds": 0.007015666924417019,
+          "method": "loop",
+          "block_size": 64,
+          "peak_rss_bytes": 243138560,
+          "network_bytes": 123432,
+          "shape": [
+            156,
+            800
+          ],
+          "target_union": 3182,
+          "network_edges": 13223,
+          "arm": "fast_loop",
+          "repeat": 1,
+          "nes_max_abs": 1.0302869668521453e-13,
+          "nes_rmse": 4.52268303044807e-15,
+          "es_max_abs": 5.9396931817445875e-15,
+          "es_rmse": 3.183579713666324e-16
+        },
+        {
+          "seconds": 0.17039579199627042,
+          "prepare_seconds": 0.006879374850541353,
+          "method": "loop",
+          "block_size": 64,
+          "peak_rss_bytes": 268222464,
+          "network_bytes": 123432,
+          "shape": [
+            156,
+            800
+          ],
+          "target_union": 3182,
+          "network_edges": 13223,
+          "arm": "fast_loop",
+          "repeat": 2,
+          "nes_max_abs": 1.0302869668521453e-13,
+          "nes_rmse": 4.52268303044807e-15,
+          "es_max_abs": 5.9396931817445875e-15,
+          "es_rmse": 3.183579713666324e-16
+        }
+      ],
+      "environment": {
+        "python": "3.12.14 (main, Sep  3 2026, 03:46:19) [Clang 21.1.8 ]",
+        "numpy": "2.5.3",
+        "scipy": "1.18.1",
+        "os": "Darwin",
+        "threads": {
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "VECLIB_MAXIMUM_THREADS": "1",
+          "NUMEXPR_NUM_THREADS": "1"
+        }
+      },
+      "timing": "network compile/filter + aREA; excludes imports, I/O; each trial fresh process",
+      "rss": "whole-process peak; cross-language runtime overhead included"
+    }
+  },
+  "pyviper": {
+    "scope": "Current original pyVIPER aREA_classic + original Interactome; CPU, average ties; 3 fresh processes per scale",
+    "records": [
+      {
+        "implementation": "pyVIPER current main original aREA_classic + original Interactome class",
+        "scope": "DataFrame-only isolated author core; not full viper preprocessing or pleiotropy",
+        "source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/_aREA/aREA_classic.py",
+        "interactome_source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/interactome.py",
+        "source_dir": "/Users/xiehongjie/Documents/Cell/work/new-methods/source/pyviper",
+        "isolation": "aREA module imported unchanged; AST retains original Interactome class unchanged, omitting only unused optional imports",
+        "input": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g2000_c800.npz",
+        "network": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/pyviper-dorothea-abc-uniform.tsv",
+        "cells": 800,
+        "genes": 2000,
+        "regulators": 21,
+        "min_targets": 20,
+        "device": "cpu",
+        "rank_ordinal": false,
+        "threads": {
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "VECLIB_MAXIMUM_THREADS": "1",
+          "NUMEXPR_NUM_THREADS": "1"
+        },
+        "wall_s": 0.1018060827627778,
+        "prepare_seconds": 0.0017992076463997364,
+        "core_seconds": 0.10000687511637807,
+        "timing_scope": "original Interactome construction + target filtering + original aREA_classic; excludes imports, input/output I/O",
+        "peak_rss_bytes": 433422336,
+        "rss_before_core_bytes": 357285888,
+        "rss_after_core_bytes": 433422336,
+        "peak_rss_before_core_bytes": 357285888,
+        "process_peak_growth_bytes": 76136448,
+        "rss_note": "macOS whole-process RSS includes Python/Torch/source/input; peak growth is a high-water-mark difference, not exact algorithm allocation",
+        "logical_arrays": {
+          "dense_network_matrix_shape": [
+            485,
+            21
+          ],
+          "dense_network_matrix_dtype": "float64",
+          "bytes_per_confidence_or_mode_matrix": 81480,
+          "confidence_plus_mode_bytes": 162960,
+          "directed_plus_undirected_weight_bytes": 162960,
+          "rank_matrix_shape": [
+            800,
+            2000
+          ],
+          "rank_matrix_bytes": 12800000,
+          "full_tail_matrix_shape": [
+            800,
+            2000
+          ],
+          "bytes_per_full_tail_matrix": 12800000,
+          "selected_normal_score_matrix_shape": [
+            800,
+            485
+          ],
+          "bytes_per_selected_normal_score_matrix": 3104000,
+          "note": "Array element counts only; views may alias and lifetimes differ. These are not measured peak allocation totals."
+        },
+        "versions": {
+          "python": "3.12.14 (main, Sep  3 2026, 03:46:19) [Clang 21.1.8 ]",
+          "numpy": "2.5.3",
+          "pandas": "3.0.6",
+          "scipy": "1.18.1",
+          "torch": "2.14.0"
+        },
+        "repeat": 0,
+        "fast_reference": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/VIPER/g2000/fast_matrix_0/result.npz",
+        "comparison": "All saved cell barcodes equal; all regulator names aligned; compare NES",
+        "nes_max_abs": 2.4868995751603507e-14,
+        "nes_rmse": 2.0963204176009198e-15,
+        "all_scores_finite": true
+      },
+      {
+        "implementation": "pyVIPER current main original aREA_classic + original Interactome class",
+        "scope": "DataFrame-only isolated author core; not full viper preprocessing or pleiotropy",
+        "source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/_aREA/aREA_classic.py",
+        "interactome_source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/interactome.py",
+        "source_dir": "/Users/xiehongjie/Documents/Cell/work/new-methods/source/pyviper",
+        "isolation": "aREA module imported unchanged; AST retains original Interactome class unchanged, omitting only unused optional imports",
+        "input": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g2000_c800.npz",
+        "network": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/pyviper-dorothea-abc-uniform.tsv",
+        "cells": 800,
+        "genes": 2000,
+        "regulators": 21,
+        "min_targets": 20,
+        "device": "cpu",
+        "rank_ordinal": false,
+        "threads": {
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "VECLIB_MAXIMUM_THREADS": "1",
+          "NUMEXPR_NUM_THREADS": "1"
+        },
+        "wall_s": 0.07874891674146056,
+        "prepare_seconds": 0.0015424997545778751,
+        "core_seconds": 0.07720641698688269,
+        "timing_scope": "original Interactome construction + target filtering + original aREA_classic; excludes imports, input/output I/O",
+        "peak_rss_bytes": 435765248,
+        "rss_before_core_bytes": 356057088,
+        "rss_after_core_bytes": 435765248,
+        "peak_rss_before_core_bytes": 356057088,
+        "process_peak_growth_bytes": 79708160,
+        "rss_note": "macOS whole-process RSS includes Python/Torch/source/input; peak growth is a high-water-mark difference, not exact algorithm allocation",
+        "logical_arrays": {
+          "dense_network_matrix_shape": [
+            485,
+            21
+          ],
+          "dense_network_matrix_dtype": "float64",
+          "bytes_per_confidence_or_mode_matrix": 81480,
+          "confidence_plus_mode_bytes": 162960,
+          "directed_plus_undirected_weight_bytes": 162960,
+          "rank_matrix_shape": [
+            800,
+            2000
+          ],
+          "rank_matrix_bytes": 12800000,
+          "full_tail_matrix_shape": [
+            800,
+            2000
+          ],
+          "bytes_per_full_tail_matrix": 12800000,
+          "selected_normal_score_matrix_shape": [
+            800,
+            485
+          ],
+          "bytes_per_selected_normal_score_matrix": 3104000,
+          "note": "Array element counts only; views may alias and lifetimes differ. These are not measured peak allocation totals."
+        },
+        "versions": {
+          "python": "3.12.14 (main, Sep  3 2026, 03:46:19) [Clang 21.1.8 ]",
+          "numpy": "2.5.3",
+          "pandas": "3.0.6",
+          "scipy": "1.18.1",
+          "torch": "2.14.0"
+        },
+        "repeat": 1,
+        "fast_reference": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/VIPER/g2000/fast_matrix_0/result.npz",
+        "comparison": "All saved cell barcodes equal; all regulator names aligned; compare NES",
+        "nes_max_abs": 2.4868995751603507e-14,
+        "nes_rmse": 2.0963204176009198e-15,
+        "all_scores_finite": true
+      },
+      {
+        "implementation": "pyVIPER current main original aREA_classic + original Interactome class",
+        "scope": "DataFrame-only isolated author core; not full viper preprocessing or pleiotropy",
+        "source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/_aREA/aREA_classic.py",
+        "interactome_source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/interactome.py",
+        "source_dir": "/Users/xiehongjie/Documents/Cell/work/new-methods/source/pyviper",
+        "isolation": "aREA module imported unchanged; AST retains original Interactome class unchanged, omitting only unused optional imports",
+        "input": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g2000_c800.npz",
+        "network": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/pyviper-dorothea-abc-uniform.tsv",
+        "cells": 800,
+        "genes": 2000,
+        "regulators": 21,
+        "min_targets": 20,
+        "device": "cpu",
+        "rank_ordinal": false,
+        "threads": {
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "VECLIB_MAXIMUM_THREADS": "1",
+          "NUMEXPR_NUM_THREADS": "1"
+        },
+        "wall_s": 0.07998783281072974,
+        "prepare_seconds": 0.0014962907880544662,
+        "core_seconds": 0.07849154202267528,
+        "timing_scope": "original Interactome construction + target filtering + original aREA_classic; excludes imports, input/output I/O",
+        "peak_rss_bytes": 440582144,
+        "rss_before_core_bytes": 356941824,
+        "rss_after_core_bytes": 440582144,
+        "peak_rss_before_core_bytes": 356941824,
+        "process_peak_growth_bytes": 83640320,
+        "rss_note": "macOS whole-process RSS includes Python/Torch/source/input; peak growth is a high-water-mark difference, not exact algorithm allocation",
+        "logical_arrays": {
+          "dense_network_matrix_shape": [
+            485,
+            21
+          ],
+          "dense_network_matrix_dtype": "float64",
+          "bytes_per_confidence_or_mode_matrix": 81480,
+          "confidence_plus_mode_bytes": 162960,
+          "directed_plus_undirected_weight_bytes": 162960,
+          "rank_matrix_shape": [
+            800,
+            2000
+          ],
+          "rank_matrix_bytes": 12800000,
+          "full_tail_matrix_shape": [
+            800,
+            2000
+          ],
+          "bytes_per_full_tail_matrix": 12800000,
+          "selected_normal_score_matrix_shape": [
+            800,
+            485
+          ],
+          "bytes_per_selected_normal_score_matrix": 3104000,
+          "note": "Array element counts only; views may alias and lifetimes differ. These are not measured peak allocation totals."
+        },
+        "versions": {
+          "python": "3.12.14 (main, Sep  3 2026, 03:46:19) [Clang 21.1.8 ]",
+          "numpy": "2.5.3",
+          "pandas": "3.0.6",
+          "scipy": "1.18.1",
+          "torch": "2.14.0"
+        },
+        "repeat": 2,
+        "fast_reference": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/VIPER/g2000/fast_matrix_0/result.npz",
+        "comparison": "All saved cell barcodes equal; all regulator names aligned; compare NES",
+        "nes_max_abs": 2.4868995751603507e-14,
+        "nes_rmse": 2.0963204176009198e-15,
+        "all_scores_finite": true
+      },
+      {
+        "implementation": "pyVIPER current main original aREA_classic + original Interactome class",
+        "scope": "DataFrame-only isolated author core; not full viper preprocessing or pleiotropy",
+        "source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/_aREA/aREA_classic.py",
+        "interactome_source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/interactome.py",
+        "source_dir": "/Users/xiehongjie/Documents/Cell/work/new-methods/source/pyviper",
+        "isolation": "aREA module imported unchanged; AST retains original Interactome class unchanged, omitting only unused optional imports",
+        "input": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g10000_c800.npz",
+        "network": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/pyviper-dorothea-abc-uniform.tsv",
+        "cells": 800,
+        "genes": 10000,
+        "regulators": 156,
+        "min_targets": 20,
+        "device": "cpu",
+        "rank_ordinal": false,
+        "threads": {
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "VECLIB_MAXIMUM_THREADS": "1",
+          "NUMEXPR_NUM_THREADS": "1"
+        },
+        "wall_s": 0.5520582497119904,
+        "prepare_seconds": 0.0020859157666563988,
+        "core_seconds": 0.549972333945334,
+        "timing_scope": "original Interactome construction + target filtering + original aREA_classic; excludes imports, input/output I/O",
+        "peak_rss_bytes": 866762752,
+        "rss_before_core_bytes": 461324288,
+        "rss_after_core_bytes": 866762752,
+        "peak_rss_before_core_bytes": 461324288,
+        "process_peak_growth_bytes": 405438464,
+        "rss_note": "macOS whole-process RSS includes Python/Torch/source/input; peak growth is a high-water-mark difference, not exact algorithm allocation",
+        "logical_arrays": {
+          "dense_network_matrix_shape": [
+            3182,
+            156
+          ],
+          "dense_network_matrix_dtype": "float64",
+          "bytes_per_confidence_or_mode_matrix": 3971136,
+          "confidence_plus_mode_bytes": 7942272,
+          "directed_plus_undirected_weight_bytes": 7942272,
+          "rank_matrix_shape": [
+            800,
+            10000
+          ],
+          "rank_matrix_bytes": 64000000,
+          "full_tail_matrix_shape": [
+            800,
+            10000
+          ],
+          "bytes_per_full_tail_matrix": 64000000,
+          "selected_normal_score_matrix_shape": [
+            800,
+            3182
+          ],
+          "bytes_per_selected_normal_score_matrix": 20364800,
+          "note": "Array element counts only; views may alias and lifetimes differ. These are not measured peak allocation totals."
+        },
+        "versions": {
+          "python": "3.12.14 (main, Sep  3 2026, 03:46:19) [Clang 21.1.8 ]",
+          "numpy": "2.5.3",
+          "pandas": "3.0.6",
+          "scipy": "1.18.1",
+          "torch": "2.14.0"
+        },
+        "repeat": 0,
+        "fast_reference": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/VIPER/g10000/fast_matrix_0/result.npz",
+        "comparison": "All saved cell barcodes equal; all regulator names aligned; compare NES",
+        "nes_max_abs": 9.947598300641403e-14,
+        "nes_rmse": 4.326486267562991e-15,
+        "all_scores_finite": true
+      },
+      {
+        "implementation": "pyVIPER current main original aREA_classic + original Interactome class",
+        "scope": "DataFrame-only isolated author core; not full viper preprocessing or pleiotropy",
+        "source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/_aREA/aREA_classic.py",
+        "interactome_source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/interactome.py",
+        "source_dir": "/Users/xiehongjie/Documents/Cell/work/new-methods/source/pyviper",
+        "isolation": "aREA module imported unchanged; AST retains original Interactome class unchanged, omitting only unused optional imports",
+        "input": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g10000_c800.npz",
+        "network": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/pyviper-dorothea-abc-uniform.tsv",
+        "cells": 800,
+        "genes": 10000,
+        "regulators": 156,
+        "min_targets": 20,
+        "device": "cpu",
+        "rank_ordinal": false,
+        "threads": {
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "VECLIB_MAXIMUM_THREADS": "1",
+          "NUMEXPR_NUM_THREADS": "1"
+        },
+        "wall_s": 0.5779659580439329,
+        "prepare_seconds": 0.0021175420843064785,
+        "core_seconds": 0.5758484159596264,
+        "timing_scope": "original Interactome construction + target filtering + original aREA_classic; excludes imports, input/output I/O",
+        "peak_rss_bytes": 870170624,
+        "rss_before_core_bytes": 462454784,
+        "rss_after_core_bytes": 870170624,
+        "peak_rss_before_core_bytes": 462454784,
+        "process_peak_growth_bytes": 407715840,
+        "rss_note": "macOS whole-process RSS includes Python/Torch/source/input; peak growth is a high-water-mark difference, not exact algorithm allocation",
+        "logical_arrays": {
+          "dense_network_matrix_shape": [
+            3182,
+            156
+          ],
+          "dense_network_matrix_dtype": "float64",
+          "bytes_per_confidence_or_mode_matrix": 3971136,
+          "confidence_plus_mode_bytes": 7942272,
+          "directed_plus_undirected_weight_bytes": 7942272,
+          "rank_matrix_shape": [
+            800,
+            10000
+          ],
+          "rank_matrix_bytes": 64000000,
+          "full_tail_matrix_shape": [
+            800,
+            10000
+          ],
+          "bytes_per_full_tail_matrix": 64000000,
+          "selected_normal_score_matrix_shape": [
+            800,
+            3182
+          ],
+          "bytes_per_selected_normal_score_matrix": 20364800,
+          "note": "Array element counts only; views may alias and lifetimes differ. These are not measured peak allocation totals."
+        },
+        "versions": {
+          "python": "3.12.14 (main, Sep  3 2026, 03:46:19) [Clang 21.1.8 ]",
+          "numpy": "2.5.3",
+          "pandas": "3.0.6",
+          "scipy": "1.18.1",
+          "torch": "2.14.0"
+        },
+        "repeat": 1,
+        "fast_reference": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/VIPER/g10000/fast_matrix_0/result.npz",
+        "comparison": "All saved cell barcodes equal; all regulator names aligned; compare NES",
+        "nes_max_abs": 9.947598300641403e-14,
+        "nes_rmse": 4.326486267562991e-15,
+        "all_scores_finite": true
+      },
+      {
+        "implementation": "pyVIPER current main original aREA_classic + original Interactome class",
+        "scope": "DataFrame-only isolated author core; not full viper preprocessing or pleiotropy",
+        "source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/_aREA/aREA_classic.py",
+        "interactome_source_url": "https://raw.githubusercontent.com/alevax/pyviper/main/pyviper/interactome.py",
+        "source_dir": "/Users/xiehongjie/Documents/Cell/work/new-methods/source/pyviper",
+        "isolation": "aREA module imported unchanged; AST retains original Interactome class unchanged, omitting only unused optional imports",
+        "input": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g10000_c800.npz",
+        "network": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/pyviper-dorothea-abc-uniform.tsv",
+        "cells": 800,
+        "genes": 10000,
+        "regulators": 156,
+        "min_targets": 20,
+        "device": "cpu",
+        "rank_ordinal": false,
+        "threads": {
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "VECLIB_MAXIMUM_THREADS": "1",
+          "NUMEXPR_NUM_THREADS": "1"
+        },
+        "wall_s": 0.5197547907009721,
+        "prepare_seconds": 0.00225629098713398,
+        "core_seconds": 0.5174984997138381,
+        "timing_scope": "original Interactome construction + target filtering + original aREA_classic; excludes imports, input/output I/O",
+        "peak_rss_bytes": 866271232,
+        "rss_before_core_bytes": 460701696,
+        "rss_after_core_bytes": 866271232,
+        "peak_rss_before_core_bytes": 460701696,
+        "process_peak_growth_bytes": 405569536,
+        "rss_note": "macOS whole-process RSS includes Python/Torch/source/input; peak growth is a high-water-mark difference, not exact algorithm allocation",
+        "logical_arrays": {
+          "dense_network_matrix_shape": [
+            3182,
+            156
+          ],
+          "dense_network_matrix_dtype": "float64",
+          "bytes_per_confidence_or_mode_matrix": 3971136,
+          "confidence_plus_mode_bytes": 7942272,
+          "directed_plus_undirected_weight_bytes": 7942272,
+          "rank_matrix_shape": [
+            800,
+            10000
+          ],
+          "rank_matrix_bytes": 64000000,
+          "full_tail_matrix_shape": [
+            800,
+            10000
+          ],
+          "bytes_per_full_tail_matrix": 64000000,
+          "selected_normal_score_matrix_shape": [
+            800,
+            3182
+          ],
+          "bytes_per_selected_normal_score_matrix": 20364800,
+          "note": "Array element counts only; views may alias and lifetimes differ. These are not measured peak allocation totals."
+        },
+        "versions": {
+          "python": "3.12.14 (main, Sep  3 2026, 03:46:19) [Clang 21.1.8 ]",
+          "numpy": "2.5.3",
+          "pandas": "3.0.6",
+          "scipy": "1.18.1",
+          "torch": "2.14.0"
+        },
+        "repeat": 2,
+        "fast_reference": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/VIPER/g10000/fast_matrix_0/result.npz",
+        "comparison": "All saved cell barcodes equal; all regulator names aligned; compare NES",
+        "nes_max_abs": 9.947598300641403e-14,
+        "nes_rmse": 4.326486267562991e-15,
+        "all_scores_finite": true
+      }
+    ],
+    "medians": {
+      "2000": {
+        "wall_s": 0.07998783281072974,
+        "rss_before_core_bytes": 356941824,
+        "peak_rss_bytes": 435765248,
+        "process_peak_growth_bytes": 79708160
+      },
+      "10000": {
+        "wall_s": 0.5520582497119904,
+        "rss_before_core_bytes": 461324288,
+        "peak_rss_bytes": 866762752,
+        "process_peak_growth_bytes": 405569536
+      }
+    }
+  },
+  "notes": "Fresh-process CPU core timings; not full VIPER or pyVIPER batch/GPU"
+}

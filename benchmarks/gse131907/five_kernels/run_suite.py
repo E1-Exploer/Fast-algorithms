@@ -1,7 +1,7 @@
 """GSE131907 real-task suite for AddModuleScore and CisTarget.
 
-Reuses the existing seed-21, 800-cell, nested 2000/10000-gene slices
-on the machine that holds GSE131907. Never resamples cells or genes.
+Requires existing compatible seed-21, 800-cell, nested 2000/10000-gene
+NPZ/JSON slices on the machine that holds GSE131907. Never resamples inputs.
 """
 from __future__ import annotations
 
@@ -17,10 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-PACKAGES = (
-    "AddModuleScore",
-    "CisTarget",
-)
+PACKAGES = ("AddModuleScore", "CisTarget")
 SCALES = (2000, 10000)
 AMS_NBIN = 24
 AMS_CTRL = 100
@@ -51,7 +48,6 @@ def _versions() -> dict:
     for name, key in (
         ("scipy", "scipy"),
         ("ctxcore", "ctxcore"),
-        ("decoupler", "decoupler"),
         ("pandas", "pandas"),
     ):
         try:
@@ -81,38 +77,16 @@ def _map_sets(gene_names: np.ndarray, gmt: list[tuple[str, list[str]]]):
     return sets
 
 
-def _lr_members(params: dict, gene_names: np.ndarray):
-    index = {str(g): i for i, g in enumerate(gene_names)}
-    subunits = params.get("complex_subunits") or {}
-
-    def resolve(name: str) -> list[int]:
-        if name in index:
-            return [index[name]]
-        parts = subunits.get(name, [])
-        if not parts or not all(g in index for g in parts):
-            return []
-        return [index[g] for g in parts]
-
-    lig, rec, kept = [], [], []
-    for row in params.get("interactions") or []:
-        L = resolve(row["ligand"])
-        R = resolve(row["receptor"])
-        if L and R:
-            lig.append(np.asarray(L, dtype=np.intp))
-            rec.append(np.asarray(R, dtype=np.intp))
-            kept.append(row)
-    return lig, rec, kept
-
-
 def _slice_paths(slice_dir: Path, n_genes: int) -> tuple[Path, Path]:
     stem = slice_dir / f"gse131907_seed21_g{n_genes}_c800"
     npz, meta = stem.with_suffix(".npz"), stem.with_suffix(".json")
     if not npz.exists() or not meta.exists():
         raise FileNotFoundError(
-            f"Missing {npz} or {meta}. On this machine, extract GSE131907 "
-            "with benchmarks/gse131907/extract_rds.py and "
-            "prepare_slices.py (seed 21, 800 cells). Do not copy matrices "
-            "from another host."
+            f"Missing {npz} or {meta}. Supply existing compatible GSE131907 "
+            "NPZ/JSON slices (seed 21, 800 cells); see this directory’s README "
+            "for the expression, gene_names and metadata fields. "
+            "Alternatively, use the shared benchmarks/gse131907/extract_rds.py "
+            "and prepare_slices.py scripts described there."
         )
     return npz, meta
 
@@ -155,7 +129,7 @@ def _run_official(package, payload, fast_arrays):
     t0 = time.perf_counter()
     note = "nested official algebra"
     if package == "AddModuleScore":
-        from addmodulescorefast import add_module_score, sample_control_genes, cut_number
+        from addmodulescorefast import sample_control_genes, cut_number
 
         expr = payload["cells_by_genes"]
         n_cells, n_genes = expr.shape
@@ -216,29 +190,16 @@ def _max_abs(a, b) -> float:
 def _payload(npz_path: Path, meta_path: Path, gmt):
     with np.load(npz_path, allow_pickle=False) as data:
         expression = np.asarray(data["expression"], dtype=np.float64)
-        counts = np.asarray(data["counts"], dtype=np.float64)
         genes = data["gene_names"]
-        labels = data["labels"]
     params = json.loads(meta_path.read_text())
     mapped = _map_sets(genes, gmt)
-    lig, rec, kept = _lr_members(params, genes)
-    adj = np.zeros((expression.shape[0], len(mapped)), dtype=np.float64)
-    for j, (_name, idx) in enumerate(mapped):
-        adj[idx, j] = 1.0
     return {
         "expression": expression,
-        "counts": counts,
         "cells_by_genes": expression.T.copy(),
-        "labels": labels,
         "gene_names": genes,
         "sets": [idx for _n, idx in mapped],
         "set_names": [n for n, _i in mapped],
-        "lig": lig,
-        "rec": rec,
-        "n_lr": len(kept),
         "n_sets": len(mapped),
-        "n_clusters": int(np.unique(labels).size),
-        "adj": adj,
         "source_rds": params.get("data_path"),
         "source_bytes": params.get("bytes"),
         "normalization": params.get("normalization"),
@@ -276,9 +237,7 @@ def _arm_worker():
         "note": note,
         "n_cells": int(payload["expression"].shape[1]),
         "n_genes": int(payload["expression"].shape[0]),
-        "n_lr": payload["n_lr"],
         "n_sets": payload["n_sets"],
-        "n_clusters": payload["n_clusters"],
         "source_rds": payload["source_rds"],
         "source_bytes": payload["source_bytes"],
         "task": _task_label(package),
@@ -316,7 +275,8 @@ def main():
     p.add_argument("--slice-dir")
     p.add_argument("--gmt")
     p.add_argument("--output-root")
-    p.add_argument("--packages", default=",".join(PACKAGES))
+    p.add_argument("--packages", default=",".join(PACKAGES),
+                   help="comma-separated subset of AddModuleScore,CisTarget")
     p.add_argument("--scales", default="2000,10000")
     args = p.parse_args()
     if args.worker:
@@ -399,20 +359,15 @@ def main():
                         "scale": scale,
                         "arm": "compare",
                         "max_abs": err,
-                        "n_lr": payload["n_lr"],
                         "n_sets": payload["n_sets"],
-                        "n_clusters": payload["n_clusters"],
                         "task": _task_label(package),
                     }
                 )
                 print(json.dumps(rows[-1]), flush=True)
     summary = {
         "protocol": "GSE131907 seed-21 800-cell nested 2000/10000 gene slices",
-        "n_perms": N_PERMS,
-        "threshold": THRESHOLD,
         "ams": {"nbin": AMS_NBIN, "ctrl": AMS_CTRL, "seed": AMS_SEED},
         "cistarget": {"auc_threshold": AUC_THRESHOLD},
-        "ucell": {"max_rank": MAX_RANK},
         "slice_dir": str(slice_dir.resolve()),
         "gmt": str(gmt_path.resolve()),
         "gmt_bytes": gmt_path.stat().st_size,
@@ -425,7 +380,7 @@ def main():
 
 def _render(summary: dict) -> str:
     lines = [
-        "# Five kernels on GSE131907",
+        "# AddModuleScore and CisTarget on GSE131907",
         "",
         "Machine-local run on the seed-21 / 800-cell / nested 2000+10000-gene slices.",
         "Synthetic paper-scale ladders in each package README are a different experiment.",
@@ -452,10 +407,7 @@ def _render(summary: dict) -> str:
             cmp_ = rec.get("compare", {})
             size = ""
             if fast:
-                size = (
-                    f"LR={fast.get('n_lr')} sets={fast.get('n_sets')} "
-                    f"clusters={fast.get('n_clusters')}"
-                )
+                size = f"sets={fast.get('n_sets')}"
             lines.append(
                 f"| {package} | {scale} | {fast.get('wall_s', 'FAIL')} | "
                 f"{official.get('wall_s', 'FAIL')} | {cmp_.get('max_abs', '')} | {size} |"

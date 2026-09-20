@@ -1,0 +1,66 @@
+{
+  "dataset": "/Users/xiehongjie/Documents/Cell/outputs/new-methods-validation/VISION/gse131907_g2000_inputs.npz",
+  "upstream_commit": "0de1c08ec06100a6831684ba62ec4202772e7b90",
+  "scope": "Geary C kernel and rank+kernel; excludes signature scoring, graph search, null p-values",
+  "shape": {
+    "cells": 800,
+    "signatures": 49,
+    "neighbors": 28
+  },
+  "block_size": 64,
+  "repeats": 3,
+  "inner": 5,
+  "versions": {
+    "python": "3.12.14",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1"
+  },
+  "machine": "macOS-26.5.1-arm64-arm-64bit",
+  "optimized_kernel": {
+    "median_seconds": 0.0002960500307381153,
+    "all_seconds": [
+      0.00029759155586361885,
+      0.0002908418886363506,
+      0.0002960500307381153
+    ]
+  },
+  "optimized_rank_and_kernel": {
+    "median_seconds": 0.0017761584371328355,
+    "all_seconds": [
+      0.0018057416193187237,
+      0.0016588333994150162,
+      0.0017761584371328355
+    ]
+  },
+  "graph_prepare": {
+    "median_seconds": 0.000308216642588377,
+    "all_seconds": [
+      0.000308216642588377,
+      0.0002700165845453739,
+      0.0003144499845802784
+    ]
+  },
+  "max_absolute_error_direct_formula": 1.9984014443252818e-15,
+  "memory_note": "No peak RSS claim. CSR and O(cells*block_size) temporary storage; upstream already uses a sparse graph.",
+  "upstream_kernel": {
+    "median_seconds": 0.00659999999999998,
+    "all_seconds": [
+      0.00659999999999998,
+      0.00659999999999998,
+      0.0064
+    ]
+  },
+  "kernel_speedup_vs_upstream": 22.2935291833775,
+  "upstream_rank_and_kernel": {
+    "median_seconds": 0.00779999999999994,
+    "all_seconds": [
+      0.00760000000000005,
+      0.00780000000000003,
+      0.00779999999999994
+    ]
+  },
+  "rank_and_kernel_speedup_vs_upstream": 4.391500125738272,
+  "max_absolute_error_upstream": 6.328271240363392e-15,
+  "max_absolute_error_upstream_consistency": 6.328271240363392e-15,
+  "upstream_session": "R version 4.4.3 (2025-02-28)\nPlatform: aarch64-apple-darwin20.0.0\nRunning under: macOS 26.5.1\n\nMatrix products: default\nBLAS/LAPACK: /Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib;  LAPACK version 3.12.0\n\nlocale:\n[1] C.UTF-8/C.UTF-8/C.UTF-8/C/C.UTF-8/C.UTF-8\n\ntime zone: Asia/Shanghai\ntzcode source: system (macOS)\n\nattached base packages:\n[1] stats     graphics  grDevices utils     datasets  methods   base     \n\nloaded via a namespace (and not attached):\n[1] compiler_4.4.3    tools_4.4.3       Rcpp_1.1.2        matrixStats_1.5.0\n"
+}

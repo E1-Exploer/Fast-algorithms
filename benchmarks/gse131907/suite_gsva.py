@@ -50,7 +50,7 @@ def main():
     p.add_argument('--source-root', required=True)
     p.add_argument('--baseline-root', required=True)
     p.add_argument('--output-root', required=True)
-    p.add_argument('--algo', required=True, choices=['WGCNA', 'GSVA'])
+    p.add_argument('--algo', required=True, choices=['GSVA'])
     p.add_argument('--scales', nargs='+', type=int, default=[2000, 10000])
     args = p.parse_args()
     root = Path(args.output_root)
@@ -63,17 +63,15 @@ def main():
     env.update(OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1',
                VECLIB_MAXIMUM_THREADS='1', NUMEXPR_NUM_THREADS='1', PYTHONDONTWRITEBYTECODE='1')
     workers = os.cpu_count() or 1
-    env.update(WGCNAFAST_TOM_JOBS=str(workers), GSVAFAST_NUM_THREADS=str(workers))
-    methods = ['tom'] if args.algo == 'WGCNA' else ['plage', 'zscore', 'ssgsea']
+    env.update(GSVAFAST_NUM_THREADS=str(workers))
+    methods = ['plage', 'zscore', 'ssgsea']
     accuracy_failed = False
     for scale in args.scales:
         meta_path = root / args.algo / 'inputs' / f'g{scale}' / 'input.json'
         meta = json.loads(meta_path.read_text())
         for method in methods:
             arms = ['official', 'baseline', 'fast_all']
-            if args.algo == 'WGCNA':
-                arms += ['fast_off_tom_chunk_pool', 'fast_off_normalization_tile']
-            elif method == 'plage':
+            if method == 'plage':
                 arms += ['fast_off_plage_eigh_pool']
             elif method == 'ssgsea':
                 arms += ['fast_off_sample_tile']
@@ -86,11 +84,11 @@ def main():
                 if stats_file.exists() or Path(str(prefix) + '.stderr.log').exists():
                     raise FileExistsError(f'Do not overwrite existing measurement: {prefix}')
                 if arm == 'official':
-                    command = [args.rscript, '--vanilla', str(script_dir / 'run_wgcna_gsva.R'),
+                    command = [args.rscript, '--vanilla', str(script_dir / 'run_gsva.R'),
                                args.algo, method, str(meta_path), str(prefix)]
                 else:
                     source = (Path(args.baseline_root) if arm == 'baseline' else repo) / f'{args.algo}-Fast'
-                    command = [args.python, str(script_dir / 'run_wgcna_gsva.py'), '--source', str(source),
+                    command = [args.python, str(script_dir / 'run_gsva.py'), '--source', str(source),
                                '--algo', args.algo, '--method', method, '--arm', arm,
                                '--meta', str(meta_path), '--output', str(prefix)]
                 start = time.monotonic()

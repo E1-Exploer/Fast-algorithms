@@ -1,0 +1,270 @@
+{
+  "scope": "Author R distance stage vs equivalent Fast distance kernel; not full VAM",
+  "results": [
+    {
+      "scope": "distance.sq only; original R distance stage included only when --rscript is supplied",
+      "cells": 800,
+      "genes": 2000,
+      "center": false,
+      "gamma": "not implemented",
+      "statistics_in_timing": true,
+      "preprocessing_outside_timing": "file loading, input layout conversion; gene statistics are timed",
+      "author_version": "CRAN VAM 1.1.0 (2023-11-05)",
+      "author_source_url": "https://github.com/cran/VAM/blob/9921c5a7cd677dac1e9fd15920a72195eb7e2842/R/VAM.R",
+      "source_change": "function body stops before if(gamma), returning already computed mahalanobis.sq; source file unmodified",
+      "arms": [
+        {
+          "arm": "python_quadratic_reference",
+          "seconds": [
+            0.044180958066135645,
+            0.04188275011256337,
+            0.04333937494084239
+          ],
+          "median_seconds": 0.04333937494084239,
+          "peak_process_rss_bytes": 66961408,
+          "reference_arm": "author_R_distance_stage",
+          "max_abs": 7.958078640513122e-12,
+          "rmse": 2.2256550859441518e-13,
+          "allclose": true
+        },
+        {
+          "arm": "fast_dense",
+          "seconds": [
+            0.012488583102822304,
+            0.0070962500758469105,
+            0.004629208240658045
+          ],
+          "median_seconds": 0.0070962500758469105,
+          "peak_process_rss_bytes": 87490560,
+          "reference_arm": "author_R_distance_stage",
+          "max_abs": 8.071765478234738e-12,
+          "rmse": 2.2335247664534755e-13,
+          "allclose": true
+        },
+        {
+          "arm": "fast_csr",
+          "seconds": [
+            0.017020208295434713,
+            0.01472866628319025,
+            0.013424042146652937
+          ],
+          "median_seconds": 0.01472866628319025,
+          "peak_process_rss_bytes": 114999296,
+          "reference_arm": "author_R_distance_stage",
+          "max_abs": 8.071765478234738e-12,
+          "rmse": 2.2261573298343354e-13,
+          "allclose": true
+        },
+        {
+          "arm": "author_R_distance_stage",
+          "seconds": [
+            0.116,
+            0.103,
+            0.102
+          ],
+          "median_seconds": 0.103,
+          "peak_process_rss_bytes": 221741056,
+          "reference_arm": "author_R_distance_stage",
+          "max_abs": 0.0,
+          "rmse": 0.0,
+          "allclose": true
+        }
+      ],
+      "expression_density": 0.379524375,
+      "gene_set_sizes": [
+        82,
+        56,
+        23,
+        19,
+        2,
+        15,
+        22,
+        44,
+        34,
+        63,
+        6,
+        60,
+        26,
+        41,
+        31,
+        33,
+        25,
+        28,
+        64,
+        30,
+        6,
+        62,
+        41,
+        27,
+        70,
+        36,
+        122,
+        9,
+        54,
+        44,
+        38,
+        39,
+        100,
+        48,
+        22,
+        55,
+        52,
+        21,
+        8,
+        33,
+        32,
+        41,
+        8,
+        20,
+        58,
+        4,
+        43,
+        7,
+        5
+      ],
+      "environment": {
+        "python": "3.12.14",
+        "numpy": "2.5.3",
+        "scipy": "1.18.1",
+        "platform": "macOS-26.5.1-arm64-arm-64bit",
+        "blas_threads": 1
+      },
+      "dataset": "GSE131907 seed 21: same 800 cells, 2000 genes",
+      "n_gene_sets": 49,
+      "raw_report": "outputs/new-methods-validation/VAM/g2000.json"
+    },
+    {
+      "scope": "distance.sq only; original R distance stage included only when --rscript is supplied",
+      "cells": 800,
+      "genes": 10000,
+      "center": false,
+      "gamma": "not implemented",
+      "statistics_in_timing": true,
+      "preprocessing_outside_timing": "file loading, input layout conversion; gene statistics are timed",
+      "author_version": "CRAN VAM 1.1.0 (2023-11-05)",
+      "author_source_url": "https://github.com/cran/VAM/blob/9921c5a7cd677dac1e9fd15920a72195eb7e2842/R/VAM.R",
+      "source_change": "function body stops before if(gamma), returning already computed mahalanobis.sq; source file unmodified",
+      "arms": [
+        {
+          "arm": "python_quadratic_reference",
+          "seconds": [
+            0.12571429181843996,
+            0.12254841718822718,
+            0.12300525000318885
+          ],
+          "median_seconds": 0.12300525000318885,
+          "peak_process_rss_bytes": 129286144,
+          "reference_arm": "author_R_distance_stage",
+          "max_abs": 2.6147972675971687e-11,
+          "rmse": 7.141213238854392e-13,
+          "allclose": true
+        },
+        {
+          "arm": "fast_dense",
+          "seconds": [
+            0.03472508257254958,
+            0.030105125159025192,
+            0.025620542000979185
+          ],
+          "median_seconds": 0.030105125159025192,
+          "peak_process_rss_bytes": 227672064,
+          "reference_arm": "author_R_distance_stage",
+          "max_abs": 2.6489033189136535e-11,
+          "rmse": 7.155742102734881e-13,
+          "allclose": true
+        },
+        {
+          "arm": "fast_csr",
+          "seconds": [
+            0.02478266740217805,
+            0.02386733377352357,
+            0.023465000092983246
+          ],
+          "median_seconds": 0.02386733377352357,
+          "peak_process_rss_bytes": 199180288,
+          "reference_arm": "author_R_distance_stage",
+          "max_abs": 2.6489033189136535e-11,
+          "rmse": 7.135223561642061e-13,
+          "allclose": true
+        },
+        {
+          "arm": "author_R_distance_stage",
+          "seconds": [
+            0.326,
+            0.314,
+            0.344
+          ],
+          "median_seconds": 0.326,
+          "peak_process_rss_bytes": 404750336,
+          "reference_arm": "author_R_distance_stage",
+          "max_abs": 0.0,
+          "rmse": 0.0,
+          "allclose": true
+        }
+      ],
+      "expression_density": 0.149156125,
+      "gene_set_sizes": [
+        179,
+        152,
+        63,
+        162,
+        25,
+        48,
+        70,
+        129,
+        148,
+        138,
+        26,
+        167,
+        144,
+        143,
+        89,
+        106,
+        90,
+        88,
+        181,
+        125,
+        25,
+        17,
+        156,
+        102,
+        85,
+        184,
+        152,
+        191,
+        50,
+        140,
+        143,
+        128,
+        125,
+        179,
+        157,
+        44,
+        168,
+        115,
+        110,
+        23,
+        136,
+        83,
+        152,
+        58,
+        78,
+        154,
+        49,
+        136,
+        50,
+        13
+      ],
+      "environment": {
+        "python": "3.12.14",
+        "numpy": "2.5.3",
+        "scipy": "1.18.1",
+        "platform": "macOS-26.5.1-arm64-arm-64bit",
+        "blas_threads": 1
+      },
+      "dataset": "GSE131907 seed 21: same 800 cells, 10000 genes",
+      "n_gene_sets": 50,
+      "raw_report": "outputs/new-methods-validation/VAM/g10000.json"
+    }
+  ]
+}

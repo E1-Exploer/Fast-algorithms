@@ -1,67 +1,78 @@
-# GSE131907：AddModuleScore / CisTarget 在对方机器上的真实任务
+# GSE131907：AddModuleScore 与 CisTarget 真实任务
 
-本目录给 **AddModuleScore / CisTarget** 在
-**对方机器上的 GSE131907** 上布置与 GSVA 相同口径的切片任务。
-合成 7500×7500 梯子仍只写在各包 README 的 Runtime 表里，不要和本任务混报。
+本目录保留 **AddModuleScore / CisTarget** 两个核。`five_kernels` 路径和内部
+`FIVE_KERNEL_*` 环境变量沿用原名，便于已有调用继续使用。合成 7500×7500 梯子
+属于另一组实验，不应与这里的真实数据切片结果混报。
 
-## 数据（必须用对方机器上的文件）
+## 输入数据
 
-1. `GSE131907_Lung_Cancer_raw_UMI_matrix.rds`  
-   原始提取主机记录为 **642624916 字节**，`data.frame`，**29634 基因 × 208506 细胞**，整数列，不是 `dgCMatrix`。
-2. 若该机器已经做过 GSVA 验证，**直接复用**已有切片，禁止重新抽细胞或重选基因：
-   - `gse131907_seed21_g2000_c800.{npz,json}`
-   - `gse131907_seed21_g10000_c800.{npz,json}`
-3. Hallmark **7.5** GMT：与该机器 GSVA-Fast 使用的是**同一文件**（`h.all.v7.5.symbols.gmt`）。
-4. 不要把本机 NPZ / 表达矩阵拷到对方机器再当“真实数据”。RDS 与切片都必须是对方磁盘上的副本或对方按下面步骤抽出的结果。
+优先复用实验机器上已有的同一批切片，不重新抽细胞或重选基因：
 
-## 固定抽样
+- `gse131907_seed21_g2000_c800.npz` 和同名 `.json`
+- `gse131907_seed21_g10000_c800.npz` 和同名 `.json`
+- Hallmark **7.5** GMT：`h.all.v7.5.symbols.gmt`，与该机器已有 GSVA 结果使用同一文件。
 
-与仓库 `benchmarks/gse131907` 切片脚本相同：
+切片 NPZ 的必要字段如下；其他字段可以保留，但两核不读取它们。
 
-- 细胞：`numpy.random.default_rng(21).choice(..., 800, replace=False)`，只执行一次。
-- 基因：同一批 800 细胞上按原始 UMI 均值降序，稳定并列；2000 档嵌套在 10000 档里。
-- 归一化：按全部 29634 基因算 library size，`log1p(counts / library * 10000)`，再按该切片最大值缩放（切片 NPZ 的 `expression`）。
-- 聚类：2000 基因切片做标准差缩放、截断 [-10,10]、30 个完整 SVD 主成分、无向 15NN、`networkx.louvain_communities(seed=21)`；两档共用标签。
-- 基因集方法：Hallmark 7.5 与切片基因取交集，集合至少 2 个基因（与 GSVA 准备脚本相同）。
-
-## 真实任务
-
-| 包 | 输入 | 任务 |
-|---|---|---|
-| AddModuleScore-Fast | 切片 `expression` 转 **细胞×基因** + Hallmark | `nbin=24`，`ctrl=100`，`seed=1` |
-| CisTarget-Fast | 按细胞把基因按表达从高到低排成 0-based 秩；Hallmark 成员为 hits | `auc_threshold=0.05`（与 pySCENIC cisTarget 核相同，不是 GENIE3） |
-
-官方对照：AddModuleScore 为同一 Φ 的嵌套循环；CisTarget 优先 `ctxcore==0.2.0` `recovery.aucs`。缺官方包时 JSON 的 `note` 会写明回退，不能冒充 PyPI/R 墙钟。
-
-## 环境（全部必要因素）
-
-复制 [`config.env.example`](config.env.example) 为 `config.env`，改成对方路径。
-
-| 因素 | 要求 |
+| 字段 | 内容 |
 |---|---|
-| OS | Linux 或 macOS；记录 `platform` 与 CPU `model name` |
-| Python | ≥ 3.10，与 `numpy>=1.23`；CisTarget 对照还要 `scipy>=1.10` |
-| 可选官方库 | `ctxcore==0.2.0` + `pandas` |
-| BLAS 线程 | **1**（`OPENBLAS/OMP/MKL/NUMEXPR/VECLIB=1`）。这是 GSE 共享口径（与 GSVA 子进程一致）。合成梯子用过 8 线程，**不要混进本表** |
-| TMPDIR | 大磁盘；不要用小的 `/tmp` |
-| 内存 | 全表 RDS 整数载荷约 24.7 GB。若对方没有现成切片，必须用 `extract_rds.py` **流式只留 800 列**，禁止 `readRDS` 全表 dense |
-| 空闲机器 | 每个 arm 新子进程；不要并行跑其它基准 |
-| 源码 | 当前 `Fast-algorithms` checkout；用 `PYTHONPATH` 指向各包 `src/`，或 `pip install -e` |
+| `expression` | 数值矩阵，形状为基因 × 细胞；2000/10000 基因 × 800 细胞；归一化口径见下文 |
+| `gene_names` | 长度等于基因数的一维字符串数组，与矩阵行顺序一致；应能用 `allow_pickle=False` 读取 |
 
-若对方还没有切片：
+同名 JSON 必须是一个对象。`data_path`（原始 RDS 路径）、`bytes`（源文件字节数）
+和 `normalization`（归一化说明）用于来源记录；缺失字段会读为 `null`，不会自动补造。
+运行记录中的 `source_rds` 和 `source_bytes` 来自前两项。JSON 不需要交互对或数据库字段。
+
+原始数据文件是 `GSE131907_Lung_Cancer_raw_UMI_matrix.rds`。原始提取主机记录为
+**642624916 字节**，`data.frame`，**29634 基因 × 208506 细胞**，整数列。
+RDS 与切片应使用实验机器上的数据副本，不把其他主机的矩阵当作该机重新提取的结果。
+
+## 切片口径与准备
+
+共享准备脚本位于本目录上一级：[`extract_rds.py`](../extract_rds.py) 和
+[`prepare_slices.py`](../prepare_slices.py)。已有切片时直接跳过准备。
+
+- 细胞：`numpy.random.default_rng(21).choice(..., 800, replace=False)`，只抽样一次。
+- 基因：在同一批 800 细胞上按原始 UMI 均值降序，稳定处理并列；2000 档嵌套在 10000 档中。
+- 归一化：按全部 29634 基因计算 library size，`log1p(counts / library * 10000)`，再按切片最大值缩放，保存为 `expression`。
+- 基因集：Hallmark 7.5 与切片基因取交集，至少保留 2 个基因。
+
+没有切片时，先复制 [`config.env.example`](config.env.example) 为 `config.env` 并填写路径：
 
 ```bash
 set -a && source config.env && set +a
 mkdir -p "$SLICE_DIR" "$TMPDIR"
 "$PY" "$FAST_ROOT/benchmarks/gse131907/extract_rds.py" \
-  --input "$SOURCE_RDS" --out "$SLICE_DIR" --memory-bytes "$HW_MEMSIZE"
+  --input "$GSE_RDS" --out "$SLICE_DIR" --memory-bytes "$MEMORY_BYTES"
 "$PY" "$FAST_ROOT/benchmarks/gse131907/prepare_slices.py" \
   --slice-dir "$SLICE_DIR"
 ```
 
-`extract` / `prepare` **拒绝覆盖**。已有文件则跳过这两步。
+提取脚本流式保留 800 列。原始整数载荷约 24.7 GB，不使用 `readRDS` 将全表展开到内存。
 
-## 运行
+## 两个任务与对照
+
+| 包 | 输入 | 任务 |
+|---|---|---|
+| AddModuleScore-Fast | `expression` 转细胞 × 基因 + Hallmark | `nbin=24`，`ctrl=100`，`seed=1` |
+| CisTarget-Fast | 每个细胞内按表达从高到低生成 0-based 秩；Hallmark 成员为 hits | `auc_threshold=0.05`，计算 recovery AUC |
+
+AddModuleScore 对照保留逐集合均值差计算，使用同一 NumPy 随机数流程，**不是 Seurat R 的实际运行**。
+CisTarget 优先调用 `ctxcore==0.2.0` 的 `recovery.aucs`；无法调用时回退到本包的
+`recovery_auc`，结果 JSON 的 `note` 会记录回退原因。回退不能作为独立官方实现的验证。
+保留原有误差比较和计时范围：CisTarget 快速侧包含排名，对照侧复用预先生成的排名；
+两者时间不能解释为相同端到端流程的直接加速比。
+
+## 环境与运行
+
+| 因素 | 要求 |
+|---|---|
+| Python | ≥ 3.10，`numpy>=1.23`；CisTarget 还需要 `scipy>=1.10` |
+| 可选官方库 | `ctxcore==0.2.0` + `pandas` |
+| 切片准备 | 共享准备脚本还使用 `scikit-learn`、`networkx` |
+| BLAS 线程 | `OPENBLAS/OMP/MKL/NUMEXPR/VECLIB=1`，保持已有 GSE 口径 |
+| 机器记录 | 保存系统、CPU、Python/NumPy/SciPy/ctxcore 版本和线程变量 |
+| 运行方式 | 每个快速侧与对照侧使用新子进程，避免同时运行其他基准 |
 
 ```bash
 set -a && source config.env && set +a
@@ -78,12 +89,7 @@ export PYTHONPATH="$FAST_ROOT/AddModuleScore-Fast/src:$FAST_ROOT/CisTarget-Fast/
   --scales "$SCALES"
 ```
 
-只跑其中一包时把 `PACKAGES` 改成例如 `AddModuleScore`。结果目录已存在 `suite.lock.json` 时程序退出，换新的 `OUT_ROOT`。
-
-提交对方结果时同时保留：`suite.lock.json`、`RESULTS.md`、各 arm 的 `fast.json`/`official.json`/`*.npz`、`config.env`（可打码绝对路径但保留文件名与字节数）、Python/NumPy/SciPy/ctxcore 版本、CPU、线程变量、RDS 路径与字节数、GMT 字节数。
-
-## 和已有数字的关系
-
-- GSVA / Arboreto / Net 的 GSE 表仍以它们自己的 `RESULTS.md` 为准。
-- 本套件对齐的是 **同一批细胞、基因、归一化、Louvain、Hallmark**，不是把合成梯子时间抄到 GSE 表里。
-- AddModuleScore 对照使用 NumPy RNG，**不是** Seurat `sample()`；与 Seurat 逐位相同需要另给 R 对照或共享 control 下标。
+默认运行两包、2000/10000 两档；例如 `PACKAGES=AddModuleScore` 可以只运行一包。
+沿用已有输出保护：目录包含 `suite.lock.json` 时程序退出，应使用新的 `OUT_ROOT`。
+保存 `suite.lock.json`、`RESULTS.md`、每个运行侧的 JSON/NPZ、环境配置和源数据文件信息。
+`official.json` 文件名沿用原名，实际对照实现应以其中的 `note` 为准。

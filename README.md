@@ -4,6 +4,8 @@ Monorepo of exact-equivalent acceleration packages under [`E1-Exploer`](https://
 
 ## Packages
 
+The repository currently contains 11 standalone packages.
+
 | Directory | Language | Role |
 |---|---|---|
 | [AUCell-Fast](AUCell-Fast) | Python | Recovery-AUC / pySCENIC-style AUCell |
@@ -20,21 +22,37 @@ Monorepo of exact-equivalent acceleration packages under [`E1-Exploer`](https://
 
 Each package has `README.md` and `OPTIMIZATION_REPORT.md` for methods, numbers, and caveats versus the original tools.
 
-UCell-Fast, ULM-Fast, WGCNA-Fast, CellChat-Fast and CellPhoneDB-Fast were
-removed because of high method overlap with existing public tools.
+## Experimental additions, 2026-09-21
 
-The [GSE131907 results summary](benchmarks/gse131907/RESULTS.md) records
-GSVA, Arboreto and scTenifoldNet changes and validation status (historical
-WGCNA numbers remain in that file). AddModuleScore and CisTarget reuse the
-same seed-21 slices on the test machine; see
-[five_kernels](benchmarks/gse131907/five_kernels/README.md).
+The 11 retained packages above are joined by three **experimental numerical
+kernels**, selected along the same cell–gene analysis workflow:
+
+| Directory | Added analysis | Implemented scope |
+|---|---|---|
+| [VAM-Fast](VAM-Fast) | Gene-program distance with variance weighting | Diagonal squared distances; excludes Gamma calibration |
+| [VIPER-Fast](VIPER-Fast) | Regulator activity from signed targets | Finite, unweighted aREA ES/NES; excludes full VIPER preprocessing/corrections |
+| [VISION-Fast](VISION-Fast) | Program consistency across cell neighborhoods | Average ranks + Geary C on a supplied graph; excludes full VISION workflow |
+
+See the [candidate review](候选方法调研.md),
+[measured results and limitations](新增方法优化结果.md), and
+[shared workflow entry point](benchmarks/gse131907/new_methods/README.md).
+The entry point reads one saved cell–gene object and connects AddModuleScore,
+VAM, aREA and a shared neighborhood graph. It does not imply every method uses
+the same normalization or tie handling, or that partial kernels replace the
+complete upstream software. The five removed packages remain excluded.
+
+The [GSE131907 results summary](benchmarks/gse131907/RESULTS.md) records the
+historical changes and validation status, including results for packages
+that have since been removed. AddModuleScore and CisTarget reuse the same
+seed-21 slices on the test machine; see the
+[shared benchmark instructions](benchmarks/gse131907/five_kernels/README.md).
 This update includes code, tests, experiment scripts and summaries; raw data
 and generated experiment arrays remain outside the repository.
 
 ## CPU and memory optimization, 2026-09-18
 
-The remaining six packages (AUCell, NMF, NicheNet, CellOracle,
-scTenifoldKnk and CSOmap) now include CPU/memory changes, short correctness
+The six packages AUCell, NMF, NicheNet, CellOracle,
+scTenifoldKnk and CSOmap include CPU/memory changes, short correctness
 checks and per-package `实验计划.md` files. See the
 [analysis and validation summary](CPU内存优化汇总.md).
 Large experiments have not been run; current checks and known limitations

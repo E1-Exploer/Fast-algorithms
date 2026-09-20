@@ -1,0 +1,94 @@
+{
+  "scope": "VAM 1.1.0 distance.sq; unmodified author source, gamma=False for validation only",
+  "cells": 47,
+  "genes": 23,
+  "gene_sets": 4,
+  "seed": 21,
+  "r_source": "/Users/xiehongjie/Documents/Cell/work/new-methods/source/vam/VAM.R",
+  "cases": [
+    {
+      "center": false,
+      "weights": "default",
+      "input": "dense",
+      "max_abs": 5.684341886080802e-14,
+      "rmse": 1.3549134740891691e-14
+    },
+    {
+      "center": false,
+      "weights": "default",
+      "input": "csr",
+      "max_abs": 5.3290705182007514e-14,
+      "rmse": 1.2696553357558118e-14
+    },
+    {
+      "center": false,
+      "weights": "shared",
+      "input": "dense",
+      "max_abs": 6.394884621840902e-14,
+      "rmse": 2.7002113487743342e-14
+    },
+    {
+      "center": false,
+      "weights": "shared",
+      "input": "csr",
+      "max_abs": 6.039613253960852e-14,
+      "rmse": 2.4067797661529627e-14
+    },
+    {
+      "center": false,
+      "weights": "per_set",
+      "input": "dense",
+      "max_abs": 6.394884621840902e-14,
+      "rmse": 2.3216321966012313e-14
+    },
+    {
+      "center": false,
+      "weights": "per_set",
+      "input": "csr",
+      "max_abs": 7.105427357601002e-14,
+      "rmse": 2.4494727176481295e-14
+    },
+    {
+      "center": true,
+      "weights": "default",
+      "input": "dense",
+      "max_abs": 7.105427357601002e-15,
+      "rmse": 2.63636316154597e-15
+    },
+    {
+      "center": true,
+      "weights": "default",
+      "input": "csr",
+      "max_abs": 7.993605777301127e-15,
+      "rmse": 2.9278451637608866e-15
+    },
+    {
+      "center": true,
+      "weights": "shared",
+      "input": "dense",
+      "max_abs": 2.842170943040401e-14,
+      "rmse": 5.209729990628345e-15
+    },
+    {
+      "center": true,
+      "weights": "shared",
+      "input": "csr",
+      "max_abs": 2.842170943040401e-14,
+      "rmse": 5.22842268444655e-15
+    },
+    {
+      "center": true,
+      "weights": "per_set",
+      "input": "dense",
+      "max_abs": 6.039613253960852e-14,
+      "rmse": 1.6154639931875743e-14
+    },
+    {
+      "center": true,
+      "weights": "per_set",
+      "input": "csr",
+      "max_abs": 5.684341886080802e-14,
+      "rmse": 1.6642034576063463e-14
+    }
+  ]
+}
