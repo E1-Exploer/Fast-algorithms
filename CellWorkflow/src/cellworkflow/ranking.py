@@ -160,13 +160,17 @@ def run_rank_bundle(expression, gene_sets, area_plan, *, aucell_seed=21,
     the apparent amount of sorting smaller. Rank blocks are discarded
     after all consumers have used them.
     """
-    from aucellfast import aucell_from_ranks
-    from gsvafast import ssgsea_from_ranks
+    from aucellfast import AUCellPlan
+    from gsvafast import SSGSEAPlan
 
     _validate_bundle(expression, area_plan, sample_chunk)
     if sparse.issparse(expression):
         expression = expression.tocsc(copy=False)
     ncells = expression.shape[1]
+    auc_plan = AUCellPlan(gene_sets, expression.shape[0], aucell_weights,
+                          auc_threshold=auc_threshold, n_signature_genes=n_signature_genes,
+                          min_overlap=min_overlap)
+    ssgsea_plan = SSGSEAPlan(gene_sets, expression.shape[0])
     method = area_method
     if method == "auto":
         method = "loop" if len(area_plan.targets) > 1000 else "matrix"
@@ -187,12 +191,10 @@ def run_rank_bundle(expression, gene_sets, area_plan, *, aucell_seed=21,
         stop = min(start + sample_chunk, ncells)
         part = _expression_block(expression, start, stop)
         shared = shared_expression_ranks(part, seed=aucell_seed, work=work)
-        result["auc"][start:stop] = aucell_from_ranks(
-            shared.aucell.T, gene_sets, aucell_weights,
-            auc_threshold=auc_threshold, n_signature_genes=n_signature_genes,
-            min_overlap=min_overlap, backend=aucell_backend, n_jobs=n_jobs)
-        result["ssgsea"][:, start:stop] = ssgsea_from_ranks(
-            shared.average, shared.descending_positions, gene_sets,
+        result["auc"][start:stop] = auc_plan.score(
+            shared.aucell.T, backend=aucell_backend, n_jobs=n_jobs)
+        result["ssgsea"][:, start:stop] = ssgsea_plan.score(
+            shared.average, shared.descending_positions,
             alpha=alpha, normalize=False)
         area = area_plan.score_from_ranks(
             shared.average, block_size=sample_chunk, method=method,

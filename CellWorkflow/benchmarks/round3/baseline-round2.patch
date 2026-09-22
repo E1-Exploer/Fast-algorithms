@@ -1,0 +1,1799 @@
+diff --git a/AUCell-Fast/README.md b/AUCell-Fast/README.md
+index 211f956..d40893a 100644
+--- a/AUCell-Fast/README.md
++++ b/AUCell-Fast/README.md
+@@ -1,5 +1,11 @@
+ # AUCell-Fast
+ 
++`AUCellPlan(gene_indices, n_genes, weights=None, ...)` prepares actual-length
++members, weights and overlap denominators once; `plan.score(ranks, ...)` can
++then consume successive cell blocks. Duplicate members remain repeated
++contributions. Both NumPy and optional Numba avoid longest-signature padding.
++`aucell` and `aucell_from_ranks` retain their existing arguments and defaults.
++
+ AUCell / ctxcore 回收 AUC 的精确等价加速（[pySCENIC](https://github.com/aertslab/pySCENIC)）。
+ 
+ ## 加速方法与效果
+diff --git a/AUCell-Fast/src/aucellfast/__init__.py b/AUCell-Fast/src/aucellfast/__init__.py
+index d974fa9..1437cf9 100644
+--- a/AUCell-Fast/src/aucellfast/__init__.py
++++ b/AUCell-Fast/src/aucellfast/__init__.py
+@@ -1,6 +1,7 @@
+ """AUCell-Fast: batched recovery AUC matching pySCENIC / ctxcore."""
+ 
+ from .auc import (
++    AUCellPlan,
+     aucell,
+     aucell_from_ranks,
+     aucell_thread_count,
+@@ -9,6 +10,7 @@ from .auc import (
+ )
+ 
+ __all__ = [
++    "AUCellPlan",
+     "aucell",
+     "aucell_from_ranks",
+     "aucell_thread_count",
+diff --git a/AUCell-Fast/src/aucellfast/auc.py b/AUCell-Fast/src/aucellfast/auc.py
+index 7923505..234c52c 100644
+--- a/AUCell-Fast/src/aucellfast/auc.py
++++ b/AUCell-Fast/src/aucellfast/auc.py
+@@ -14,17 +14,15 @@ for all regulons.
+ (0 = highest expression), ties broken left-to-right after an optional
+ column shuffle (pySCENIC ``create_rankings``).
+ 
+-Version 0.2.0 keeps that estimator exactly. The default path fuses the
+-padded gather into a Numba kernel so the ``(n_cells, n_regulons, max_k)``
+-float64 tensor is never materialised. A chunked NumPy path remains as
+-fallback when Numba is unavailable.
++The current path prepares actual-length members once. Numba walks only
++those members, while NumPy reduces a two-dimensional cell-by-member block.
++Neither backend pads every signature to the longest signature length.
+ """
+ 
+ from __future__ import annotations
+ 
+ import os
+ from concurrent.futures import ThreadPoolExecutor
+-from contextlib import nullcontext
+ 
+ import numpy as np
+ 
+@@ -36,10 +34,6 @@ except ImportError:  # pragma: no cover - exercised when numba missing
+     _HAS_NUMBA = False
+     set_num_threads = None  # type: ignore[assignment]
+ 
+-try:
+-    from threadpoolctl import threadpool_limits
+-except ImportError:  # pragma: no cover
+-    threadpool_limits = None
+ 
+ 
+ def aucell_thread_count() -> int:
+@@ -189,87 +183,94 @@ def _apply_min_overlap(
+ if _HAS_NUMBA:
+ 
+     @njit(parallel=True, cache=True)
+-    def _auc_fused_kernel(
+-        ranks: np.ndarray,
+-        idx: np.ndarray,
+-        wgt: np.ndarray,
+-        cutoff: float,
+-        denom: np.ndarray,
+-        out: np.ndarray,
+-    ) -> None:
+-        """Exact weighted recovery AUC without a 3-D gather tensor."""
+-        n_cells = ranks.shape[0]
+-        n_reg = idx.shape[0]
+-        max_k = idx.shape[1]
+-        for c in prange(n_cells):
+-            for r in range(n_reg):
+-                s = 0.0
+-                for k in range(max_k):
+-                    j = idx[r, k]
+-                    if j < 0:
+-                        continue
+-                    d = cutoff - ranks[c, j]
+-                    if d > 0.0:
+-                        s += wgt[r, k] * d
+-                den = denom[r]
+-                out[c, r] = (s / den) if den > 0.0 else 0.0
+-
+-
+-def _auc_numpy_chunked(
+-    ranks: np.ndarray,
+-    idx: np.ndarray,
+-    wgt: np.ndarray,
+-    cutoff: float,
+-    *,
+-    cell_chunk: int | None = None,
+-    n_jobs: int | None = None,
+-) -> np.ndarray:
+-    """v1 algebra with optional cell tiling to bound peak gather memory.
+-
+-    Padding slots keep weight 0, so the pad mask used in 0.1.0 is redundant
+-    once weights are applied. Cells are processed in tiles so the temporary
+-    ``(chunk, n_reg, max_k)`` array stays within a fixed float64 budget.
+-    Independent tiles run on ``os.cpu_count()`` workers.
++    def _auc_ragged_kernel(ranks, indices, weights, offsets, cutoff, denom, out):
++        for cell in prange(ranks.shape[0]):
++            for signature in range(offsets.size - 1):
++                total = 0.0
++                for edge in range(offsets[signature], offsets[signature + 1]):
++                    difference = cutoff - ranks[cell, indices[edge]]
++                    if difference > 0:
++                        total += weights[edge] * difference
++                if denom[signature] > 0:
++                    out[cell, signature] = total / denom[signature]
++
++class AUCellPlan:
++    """Prepare actual-length signature members once for many rank blocks.
++
++    Member order, duplicate members, per-member weights and original-signature
++    overlap denominators retain AUCell's existing meaning. No longest-set
++    padding is stored or visited by either backend.
+     """
+-    n_cells = ranks.shape[0]
+-    n_reg, max_k = idx.shape
+-    if n_reg == 0:
+-        return np.zeros((n_cells, 0), dtype=np.float64)
+-    if cell_chunk is None:
+-        # Aim for roughly 64 MiB of gather workspace.
+-        denom_elems = max(1, n_reg * max(1, max_k))
+-        cell_chunk = max(1, min(n_cells, (8_000_000 // denom_elems)))
+-    cell_chunk = max(1, int(cell_chunk))
+-    safe = np.where(idx >= 0, idx, 0)
+-    denom = (float(cutoff) + 1.0) * wgt.sum(axis=1)
+-    auc = np.zeros((n_cells, n_reg), dtype=np.float64)
+-    good = denom > 0
+-    starts = list(range(0, n_cells, cell_chunk))
+-    workers = aucell_thread_count() if n_jobs is None else max(1, int(n_jobs))
+-    workers = max(1, min(workers, len(starts)))
+-
+-    def _tile(start: int) -> None:
+-        stop = min(start + cell_chunk, n_cells)
+-        gathered = ranks[start:stop][:, safe].astype(np.float64, copy=False)
+-        contrib = np.maximum(float(cutoff) - gathered, 0.0)
+-        raw = np.einsum("crk,rk->cr", contrib, wgt, optimize=True)
+-        auc[start:stop, good] = raw[:, good] / denom[good]
+-
+-    if workers <= 1:
+-        for start in starts:
+-            _tile(start)
+-        return auc
+-    ctx = (
+-        threadpool_limits(limits=1)
+-        if threadpool_limits is not None
+-        else nullcontext()
+-    )
+-    with ctx:
+-        with ThreadPoolExecutor(max_workers=workers) as pool:
+-            futs = [pool.submit(_tile, start) for start in starts]
+-            for fut in futs:
+-                fut.result()
+-    return auc
++
++    def __init__(self, gene_indices, n_genes, weights=None, *, auc_threshold=.05,
++                 n_signature_genes=None, min_overlap=.8):
++        self.n_genes = int(n_genes)
++        self.cutoff = derive_rank_cutoff(auc_threshold, self.n_genes)
++        indices, weight_parts, lengths, sums = [], [], [], []
++        for signature, members in enumerate(gene_indices):
++            members = np.asarray(members, dtype=np.intp).ravel()
++            if np.any((members < 0) | (members >= self.n_genes)):
++                raise ValueError("gene index out of range")
++            values = (np.ones(members.size) if weights is None else
++                      np.asarray(weights[signature], dtype=np.float64).ravel())
++            if values.size != members.size:
++                raise ValueError("weights and gene_indices length mismatch")
++            indices.append(members.copy())
++            weight_parts.append(values.copy())
++            lengths.append(members.size)
++            sums.append(values.sum())
++        self.offsets = np.r_[0, np.cumsum(lengths)].astype(np.int64)
++        self.indices = np.concatenate(indices) if indices else np.empty(0, dtype=np.intp)
++        self.weights = np.concatenate(weight_parts) if weight_parts else np.empty(0)
++        self.denominator = (self.cutoff + 1.0) * np.asarray(sums)
++        self.present = np.asarray(lengths, dtype=np.float64)
++        self.n_signature_genes = (None if n_signature_genes is None else
++                                  np.asarray(n_signature_genes, dtype=np.float64).copy())
++        self.min_overlap = min_overlap
++        self.nonempty = np.flatnonzero(self.present > 0)
++
++    def score(self, ranks, *, backend="auto", cell_chunk=None, n_jobs=None):
++        ranks = np.asarray(ranks)
++        if ranks.ndim != 2 or ranks.shape[1] != self.n_genes:
++            raise ValueError("ranks must be cells × genes matching the plan")
++        output = np.zeros((ranks.shape[0], self.present.size))
++        if not self.present.size:
++            return output
++        requested = str(backend).lower()
++        if requested not in {"auto", "numba", "numpy"}:
++            raise ValueError("backend must be auto, numba, or numpy")
++        if requested == "numba" and not _HAS_NUMBA:
++            raise RuntimeError("backend='numba' requested but Numba is unavailable")
++        if requested == "numba" or (requested == "auto" and _HAS_NUMBA):
++            _bind_numba_threads()
++            _auc_ragged_kernel(np.ascontiguousarray(ranks, dtype=np.float64),
++                               self.indices, self.weights, self.offsets,
++                               float(self.cutoff), self.denominator, output)
++        elif self.indices.size:
++            if cell_chunk is None:
++                cell_chunk = max(1, min(ranks.shape[0], 8_000_000 // self.indices.size))
++            cell_chunk = max(1, int(cell_chunk))
++            starts = list(range(0, ranks.shape[0], cell_chunk))
++            workers = aucell_thread_count() if n_jobs is None else max(1, int(n_jobs))
++            workers = max(1, min(workers, len(starts)))
++            good = self.denominator[self.nonempty] > 0
++
++            def tile(start):
++                stop = min(start + cell_chunk, ranks.shape[0])
++                contribution = ranks[start:stop, self.indices].astype(np.float64)
++                np.subtract(self.cutoff, contribution, out=contribution)
++                np.maximum(contribution, 0, out=contribution)
++                contribution *= self.weights
++                totals = np.add.reduceat(contribution, self.offsets[self.nonempty], axis=1)
++                output[start:stop, self.nonempty[good]] = totals[:, good] / self.denominator[self.nonempty[good]]
++
++            if workers == 1:
++                for start in starts:
++                    tile(start)
++            else:
++                with ThreadPoolExecutor(max_workers=workers) as pool:
++                    list(pool.map(tile, starts))
++        return _apply_min_overlap(output, self.present, self.n_signature_genes, self.min_overlap)
+ 
+ 
+ def aucell_from_ranks(
+@@ -293,50 +294,18 @@ def aucell_from_ranks(
+     ----------
+     backend
+         ``auto`` picks Numba when installed, else chunked NumPy.
+-        ``numba`` requires Numba. ``numpy`` forces the chunked gather path.
++        ``numba`` requires Numba. ``numpy`` forces the chunked actual-length reduction path.
+     cell_chunk
+         Only for the NumPy backend: cells per tile. ``None`` chooses a
+-        tile that keeps the gather workspace near 64 MiB.
++        tile that keeps the contribution workspace near 64 MiB.
+     """
+     ranks = np.asarray(ranks)
+     if ranks.ndim != 2:
+         raise ValueError("ranks must be cells × genes")
+-    n_cells, n_genes = ranks.shape
+-    cutoff = derive_rank_cutoff(auc_threshold, n_genes)
+-    idx, wgt, n_present = _pad_regulons(gene_indices, weights, n_genes)
+-    n_reg = idx.shape[0]
+-    if n_reg == 0:
+-        return np.zeros((n_cells, 0), dtype=np.float64)
+-
+-    requested = str(backend).lower()
+-    if requested not in {"auto", "numba", "numpy"}:
+-        raise ValueError("backend must be auto, numba, or numpy")
+-    use_numba = requested == "numba" or (requested == "auto" and _HAS_NUMBA)
+-    if requested == "numba" and not _HAS_NUMBA:
+-        raise RuntimeError("backend='numba' requested but Numba is unavailable")
+-
+-    if use_numba:
+-        _bind_numba_threads()
+-        denom = (float(cutoff) + 1.0) * wgt.sum(axis=1)
+-        auc = np.zeros((n_cells, n_reg), dtype=np.float64)
+-        _auc_fused_kernel(
+-            np.ascontiguousarray(ranks, dtype=np.float64),
+-            np.ascontiguousarray(idx, dtype=np.int64),
+-            np.ascontiguousarray(wgt, dtype=np.float64),
+-            float(cutoff),
+-            np.ascontiguousarray(denom, dtype=np.float64),
+-            auc,
+-        )
+-    else:
+-        auc = _auc_numpy_chunked(
+-            ranks,
+-            idx,
+-            wgt,
+-            float(cutoff),
+-            cell_chunk=cell_chunk,
+-            n_jobs=n_jobs,
+-        )
+-    return _apply_min_overlap(auc, n_present, n_signature_genes, min_overlap)
++    plan = AUCellPlan(gene_indices, ranks.shape[1], weights,
++                      auc_threshold=auc_threshold, n_signature_genes=n_signature_genes,
++                      min_overlap=min_overlap)
++    return plan.score(ranks, backend=backend, cell_chunk=cell_chunk, n_jobs=n_jobs)
+ 
+ 
+ def aucell(
+diff --git a/AddModuleScore-Fast/README.md b/AddModuleScore-Fast/README.md
+index 220578f..f5ef082 100644
+--- a/AddModuleScore-Fast/README.md
++++ b/AddModuleScore-Fast/README.md
+@@ -1,5 +1,13 @@
+ # AddModuleScore-Fast
+ 
++`prepare_module_score(expression, features, ...)` returns a `ModuleScorePlan`.
++It builds each bin's candidate pool once and preserves the previous sequence
++of per-feature NumPy random draws. The plan exposes `controls` for inspection
++and scores cell blocks through `plan.score(expression_block)` without drawing
++again. A SciPy sparse membership matrix evaluates feature/control sums in one
++batch; original member multiplicities and sampled-control deduplication are
++preserved. Floating-point summation order can change by a few last bits.
++
+ Seurat ``AddModuleScore`` / Tirosh 2016 gene-module scores. Kernel
+ only: not Seurat S4 or ggplot2.
+ 
+diff --git a/AddModuleScore-Fast/pyproject.toml b/AddModuleScore-Fast/pyproject.toml
+index a2a6439..1a9a9f9 100644
+--- a/AddModuleScore-Fast/pyproject.toml
++++ b/AddModuleScore-Fast/pyproject.toml
+@@ -10,7 +10,7 @@ readme = "README.md"
+ requires-python = ">=3.10"
+ license = "BSD-3-Clause"
+ authors = [{name = "Zyeeee"}]
+-dependencies = ["numpy>=1.23"]
++dependencies = ["numpy>=1.23", "scipy>=1.10"]
+ 
+ [project.optional-dependencies]
+ test = ["pytest>=8"]
+diff --git a/AddModuleScore-Fast/src/addmodulescorefast/__init__.py b/AddModuleScore-Fast/src/addmodulescorefast/__init__.py
+index 8af6fb7..95b02d7 100644
+--- a/AddModuleScore-Fast/src/addmodulescorefast/__init__.py
++++ b/AddModuleScore-Fast/src/addmodulescorefast/__init__.py
+@@ -1,6 +1,8 @@
+ """AddModuleScore-Fast: Seurat / Tirosh module scores, operators A–D."""
+ 
+ from .score import (
++    ModuleScorePlan,
++    prepare_module_score,
+     add_module_score,
+     cut_number,
+     module_score_from_indices,
+@@ -8,6 +10,8 @@ from .score import (
+ )
+ 
+ __all__ = [
++    "ModuleScorePlan",
++    "prepare_module_score",
+     "add_module_score",
+     "cut_number",
+     "module_score_from_indices",
+diff --git a/AddModuleScore-Fast/src/addmodulescorefast/score.py b/AddModuleScore-Fast/src/addmodulescorefast/score.py
+index 9e6c184..3ed9d72 100644
+--- a/AddModuleScore-Fast/src/addmodulescorefast/score.py
++++ b/AddModuleScore-Fast/src/addmodulescorefast/score.py
+@@ -16,6 +16,7 @@ across gene sets; **C** no extra copies of the expression matrix.
+ from __future__ import annotations
+ 
+ import numpy as np
++from scipy import sparse
+ 
+ 
+ def cut_number(x: np.ndarray, nbin: int) -> np.ndarray:
+@@ -41,6 +42,7 @@ def sample_control_genes(
+     *,
+     ctrl: int,
+     rng: np.random.Generator,
++    bin_pools=None,
+ ) -> np.ndarray:
+     """Seurat per-feature same-bin ``sample``, then ``unique``."""
+     ctrl = int(ctrl)
+@@ -49,7 +51,8 @@ def sample_control_genes(
+     feature_index = np.asarray(feature_index, dtype=np.intp)
+     drawn: list[np.ndarray] = []
+     for g in feature_index:
+-        pool = np.flatnonzero(bins == bins[int(g)])
++        pool = (np.flatnonzero(bins == bins[int(g)]) if bin_pools is None
++                else bin_pools[int(bins[int(g)])])
+         if pool.size < ctrl:
+             raise ValueError(
+                 f"bin of gene {int(g)} has {pool.size} genes; ctrl={ctrl}"
+@@ -77,7 +80,43 @@ def module_score_from_indices(
+     return feat - expression[:, control_index].mean(axis=1)
+ 
+ 
+-def add_module_score(
++class ModuleScorePlan:
++    """Fixed feature/control memberships; reuse without resampling controls.
++
++    Feature duplicates and explicitly supplied control duplicates keep their
++    multiplicities. Sampled controls have already been made unique. Positive
++    feature/control sums are evaluated separately before subtracting means.
++    """
++
++    def __init__(self, n_genes, features, controls, bins):
++        self.n_genes = int(n_genes)
++        self.features = tuple(np.asarray(x, dtype=np.intp).copy() for x in features)
++        self.controls = tuple(np.asarray(x, dtype=np.intp).copy() for x in controls)
++        self.bins = np.asarray(bins).copy()
++        nsets = len(features)
++        rows, cols, denominators = [], [], []
++        for column, indices in enumerate((*self.features, *self.controls)):
++            if column < nsets and not indices.size:
++                raise ValueError("empty feature set")
++            if np.any((indices < -self.n_genes) | (indices >= self.n_genes)):
++                raise IndexError("gene index out of range")
++            rows.extend((indices % self.n_genes).tolist())
++            cols.extend([column] * indices.size)
++            denominators.append(max(1, indices.size))
++        self.memberships = sparse.csr_matrix(
++            (np.ones(len(rows)), (rows, cols)), shape=(self.n_genes, 2 * nsets))
++        self.denominators = np.asarray(denominators, dtype=np.float64)
++
++    def score(self, expression):
++        expression = np.asarray(expression, dtype=np.float64)
++        if expression.ndim != 2 or expression.shape[1] != self.n_genes:
++            raise ValueError("expression must be cells × genes matching the plan")
++        means = (expression @ self.memberships) / self.denominators
++        nsets = len(self.features)
++        return means[:, :nsets] - means[:, nsets:]
++
++
++def prepare_module_score(
+     expression: np.ndarray,
+     features,
+     *,
+@@ -86,11 +125,11 @@ def add_module_score(
+     seed: int = 1,
+     control_indices=None,
+     gene_means=None,
+-) -> np.ndarray:
+-    """Seurat AddModuleScore on a **cells × genes** matrix.
++) -> ModuleScorePlan:
++    """Prepare shared bins, one pool per bin and fixed scoring memberships.
+ 
+     ``features`` is a sequence of integer gene-index arrays. Returns
+-    ``(n_cells, n_sets)``.
++    a reusable ModuleScorePlan, with the selected controls available for audit.
+ 
+     Pass ``control_indices`` (one array per set) to skip sampling and
+     evaluate the exact mean-difference Φ on a given control set. NumPy
+@@ -121,11 +160,26 @@ def add_module_score(
+     bins = np.empty(n_genes, dtype=np.intp)
+     bins[order] = ordered_bins
+ 
+-    scores = np.empty((n_cells, len(sets)), dtype=np.float64)
++    pools = ({int(label): np.flatnonzero(bins == label) for label in np.unique(bins)}
++             if control_indices is None else None)
++    controls = []
+     for j, feat in enumerate(sets):
+         if control_indices is None:
+-            ctrl_idx = sample_control_genes(feat, bins, ctrl=ctrl, rng=rng)
++            ctrl_idx = sample_control_genes(feat, bins, ctrl=ctrl, rng=rng, bin_pools=pools)
+         else:
+             ctrl_idx = np.asarray(control_indices[j], dtype=np.intp)
+-        scores[:, j] = module_score_from_indices(expression, feat, ctrl_idx)
+-    return scores
++        controls.append(ctrl_idx)
++    return ModuleScorePlan(n_genes, sets, controls, bins)
++
++
++def add_module_score(expression, features, *, nbin=24, ctrl=100, seed=1,
++                     control_indices=None, gene_means=None) -> np.ndarray:
++    """Seurat mean differences with unchanged NumPy sampling semantics.
++
++    Preparation and all score evaluation are included in this convenience
++    call. Use prepare_module_score to reuse fixed controls across cell blocks.
++    """
++    plan = prepare_module_score(expression, features, nbin=nbin, ctrl=ctrl,
++                                seed=seed, control_indices=control_indices,
++                                gene_means=gene_means)
++    return plan.score(expression)
+diff --git a/CSOmap-Fast/R/RcppExports.R b/CSOmap-Fast/R/RcppExports.R
+index f67f050..e581faf 100644
+--- a/CSOmap-Fast/R/RcppExports.R
++++ b/CSOmap-Fast/R/RcppExports.R
+@@ -31,6 +31,10 @@ denoise_affinity_rows <- function(A, denoise) {
+     .Call(`_CSOmapR_denoise_affinity_rows`, A, denoise)
+ }
+ 
++finish_affinity_owned <- function(A, denoise, eps) {
++    .Call(`_CSOmapR_finish_affinity_owned`, A, denoise, eps)
++}
++
+ #' Calculate d using Rcpp
+ #' 
+ #' @param ydata a matrix of coordinates
+diff --git a/CSOmap-Fast/R/utils.R b/CSOmap-Fast/R/utils.R
+index 4198778..6a84971 100644
+--- a/CSOmap-Fast/R/utils.R
++++ b/CSOmap-Fast/R/utils.R
+@@ -347,6 +347,12 @@ getAffinityMat = function(TPM,
+ 
+   if(verbose) loginfo("Denoising ...")
+   denoise <- as.integer(denoise)
++  if (exists("finish_affinity_owned", mode = "function")) {
++    # affinityMat is owned by this call: it was just created by %*% above.
++    # Its input expression and LR data remain untouched. Avoid cloning,
++    # transposing and dividing several separate cells x cells matrices.
++    return(finish_affinity_owned(affinityMat, denoise, eps))
++  }
+   if (exists("denoise_affinity_rows", mode = "function")) {
+     affinityMat <- denoise_affinity_rows(affinityMat, denoise)
+   } else {
+@@ -619,4 +625,4 @@ plot3D = function(plt_tbl,
+     )
+   }
+   invisible(fig_density)
+-}
+\ No newline at end of file
++}
+diff --git a/CSOmap-Fast/README.md b/CSOmap-Fast/README.md
+index cec9412..6614106 100644
+--- a/CSOmap-Fast/README.md
++++ b/CSOmap-Fast/README.md
+@@ -57,3 +57,22 @@ coords_res <- runExactTSNE_R(X = affinityMat, no_dims = 3, max_iter = 800,
+ Also: `CSOMAP_FUSED_KERNEL=1` (default).
+ 
+ Cite Ren et al., Cell Research (2020). Deep dive: `OPTIMIZATION_REPORT.md`.
++
++## Affinity memory reuse on the fixed 800-cell slice
++
++`getAffinityMat` now finishes its freshly created product in place: row
++denoising, pairwise symmetrization, the epsilon floor and normalization share
++one owned matrix. The caller's expression and LR table are not modified.
++The public `denoise_affinity_rows` still returns a separate matrix. The new
++owned helper is internal and must not be used on caller-owned arrays.
++
++This avoids several temporary cells × cells R arrays while retaining the
++dense output and the original row-threshold tie rule. It does not remove the
++quadratic affinity storage requirement. R's own `sum` is retained so changing
++the normalization accumulation does not introduce a new numerical difference.
++
++See [the second-round validation](../第二轮优化验证.md) for the unchanged
++800 cells, real LR pairs, allocation measurements and exact output comparison.
++The input for this numerical comparison is CPM, since gene-length-adjusted
++TPM and physical tissue coordinates are unavailable; this is not a validation
++of spatial reconstruction or a claim of a faster converged embedding.
+diff --git a/CSOmap-Fast/src/RcppExports.cpp b/CSOmap-Fast/src/RcppExports.cpp
+index f37a666..d78471d 100644
+--- a/CSOmap-Fast/src/RcppExports.cpp
++++ b/CSOmap-Fast/src/RcppExports.cpp
+@@ -72,6 +72,19 @@ BEGIN_RCPP
+     return rcpp_result_gen;
+ END_RCPP
+ }
++// finish_affinity_owned
++NumericMatrix finish_affinity_owned(NumericMatrix A, int denoise, double eps);
++RcppExport SEXP _CSOmapR_finish_affinity_owned(SEXP ASEXP, SEXP denoiseSEXP, SEXP epsSEXP) {
++BEGIN_RCPP
++    Rcpp::RObject rcpp_result_gen;
++    Rcpp::RNGScope rcpp_rngScope_gen;
++    Rcpp::traits::input_parameter< NumericMatrix >::type A(ASEXP);
++    Rcpp::traits::input_parameter< int >::type denoise(denoiseSEXP);
++    Rcpp::traits::input_parameter< double >::type eps(epsSEXP);
++    rcpp_result_gen = Rcpp::wrap(finish_affinity_owned(A, denoise, eps));
++    return rcpp_result_gen;
++END_RCPP
++}
+ // calc_d_rcpp
+ Eigen::MatrixXd calc_d_rcpp(Eigen::MatrixXd ydata);
+ RcppExport SEXP _CSOmapR_calc_d_rcpp(SEXP ydataSEXP) {
+@@ -102,6 +115,7 @@ static const R_CallMethodDef CallEntries[] = {
+     {"_CSOmapR_cuda_device_info", (DL_FUNC) &_CSOmapR_cuda_device_info, 0},
+     {"_CSOmapR_runExactTSNE_wrapper", (DL_FUNC) &_CSOmapR_runExactTSNE_wrapper, 19},
+     {"_CSOmapR_denoise_affinity_rows", (DL_FUNC) &_CSOmapR_denoise_affinity_rows, 2},
++    {"_CSOmapR_finish_affinity_owned", (DL_FUNC) &_CSOmapR_finish_affinity_owned, 3},
+     {"_CSOmapR_calc_d_rcpp", (DL_FUNC) &_CSOmapR_calc_d_rcpp, 1},
+     {"_CSOmapR_update_grads_rcpp", (DL_FUNC) &_CSOmapR_update_grads_rcpp, 3},
+     {NULL, NULL, 0}
+diff --git a/CSOmap-Fast/src/Rmytsne.cpp b/CSOmap-Fast/src/Rmytsne.cpp
+index d40ccef..c7b935a 100644
+--- a/CSOmap-Fast/src/Rmytsne.cpp
++++ b/CSOmap-Fast/src/Rmytsne.cpp
+@@ -202,21 +202,12 @@ Rcpp::List runExactTSNE_wrapper(
+ }
+ 
+ 
+-//' Row-wise top-k denoise for affinity matrix (exact ties semantics).
+-//' For each row, cutoff = k-th largest value; entries <= cutoff are set to 0.
+-//'
+-//' @param A numeric matrix
+-//' @param denoise integer k (1-based like R sort index)
+-//' @export
+-// [[Rcpp::export]]
+-NumericMatrix denoise_affinity_rows(NumericMatrix A, int denoise) {
+-    const int N = A.nrow();
+-    const int M = A.ncol();
++static void denoise_affinity_inplace(NumericMatrix& out, int denoise) {
++    const int N = out.nrow();
++    const int M = out.ncol();
+     if (denoise < 1) stop("denoise must be >= 1");
+     if (denoise > M) stop("denoise (%d) exceeds ncol (%d)", denoise, M);
+ 
+-    NumericMatrix out = clone(A);
+-
+ #ifdef _OPENMP
+ #pragma omp parallel
+     {
+@@ -243,5 +234,43 @@ NumericMatrix denoise_affinity_rows(NumericMatrix A, int denoise) {
+         }
+     }
+ #endif
++}
++
++//' Row-wise top-k denoise for affinity matrix (exact ties semantics).
++//' For each row, cutoff = k-th largest value; entries <= cutoff are set to 0.
++//'
++//' @param A numeric matrix
++//' @param denoise integer k (1-based like R sort index)
++//' @export
++// [[Rcpp::export]]
++NumericMatrix denoise_affinity_rows(NumericMatrix A, int denoise) {
++    NumericMatrix out = clone(A);
++    denoise_affinity_inplace(out, denoise);
+     return out;
+ }
++
++// Internal ownership-taking continuation. getAffinityMat calls this only on
++// its newly allocated matrix product, never on the user's expression/prior.
++// Keep the public denoising function above non-mutating.
++// [[Rcpp::export]]
++NumericMatrix finish_affinity_owned(NumericMatrix A, int denoise, double eps) {
++    const int n = A.nrow();
++    if (n != A.ncol()) stop("affinity must be square");
++    denoise_affinity_inplace(A, denoise);
++    // Read both directed entries before replacing either. The arithmetic
++    // order is the original R 0.5 * (A + t(A)), including the diagonal.
++    for (int j = 0; j < n; ++j) {
++        for (int i = 0; i <= j; ++i) {
++            double value = 0.5 * (A(i, j) + A(j, i));
++            if (value < eps) value = eps;
++            A(i, j) = value;
++            A(j, i) = value;
++        }
++    }
++    // Use R's exact accumulation convention, rather than replacing sum(P)
++    // with a differently ordered or differently extended C++ reduction.
++    Function base_sum = Environment::base_env()["sum"];
++    const double total = as<double>(base_sum(A));
++    for (R_xlen_t index = 0; index < A.size(); ++index) A[index] /= total;
++    return A;
++}
+diff --git a/CellOracle-Fast/README.md b/CellOracle-Fast/README.md
+index bcd0d5a..227fab4 100644
+--- a/CellOracle-Fast/README.md
++++ b/CellOracle-Fast/README.md
+@@ -66,4 +66,57 @@ calling `BaggingRegressor` once per target. `bagging_ridge_cpu` remains the
+ sklearn reference. CPU experiment commands and validation limits are in
+ [实验计划.md](实验计划.md).
+ 
++### Reusing CPU work across targets
++
++`fit_genes_fast` now reuses an expression slice when targets in the active
++batch have exactly the same ordered predictor and state columns. The
++expression source and cell order are fixed for that batch. Targets with
++different columns or column order remain separate, even if their matrices
++have the same size. Duplicate column names retain the existing
++pandas/sklearn handling. Returned target order is unchanged.
++
++Within a shared group, one Cholesky factor per bag solves all target
++right-hand sides through triangular solves, without refactoring that factor
++for every target. The one-predictor case uses two scalar divisions per
++right-hand side. Singular cases retain the previous least-squares fallback.
++The adapter also reuses its local sampling-index cache on CPU: identical
++sample, predictor and bag counts reuse the exact `random_state=123` draws.
++This cache is released at the end of the fit and retains index arrays while
++active. Direct `bagging_ridge_cpu_many` callers may provide `schedule_cache`;
++an explicit `schedule` takes precedence.
++
++The reproducible 800-cell comparison against snapshot `adb0d82` is
++[`benchmark_celloracle.py`](../CellWorkflow/benchmarks/round2/benchmark_celloracle.py).
++It uses the existing DoRothEA human A/B/C prior to form real TF-target
++inputs. This prior is not a lung-specific chromatin-derived CellOracle
++network. Both implementations receive the same targets, expression,
++scaling, bagging draws and ridge penalty. Small floating-point changes
++from the solve/matrix-product order are checked against both the saved
++baseline outputs and the sklearn reference in unit tests.
++
++On this slice, the retained prior has 460 edges, 32 TFs and 274 target
++genes. Three fresh single-thread processes per implementation, with 200 bags
++and 32 targets per batch, produced:
++
++| Complete adapter | Median seconds | Median process peak RSS |
++|---|---:|---:|
++| Snapshot `adb0d82` | 0.933699 | 302.81 MiB |
++| Current implementation | 0.647605 | 308.88 MiB |
++
++This is **1.44× faster**, with **2.0% higher process peak memory**. The
++index cache and target buffers trade memory for speed; this result is not a
++memory-reduction claim. Measured schedule generation fell from 41 to 9,
++Cholesky factorizations from 54,800 to 39,600, and general linear systems
++from 109,600 to 61,600. All 824 saved arrays passed comparison, including
++target/column order and missing-bag positions. Maximum coefficient and
++summary-statistic errors were `1.53e-15` and `6.54e-13` respectively.
++
++The first attempt, before reusing CPU sampling indices and replacing the
++shared response reduction with a matrix product, was **4% slower**; its
++[measurement](../CellWorkflow/benchmarks/round2/results/celloracle_attempt1.json)
++is retained alongside the [final results](../CellWorkflow/benchmarks/round2/results/celloracle.json).
++These observations cover this small CPU workload, not other scales or GPUs.
++The package's current tests report 35 passed and 5 skipped because CUDA
++was unavailable.
++
+ Cite Kamimoto et al., Nature (2023). Deep dive: `OPTIMIZATION_REPORT.md`.
+diff --git a/CellOracle-Fast/src/celloraclefast/adapter.py b/CellOracle-Fast/src/celloraclefast/adapter.py
+index eba1621..c455116 100644
+--- a/CellOracle-Fast/src/celloraclefast/adapter.py
++++ b/CellOracle-Fast/src/celloraclefast/adapter.py
+@@ -128,7 +128,25 @@ def fit_genes_fast(
+     saved_coefficients = {}
+ 
+     def fit_batch(batch):
+-        matrices = [np.asarray(frame[r["reg_all"]].values) for r in batch]
++        # One expression source and row order are fixed for this batch.
++        # Reuse only exactly equal *ordered* predictor/state column lists:
++        # changing column order would change the bagging feature draws.
++        # Duplicate column names keep the original pandas/sklearn path.
++        designs = {}
++        matrices = []
++        unique_frame_columns = frame.columns.is_unique
++        for record in batch:
++            columns = record["reg_all"]
++            key = tuple(columns)
++            can_share = unique_frame_columns and len(set(columns)) == len(columns)
++            if not can_share:
++                matrix = np.asarray(frame[columns].values)
++            else:
++                matrix = designs.get(key)
++                if matrix is None:
++                    matrix = np.ascontiguousarray(frame[columns].values)
++                    designs[key] = matrix
++            matrices.append(matrix)
+         responses = [np.asarray(net.gem[r["target"]].values) for r in batch]
+         results = {}
+         gpu_buckets: dict[tuple[int, int, str], list[int]] = {}
+@@ -149,6 +167,7 @@ def fit_genes_fast(
+                 [matrices[i] for i in indices], [responses[i] for i in indices],
+                 feature_names=[batch[i]["reg_all"] for i in indices],
+                 n_estimators=int(bagging_number), alpha=alpha, n_jobs=n_jobs,
++                schedule_cache=schedule_cache,
+             )
+ 
+         cpu_count = len(cpu_indices)
+diff --git a/CellOracle-Fast/src/celloraclefast/core.py b/CellOracle-Fast/src/celloraclefast/core.py
+index 5d7469f..bef9ab8 100644
+--- a/CellOracle-Fast/src/celloraclefast/core.py
++++ b/CellOracle-Fast/src/celloraclefast/core.py
+@@ -10,6 +10,7 @@ from typing import Literal
+ 
+ import numpy as np
+ import pandas as pd
++from scipy.linalg import cho_solve
+ from scipy.special import stdtr
+ from sklearn.ensemble import BaggingRegressor
+ from sklearn.linear_model import Ridge
+@@ -309,14 +310,25 @@ def bagging_ridge_cpu_batched(
+     return _frame_from_schedule(coefficients, names, schedule)
+ 
+ 
+-def _shared_design_indices(matrices: Sequence[np.ndarray]) -> list[int] | None:
+-    """Return indices if every design matrix is the same object, else None."""
+-    if not matrices:
+-        return None
+-    first = matrices[0]
+-    if all(item is first for item in matrices):
+-        return list(range(len(matrices)))
+-    return None
++def _solve_shared_cholesky(factor: np.ndarray, rhs: np.ndarray) -> np.ndarray:
++    """Solve each bag once with all its target right-hand sides.
++
++    ``rhs`` is bags × predictors × targets. ``cho_solve`` uses the existing
++    triangular factor (LAPACK POTRS); a general ``np.linalg.solve`` would
++    factor it again for every target. SciPy's per-bag call also works with
++    the supported SciPy versions that predate batched ``cho_solve``.
++    """
++    if factor.shape[1] == 1:
++        # Common for targets with a single known regulator. Two divisions
++        # are the same forward/back substitutions without per-bag dispatch.
++        diagonal = factor[:, 0, 0][:, None, None]
++        return (rhs / diagonal) / diagonal
++    coefficients = np.empty_like(rhs)
++    for bag in range(factor.shape[0]):
++        coefficients[bag] = cho_solve(
++            (factor[bag], True), rhs[bag], check_finite=False,
++        )
++    return coefficients
+ 
+ 
+ def _cpu_shared_X_many(
+@@ -358,29 +370,29 @@ def _cpu_shared_X_many(
+             factor = None
+         for tgt_start in range(0, n_targets, tgt_batch):
+             tgt_stop = min(tgt_start + tgt_batch, n_targets)
+-            y_boot = Y[tgt_start:tgt_stop][:, samples]
+-            y_c = y_boot - y_boot.mean(axis=2, keepdims=True)
+-            rhs = np.einsum("bnk,tbn->tbk", X_c, y_c, optimize=True)[..., None]
++            # Advanced indexing stores the target axis contiguously. Expose
++            # bags × cells × targets directly and form all right-hand sides
++            # with the same batched matrix product as the single-target path.
++            y_boot = Y[tgt_start:tgt_stop][:, samples].transpose(1, 2, 0)
++            y_c = y_boot - y_boot.mean(axis=1, keepdims=True)
++            rhs = np.matmul(np.swapaxes(X_c, -1, -2), y_c)
+             if factor is None:
+                 coef = np.empty(
+                     (tgt_stop - tgt_start, bag_stop - bag_start, n_features),
+                     dtype=X.dtype,
+                 )
+                 for t in range(tgt_stop - tgt_start):
+-                    coef[t] = _lstsq_ridge_batch(X_c, y_c[t])
++                    coef[t] = _lstsq_ridge_batch(X_c, y_c[:, :, t])
+             else:
+                 try:
+-                    z = np.linalg.solve(factor[None, ...], rhs)
+-                    coef = np.linalg.solve(
+-                        np.swapaxes(factor, -1, -2)[None, ...], z
+-                    ).squeeze(-1)
++                    coef = _solve_shared_cholesky(factor, rhs).transpose(2, 0, 1)
+                 except np.linalg.LinAlgError:
+                     coef = np.empty(
+                         (tgt_stop - tgt_start, bag_stop - bag_start, n_features),
+                         dtype=X.dtype,
+                     )
+                     for t in range(tgt_stop - tgt_start):
+-                        coef[t] = _lstsq_ridge_batch(X_c, y_c[t])
++                        coef[t] = _lstsq_ridge_batch(X_c, y_c[:, :, t])
+             t_idx = np.arange(tgt_start, tgt_stop)[:, None, None]
+             b_idx = np.arange(bag_start, bag_stop)[None, :, None]
+             output[t_idx, b_idx, features[None, :, :]] = coef
+@@ -402,16 +414,22 @@ def bagging_ridge_cpu_many(
+     solver: str = "auto",
+     target_batch_size: int = 32,
+     schedule: BaggingSchedule | None = None,
++    schedule_cache: dict[tuple[int, int, int], BaggingSchedule] | None = None,
+ ) -> list[pd.DataFrame]:
+     """Fit independent targets on CPU with the CellOracle bagging-ridge estimator.
+ 
+     Unique-name, ``solver='auto'/'cholesky'`` targets use batched Gram +
+     Cholesky (operator A), the same sufficient graph as the GPU path. When
+-    every design matrix is the same object, the bootstrap design, Gram and
+-    Cholesky factor are computed once and reused across targets (operator D).
++    targets refer to the same design matrix object, the bootstrap design,
++    Gram and Cholesky factor are computed once for that subgroup and reused
++    across targets (operator D). Each bag solves all target right-hand sides
++    using its existing triangular factor.
+     Duplicate feature names and non-Cholesky solvers keep the sklearn
+     reference path. ``n_jobs`` threads over *distinct-X* targets; a shared-X
+     group uses BLAS on the batched bags.
++    ``schedule_cache`` optionally reuses the unchanged random-state-123
++    sample/feature indices across calls with equal sample, feature and bag
++    counts. An explicitly supplied ``schedule`` takes precedence.
+     """
+     if len(X) == 0:
+         return []
+@@ -472,27 +490,40 @@ def bagging_ridge_cpu_many(
+                 int(n_estimators),
+                 n_samples,
+             ):
+-                group_schedule = generate_bagging_schedule(
+-                    n_samples, n_features, int(n_estimators)
++                schedule_key = (n_samples, n_features, int(n_estimators))
++                group_schedule = (
++                    None if schedule_cache is None else schedule_cache.get(schedule_key)
+                 )
+-            matrices = [validated[i][0] for i in indices]
+-            shared = _shared_design_indices(matrices)
+-            if shared is not None:
++                if group_schedule is None:
++                    group_schedule = generate_bagging_schedule(*schedule_key)
++                    if schedule_cache is not None:
++                        schedule_cache[schedule_key] = group_schedule
++            # Equal dimensions select a schedule, not a common design.
++            # Keep independent matrices separate even when their sizes agree.
++            designs: dict[int, list[int]] = {}
++            for index in indices:
++                designs.setdefault(id(validated[index][0]), []).append(index)
++            separate_indices = []
++            for shared in designs.values():
++                if len(shared) == 1:
++                    separate_indices.extend(shared)
++                    continue
+                 frames = _cpu_shared_X_many(
+-                    matrices[0],
+-                    [validated[i][1] for i in indices],
+-                    [validated[i][2] for i in indices],
++                    validated[shared[0]][0],
++                    [validated[i][1] for i in shared],
++                    [validated[i][2] for i in shared],
+                     n_estimators=int(n_estimators),
+                     alpha=float(alpha),
+                     schedule=group_schedule,
+                     target_batch_size=target_batch_size,
+                 )
+-                for index, frame in zip(indices, frames, strict=True):
++                for index, frame in zip(shared, frames, strict=True):
+                     out[index] = frame
++            if not separate_indices:
+                 continue
+ 
+             workers = host_thread_count() if n_jobs in (None, -1) else max(1, int(n_jobs))
+-            workers = min(workers, len(indices), host_thread_count())
++            workers = min(workers, len(separate_indices), host_thread_count())
+ 
+             def _numpy_one(index: int) -> tuple[int, pd.DataFrame]:
+                 Xi, yi, names = validated[index]
+@@ -502,7 +533,7 @@ def bagging_ridge_cpu_many(
+                 return index, _frame_from_schedule(coef, names, group_schedule)
+ 
+             if workers <= 1:
+-                for index in indices:
++                for index in separate_indices:
+                     key, frame = _numpy_one(index)
+                     out[key] = frame
+             else:
+@@ -517,7 +548,7 @@ def bagging_ridge_cpu_many(
+                 )
+                 with ctx:
+                     with ThreadPoolExecutor(max_workers=workers) as pool:
+-                        for key, frame in pool.map(_numpy_one, indices):
++                        for key, frame in pool.map(_numpy_one, separate_indices):
+                             out[key] = frame
+ 
+     missing = [i for i, frame in enumerate(out) if frame is None]
+diff --git a/CellWorkflow/src/cellworkflow/ranking.py b/CellWorkflow/src/cellworkflow/ranking.py
+index b1f25cd..b022bb1 100644
+--- a/CellWorkflow/src/cellworkflow/ranking.py
++++ b/CellWorkflow/src/cellworkflow/ranking.py
+@@ -160,13 +160,17 @@ def run_rank_bundle(expression, gene_sets, area_plan, *, aucell_seed=21,
+     the apparent amount of sorting smaller. Rank blocks are discarded
+     after all consumers have used them.
+     """
+-    from aucellfast import aucell_from_ranks
+-    from gsvafast import ssgsea_from_ranks
++    from aucellfast import AUCellPlan
++    from gsvafast import SSGSEAPlan
+ 
+     _validate_bundle(expression, area_plan, sample_chunk)
+     if sparse.issparse(expression):
+         expression = expression.tocsc(copy=False)
+     ncells = expression.shape[1]
++    auc_plan = AUCellPlan(gene_sets, expression.shape[0], aucell_weights,
++                          auc_threshold=auc_threshold, n_signature_genes=n_signature_genes,
++                          min_overlap=min_overlap)
++    ssgsea_plan = SSGSEAPlan(gene_sets, expression.shape[0])
+     method = area_method
+     if method == "auto":
+         method = "loop" if len(area_plan.targets) > 1000 else "matrix"
+@@ -187,12 +191,10 @@ def run_rank_bundle(expression, gene_sets, area_plan, *, aucell_seed=21,
+         stop = min(start + sample_chunk, ncells)
+         part = _expression_block(expression, start, stop)
+         shared = shared_expression_ranks(part, seed=aucell_seed, work=work)
+-        result["auc"][start:stop] = aucell_from_ranks(
+-            shared.aucell.T, gene_sets, aucell_weights,
+-            auc_threshold=auc_threshold, n_signature_genes=n_signature_genes,
+-            min_overlap=min_overlap, backend=aucell_backend, n_jobs=n_jobs)
+-        result["ssgsea"][:, start:stop] = ssgsea_from_ranks(
+-            shared.average, shared.descending_positions, gene_sets,
++        result["auc"][start:stop] = auc_plan.score(
++            shared.aucell.T, backend=aucell_backend, n_jobs=n_jobs)
++        result["ssgsea"][:, start:stop] = ssgsea_plan.score(
++            shared.average, shared.descending_positions,
+             alpha=alpha, normalize=False)
+         area = area_plan.score_from_ranks(
+             shared.average, block_size=sample_chunk, method=method,
+diff --git a/GSVA-Fast/README.md b/GSVA-Fast/README.md
+index ba5cec2..4b13c90 100644
+--- a/GSVA-Fast/README.md
++++ b/GSVA-Fast/README.md
+@@ -1,5 +1,11 @@
+ # GSVA-Fast
+ 
++`SSGSEAPlan(gene_sets, n_genes)` prepares set membership once for repeated
++rank blocks. `plan.score(average_ranks, descending_positions, ...)` transforms
++each participating gene once per block, reusing it across overlapping sets.
++Set members still follow GSVA's unique, ascending-gene convention; rank tie
++handling and complete-result range normalization are unchanged.
++
+ Exact-equivalent PLAGE / z-score / ssGSEA, matched to [GSVA](https://doi.org/10.1186/1471-2105-14-7) 2.4 — without the `lapply` tax.
+ 
+ ## How we go faster
+diff --git a/GSVA-Fast/src/gsvafast/__init__.py b/GSVA-Fast/src/gsvafast/__init__.py
+index 9ecfa44..aae3ec5 100644
+--- a/GSVA-Fast/src/gsvafast/__init__.py
++++ b/GSVA-Fast/src/gsvafast/__init__.py
+@@ -1,6 +1,7 @@
+ """GSVA-Fast: PLAGE / z-score / ssGSEA matching GSVA 2.4."""
+ 
+ from .gsva import (
++    SSGSEAPlan,
+     col_ranks_integer,
+     gsva_threadpool_workers,
+     plage,
+@@ -14,6 +15,7 @@ from .gsva import (
+ )
+ 
+ __all__ = [
++    "SSGSEAPlan",
+     "col_ranks_integer",
+     "gsva_threadpool_workers",
+     "plage",
+diff --git a/GSVA-Fast/src/gsvafast/gsva.py b/GSVA-Fast/src/gsvafast/gsva.py
+index 436d616..a4f8b24 100644
+--- a/GSVA-Fast/src/gsvafast/gsva.py
++++ b/GSVA-Fast/src/gsvafast/gsva.py
+@@ -258,14 +258,39 @@ def _ssgsea_block(
+     return _ssgsea_rank_block(ranks, pos, sets, alpha)
+ 
+ 
++class SSGSEAPlan:
++    """Prepare unique set members and their shared union once.
++
++    Each rank block transforms a participating gene once, even when that
++    gene belongs to several sets. Reductions retain ascending gene order.
++    """
++
++    def __init__(self, gene_sets, n_genes):
++        self.n_genes = int(n_genes)
++        self.sets = _validate_sets(gene_sets, self.n_genes)
++        self.targets = np.unique(np.concatenate(self.sets))
++        self.members = [np.searchsorted(self.targets, indices) for indices in self.sets]
++        self.max_set_size = max(indices.size for indices in self.sets)
++
++    def __len__(self):
++        return len(self.sets)
++
++    def score(self, average_ranks, descending_positions, *, alpha=.25, normalize=True):
++        return ssgsea_from_ranks(average_ranks, descending_positions, self,
++                                alpha=alpha, normalize=normalize)
++
++
+ def _ssgsea_rank_block(ranks, pos, sets, alpha):
+     n_genes, n_samples = ranks.shape
+-    scores = np.empty((len(sets), n_samples), dtype=np.float64)
+-    for i, indices in enumerate(sets):
++    plan = sets if isinstance(sets, SSGSEAPlan) else SSGSEAPlan(sets, n_genes)
++    scores = np.empty((len(plan), n_samples), dtype=np.float64)
++    weights = np.abs(ranks[plan.targets].astype(np.float64)) ** alpha
++    terms = n_genes - pos[plan.targets]
++    for i, indices in enumerate(plan.members):
+         # Preserve the previous arithmetic and ascending gene-index reduction
+         # order, without expanding all sets to the longest set's length.
+-        w = np.abs(ranks[indices].astype(np.float64, copy=False)) ** alpha
+-        term = n_genes - pos[indices]
++        w = weights[indices]
++        term = terms[indices]
+         step_in = (w * term).sum(axis=0) / np.maximum(w.sum(axis=0), 1e-300)
+         step_out = (n_genes * (n_genes + 1) / 2.0 - term.sum(axis=0)) / (
+             n_genes - float(indices.size)
+@@ -303,8 +328,10 @@ def ssgsea_from_ranks(
+     if (not np.issubdtype(pos.dtype, np.integer) or (pos < 0).any()
+             or (pos >= n_genes).any()):
+         raise ValueError("descending positions must be integers from 0 to n_genes - 1")
+-    sets = _validate_sets(gene_sets, n_genes)
+-    scores = _ssgsea_rank_block(average.astype(np.int64), pos, sets, alpha)
++    plan = gene_sets if isinstance(gene_sets, SSGSEAPlan) else SSGSEAPlan(gene_sets, n_genes)
++    if plan.n_genes != n_genes:
++        raise ValueError("ranks must match the plan's complete gene background")
++    scores = _ssgsea_rank_block(average.astype(np.int64), pos, plan, alpha)
+     if normalize:
+         span = float(scores.max() - scores.min())
+         if span == 0.0 or not np.isfinite(span):
+@@ -338,9 +365,9 @@ def ssgsea(
+     if A.ndim != 2:
+         raise ValueError("X must be genes × samples")
+     n_genes, n_samples = A.shape
+-    sets = _validate_sets(gene_sets, n_genes)
++    sets = SSGSEAPlan(gene_sets, n_genes)
+     chunk = _ssgsea_sample_chunk(
+-        n_genes, n_samples, max(s.size for s in sets), working_memory_mb, sample_chunk
++        n_genes, n_samples, sets.max_set_size, working_memory_mb, sample_chunk
+     )
+     scores = np.empty((len(sets), n_samples), dtype=np.float64)
+     for start in range(0, n_samples, chunk):
+diff --git a/NicheNet-Fast/README.md b/NicheNet-Fast/README.md
+index 346864c..1194806 100644
+--- a/NicheNet-Fast/README.md
++++ b/NicheNet-Fast/README.md
+@@ -54,3 +54,28 @@ ligand_activities <- predict_ligand_activities(..., backend = "auto")
+ ```
+ 
+ Cite Browaeys et al., Nat Methods (2020). 细节见 `OPTIMIZATION_REPORT.md`。
++
++## 固定先验的重复评分
++
++CPU 的 `LigandActivityPlan` 可将同一基因背景、相同配体顺序的排序、并列阈值
++和相关计算准备一次，用于多个响应集合或细胞批次：
++
++```python
++from nichenetfast import LigandActivityPlan
++
++plan = LigandActivityPlan(ligand_target_matrix)  # genes × ligands
++one_response = plan.score_genes(response)        # genes, bool / 0–1
++cell_responses = plan.score_cells(responses)      # cells × genes, 0–1
++```
++
++原 `score_cells`、`score_ligand_matrix` CPU 入口也使用这个准备步骤。默认 AUPR
++保留并列阈值和梯形积分；按配体及最多 64 个细胞处理，避免生成
++cells × genes × ligands 临时数组。`cell_chunk` 可以进一步缩小细胞块。
++数组预算只约束主要累计数组，相关计算和积分仍需要其他二维临时数组，
++不是对整个进程内存的硬性上限。准备对象保存 O(genes × ligands) 的数据，
++换背景或配体切片必须重新准备。
++
++本轮只验证原有 seed-21 的 800 细胞和公开真实先验；测试方法与实测数字见
++[第二轮验证](../第二轮优化验证.md)。历史大规模数字不属于本轮验证，
++CPU 单线程的结果也不外推到 GPU 或多核。R 包原有入口会调用新 CPU 后端，
++显式跨调用复用准备对象的示例目前为 Python API。
+diff --git a/NicheNet-Fast/inst/python/nichenetfast/__init__.py b/NicheNet-Fast/inst/python/nichenetfast/__init__.py
+index 2973a24..e29dad9 100644
+--- a/NicheNet-Fast/inst/python/nichenetfast/__init__.py
++++ b/NicheNet-Fast/inst/python/nichenetfast/__init__.py
+@@ -1,6 +1,7 @@
+ __version__ = "0.2.1"
+ 
+ from .activity import (
++    LigandActivityPlan,
+     binarize_cells_quantile,
+     gpu_available,
+     gpu_device_info,
+@@ -12,6 +13,7 @@ from .activity import (
+ from .ppr import ppr_batch
+ 
+ __all__ = [
++    "LigandActivityPlan",
+     "binarize_cells_quantile",
+     "gpu_available",
+     "gpu_device_info",
+diff --git a/NicheNet-Fast/inst/python/nichenetfast/activity.py b/NicheNet-Fast/inst/python/nichenetfast/activity.py
+index 792b440..dafe125 100644
+--- a/NicheNet-Fast/inst/python/nichenetfast/activity.py
++++ b/NicheNet-Fast/inst/python/nichenetfast/activity.py
+@@ -326,20 +326,7 @@ def score_ligand_matrix(
+     if backend == "gpu":
+         return _score_gpu(x, y_bool)
+ 
+-    ranks = _rankdata_average(x)
+-    auroc = _auroc_from_ranks(ranks, y_bool)
+-    pearson = _pearson_cols(x, y_bool)
+-    if aupr_ties:
+-        aupr = _aupr_cols(x, y_bool)
+-    else:
+-        aupr = _aupr_cols_fast_noties(x, y_bool)
+-    aupr_random = n_pos / float(n)
+-    return {
+-        "auroc": auroc,
+-        "aupr": aupr,
+-        "aupr_corrected": aupr - aupr_random,
+-        "pearson": pearson,
+-    }
++    return LigandActivityPlan(x).score_genes(y_bool, aupr_ties=aupr_ties)
+ 
+ 
+ def _score_gpu(x: np.ndarray, y_bool: np.ndarray) -> dict:
+@@ -489,72 +476,115 @@ def _aupr_cells_preordered(
+     *,
+     collapse_ties: bool,
+     max_elements: int = 1_000_000,
++    cell_chunk: int = 64,
+ ) -> np.ndarray:
+-    """Batch cell AUPR with one shared ligand ordering."""
++    """ROCR AUPR with only cells-in-block × genes temporary arrays.
++
++    A ligand's tied thresholds and ordering are shared by all cells. Never
++    gather the extra ligand dimension into a three-dimensional array.
++    """
+     n_cells, n = y_cells.shape
+     n_ligands = order.shape[1]
+     out = np.empty((n_cells, n_ligands), dtype=np.float64)
+-    workers = host_thread_count()
+-    # 0.2.0 capped the gather at ~8 MiB, which forced one cell per batch on
+-    # the 4000×200 working point. Scale the budget with host cores.
+-    elem_budget = max(int(max_elements), 2_000_000 * max(1, workers))
+-    batch_size = max(1, min(n_cells, elem_budget // max(n * n_ligands, 1)))
++    workers = max(1, ligand_chunk_workers(n_ligands, kind="aupr"))
++    batch_size = max(1, min(64, cell_chunk, n_cells, int(max_elements) // max(n * workers, 1)))
+     all_ends = np.arange(n, dtype=np.int64)
+-    lig_workers = ligand_chunk_workers(n_ligands, kind="aupr")
+-    for start in range(0, n_cells, batch_size):
+-        stop = min(start + batch_size, n_cells)
+-        y_batch = y_cells[start:stop]
+-        n_batch = stop - start
+-        n_pos = y_batch.sum(axis=1)
+-        y_sorted = y_batch[:, order]
+-        true_positive = np.cumsum(y_sorted, axis=1, dtype=np.float64)
+-        if lig_workers <= 1:
+-            for j in range(n_ligands):
++    positives = y_cells.sum(axis=1)
++
++    def _work(span):
++        for j in range(*span):
++            for start in range(0, n_cells, batch_size):
++                stop = min(start + batch_size, n_cells)
++                # Own the gathered block so its cumulative sum can overwrite
++                # it. Integer/bool inputs still need floating point counts.
++                tp = np.asarray(y_cells[start:stop, order[:, j]], dtype=np.float64)
++                np.cumsum(tp, axis=1, out=tp)
+                 ends = ends_by_ligand[j] if collapse_ties else all_ends
+                 out[start:stop, j] = _aupr_one_ligand_batch(
+-                    true_positive[:, :, j], n_pos, ends, n_batch
++                    tp, positives[start:stop], ends, stop - start
+                 )
+-        else:
+-            spans = _ligand_spans(n_ligands, lig_workers)
+-
+-            def _work(span: tuple[int, int]) -> tuple[int, int, np.ndarray]:
+-                a, b = span
+-                local = np.empty((n_batch, b - a), dtype=np.float64)
+-                for j in range(a, b):
+-                    ends = ends_by_ligand[j] if collapse_ties else all_ends
+-                    local[:, j - a] = _aupr_one_ligand_batch(
+-                        true_positive[:, :, j], n_pos, ends, n_batch
+-                    )
+-                return a, b, local
+-
+-            with ThreadPoolExecutor(max_workers=len(spans)) as pool:
+-                for a, b, chunk in pool.map(_work, spans):
+-                    out[start:stop, a:b] = chunk
+-        out[start:stop][n_pos == 0] = np.nan
++    if workers <= 1:
++        _work((0, n_ligands))
++    else:
++        with ThreadPoolExecutor(max_workers=workers) as pool:
++            list(pool.map(_work, _ligand_spans(n_ligands, workers)))
++    out[positives == 0] = np.nan
+     return out
+ 
+ 
++class LigandActivityPlan:
++    """Prepare one fixed genes × ligands prior for multiple response sets.
++
++    The gene background and ligand order must remain identical for all calls.
++    Prepared arrays own the information they need; the original prior can be
++    released or edited afterwards without changing this plan. This CPU entry
++    point preserves ROCR's tied-threshold trapezoidal definition by default.
++    """
++
++    def __init__(self, x):
++        x = np.asarray(x, dtype=np.float64)
++        if x.ndim != 2 or x.shape[0] == 0:
++            raise ValueError("prior must be a nonempty genes × ligands matrix")
++        self.order, self.ranks, self.ends = _descending_order_ranks_and_ends(x)
++        # The historical single-response API uses scipy.rankdata, which
++        # propagates NaN columns. Its no-SciPy fallback has its own ordering.
++        # Preserve that boundary without changing the old score_cells path.
++        self.nan_columns = np.isnan(x).any(axis=0)
++        self.nan_gene_ranks = (_rankdata_average(x[:, self.nan_columns])
++                               if self.nan_columns.any() else None)
++        self.centered = x - x.mean(axis=0, keepdims=True)
++        self.norms = np.sqrt((self.centered * self.centered).sum(axis=0))
++        self.n_genes = x.shape[0]
++
++    def score_genes(self, y, *, aupr_ties=True):
++        """One binary response set; return ligand vectors including corrected AUPR."""
++        labels = np.asarray(y, dtype=bool)
++        if labels.shape != (self.n_genes,):
++            raise ValueError("response must follow the prior gene rows")
++        n_pos = int(labels.sum())
++        if n_pos == 0 or n_pos == self.n_genes:
++            raise ValueError("all genes have same response")
++        auroc = _auroc_from_ranks(self.ranks, labels)
++        if self.nan_gene_ranks is not None:
++            auroc[self.nan_columns] = _auroc_from_ranks(self.nan_gene_ranks, labels)
++        yc = labels.astype(np.float64) - labels.mean()
++        denom_y = np.sqrt(np.dot(yc, yc))
++        with np.errstate(divide="ignore", invalid="ignore"):
++            pearson = (self.centered.T @ yc) / (self.norms * denom_y)
++        aupr = _aupr_cells_preordered(
++            labels[None], self.order, self.ends, collapse_ties=aupr_ties)[0]
++        return {"auroc": auroc, "aupr": aupr,
++                "aupr_corrected": aupr - n_pos / float(self.n_genes), "pearson": pearson}
++
++    def score_cells(self, y_cells, *, aupr_ties=True, cell_chunk=64):
++        """Score cells/groups against the same prior; do not sort or center it again."""
++        labels = np.asarray(y_cells, dtype=np.float64)
++        if labels.ndim != 2 or labels.shape[1] != self.n_genes:
++            raise ValueError("responses must be cells × genes in prior row order")
++        if not isinstance(cell_chunk, (int, np.integer)) or cell_chunk < 1:
++            raise ValueError("cell_chunk must be a positive integer")
++        shape = (labels.shape[0], self.ranks.shape[1])
++        auroc, pearson = np.empty(shape), np.empty(shape)
++        for start in range(0, labels.shape[0], cell_chunk):
++            stop = min(start + cell_chunk, labels.shape[0])
++            block = labels[start:stop]
++            n_pos = block.sum(axis=1, keepdims=True)
++            n_neg = self.n_genes - n_pos
++            sum_pos = block @ self.ranks
++            yc = block - block.mean(axis=1, keepdims=True)
++            denom_y = np.sqrt((yc * yc).sum(axis=1, keepdims=True))
++            with np.errstate(divide="ignore", invalid="ignore"):
++                auroc[start:stop] = (sum_pos - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg)
++                pearson[start:stop] = (yc @ self.centered) / (denom_y * self.norms)
++        aupr = _aupr_cells_preordered(
++            labels, self.order, self.ends, collapse_ties=aupr_ties, cell_chunk=cell_chunk)
++        return {"auroc": auroc, "aupr": aupr, "pearson": pearson}
++
++
+ def _score_cells_cpu(
+     x: np.ndarray, y_cells: np.ndarray, *, aupr_ties: bool
+ ) -> dict:
+-    order, ranks, ends_by_ligand = _descending_order_ranks_and_ends(x)
+-    n = x.shape[0]
+-    n_pos = y_cells.sum(axis=1, keepdims=True)
+-    n_neg = n - n_pos
+-    sum_pos = y_cells @ ranks
+-    with np.errstate(divide="ignore", invalid="ignore"):
+-        auroc = (sum_pos - n_pos * (n_pos + 1.0) / 2.0) / (n_pos * n_neg)
+-    yc = y_cells - y_cells.mean(axis=1, keepdims=True)
+-    xc = x - x.mean(axis=0, keepdims=True)
+-    num = yc @ xc
+-    denom_y = np.sqrt((yc * yc).sum(axis=1, keepdims=True))
+-    denom_x = np.sqrt((xc * xc).sum(axis=0, keepdims=True))
+-    with np.errstate(divide="ignore", invalid="ignore"):
+-        pearson = num / (denom_y * denom_x)
+-    aupr = _aupr_cells_preordered(
+-        y_cells, order, ends_by_ligand, collapse_ties=aupr_ties
+-    )
+-    return {"auroc": auroc, "aupr": aupr, "pearson": pearson}
++    return LigandActivityPlan(x).score_cells(y_cells, aupr_ties=aupr_ties)
+ 
+ 
+ def _score_cells_gpu(
+diff --git a/README.md b/README.md
+index d838de8..63c8c1f 100644
+--- a/README.md
++++ b/README.md
+@@ -57,6 +57,14 @@ rankings, ligand priors, expression ranks, and cell-state graphs keep their
+ separate meanings. These comparisons measure additional cross-method savings,
+ not historical speedups against the original upstream software.
+ 
++The [second optimization round](第二轮优化验证.md) measures further gene-set
++preparation, shared regression/prior work and network-memory changes against
++the frozen previous Fast version, again using only the same 800 cells.
++It reports both speedups and tradeoffs, including slower memory-saving PCR,
++optional CP reuse, and the existing CSOmap regression-check limitation.
++[Reproduction scripts and raw measurements](CellWorkflow/benchmarks/round2/README.md)
++also document the remaining optimization opportunities in the current code.
++
+ The [GSE131907 results summary](benchmarks/gse131907/RESULTS.md) records the
+ historical changes and validation status, including results for packages
+ that have since been removed. AddModuleScore and CisTarget reuse the same
+diff --git a/scTenifoldKnk-Fast/README.md b/scTenifoldKnk-Fast/README.md
+index 92ed31e..e09d69d 100644
+--- a/scTenifoldKnk-Fast/README.md
++++ b/scTenifoldKnk-Fast/README.md
+@@ -84,3 +84,47 @@ The explicit common-configuration example is in
+ `sc_tenifold_knk` and `sc_tenifold_knk_many` defaults remain unchanged.
+ 
+ Cite Osorio / Cai et al. Deep dive: `OPTIMIZATION_REPORT.md`.
++
++## Returning regulation scores without retaining knockout networks
++
++`sc_tenifold_knk`, `sc_tenifold_knk_many` and `knockout_tensor_network` accept
++`scores_only=True`. The default remains False. In score-only mode the
++result retains `regulation`, `gene_names` and `manifold_info`; `wild_type`,
++`knockout`, `manifold` and `networks` are None, including when
++`keep_networks=True` was also supplied.
++
++For the structured path with unique gene names, the knockout is represented
++by the shared wild-type matrix and the outgoing row to clear. No dense
++gene × gene knockout matrix is allocated. Coordinates are still computed
++to obtain the same regulation scores, then released. Explicit dense/net
++backends and the duplicate-name fallback still construct a temporary
++knockout matrix because their original algorithms require it; they only
++benefit from omitting retained outputs. No eigensolver, gene matching,
++direction, rounding or knockout semantics are changed by this option.
++
++```python
++scores = sc_tenifold_knk_many(
++    counts, ["GATA1", "SPI1"], gene_names=ids, scores_only=True,
++)
++regulation = scores[0].regulation
++```
++
++The fresh-process baseline comparison is in
++[`benchmark_tenifold.py`](../CellWorkflow/benchmarks/round2/benchmark_tenifold.py).
++
++On the saved GSE131907 seed-21 input, using the first 128 selected genes
++and three KO genes, the structured path constructs **3 → 0** dense KO
++matrices. Retained WT/KO/coordinate arrays fall from **536,576 → 0 bytes**.
++Regulation and eigenvalue arrays are bit-identical when both benchmark
++arms use the same explicit seed-21 ARPACK initial vector; this controls
++the solver's otherwise unspecified random start without changing package
++defaults.
++
++Across three fresh single-thread processes per arm, median time is
++0.01093 → 0.01089 s and whole-process peak RSS is **102.36 → 105.86 MiB**.
++This small case establishes removal of the arrays, not an overall RSS or
++speed improvement. Scores and alignment metadata still occupy memory.
++The unchanged default Net + three-KO workflow also returns bit-identical
++recorded outputs on 128 genes and the same 800 cells split 400/400; it
++takes 0.08827 → 0.08868 s. This is not a full 2000-gene workflow test.
++See [measurements, retained bytes and comparisons](../CellWorkflow/benchmarks/round2/results/tenifold.json).
+diff --git a/scTenifoldKnk-Fast/src/sctenifoldknkfast/manifold_knk.py b/scTenifoldKnk-Fast/src/sctenifoldknkfast/manifold_knk.py
+index b6b3de5..cf83650 100644
+--- a/scTenifoldKnk-Fast/src/sctenifoldknkfast/manifold_knk.py
++++ b/scTenifoldKnk-Fast/src/sctenifoldknkfast/manifold_knk.py
+@@ -79,7 +79,7 @@ def _as_square(network, gene_names) -> tuple[np.ndarray, np.ndarray]:
+ 
+ def _structured_operator(
+     x: np.ndarray,
+-    y: np.ndarray,
++    y: np.ndarray | None,
+     *,
+     reference: _ReferenceStats | None = None,
+     knockout_row: int | None = None,
+@@ -87,6 +87,8 @@ def _structured_operator(
+     n = x.shape[0]
+     stats = _reference_stats(x) if reference is None else reference
+     if knockout_row is None:
++        if y is None:
++            raise ValueError("a second network is required without a knockout row")
+         columns_y = y.sum(axis=0)
+         total_y = float(y.sum())
+         symmetric = stats.symmetric and _is_symmetric_pair(y, y)
+@@ -124,7 +126,7 @@ def _structured_operator(
+ 
+ def _eigs_structured_cached(
+     x: np.ndarray,
+-    y: np.ndarray,
++    y: np.ndarray | None,
+     k: int,
+     *,
+     reference: _ReferenceStats | None = None,
+@@ -171,7 +173,7 @@ def _aligned_result(x, y, names, d, *, reference=None, knockout_row=None):
+ 
+ 
+ def _align_knockout(x, y, gene, reference, *, d):
+-    """Internal row-KO path; caller owns and keeps WT unchanged for the batch."""
++    """Internal row-KO path; y may be omitted when no KO output is needed."""
+     return _aligned_result(
+         x, y, reference.names, d,
+         reference=reference.stats, knockout_row=reference.indices[str(gene)],
+diff --git a/scTenifoldKnk-Fast/src/sctenifoldknkfast/pipeline.py b/scTenifoldKnk-Fast/src/sctenifoldknkfast/pipeline.py
+index 13082e5..2052ad5 100644
+--- a/scTenifoldKnk-Fast/src/sctenifoldknkfast/pipeline.py
++++ b/scTenifoldKnk-Fast/src/sctenifoldknkfast/pipeline.py
+@@ -28,9 +28,9 @@ except ImportError:  # pragma: no cover
+ 
+ @dataclass(frozen=True)
+ class KnkResult:
+-    wild_type: np.ndarray
+-    knockout: np.ndarray
+-    manifold: np.ndarray
++    wild_type: np.ndarray | None
++    knockout: np.ndarray | None
++    manifold: np.ndarray | None
+     regulation: DRegulationResult
+     gene_names: np.ndarray
+     manifold_info: dict
+@@ -46,6 +46,7 @@ def knockout_tensor_network(
+     ma_n_dim: int = 2,
+     manifold_backend: str = "auto",
+     n_jobs: int | None = None,
++    scores_only: bool = False,
+ ) -> list[KnkResult]:
+     """Continue many Knk experiments from one directed CP-denoised network.
+ 
+@@ -54,6 +55,9 @@ def knockout_tensor_network(
+     clears the diagonal, transposes, then shares the WT reference across
+     knockouts. It never constructs a new GRN or changes the input tensor.
+     Upstream preprocessing and CP parameters belong to the caller.
++    With ``scores_only=True``, return regulation and alignment metadata but
++    do not retain WT, KO or coordinates. The structured unique-gene path
++    describes KO by its row index and never allocates a KO matrix.
+     """
+     raw = np.asarray(tensor, dtype=np.float64)
+     if raw.ndim != 2 or raw.shape[0] != raw.shape[1]:
+@@ -77,6 +81,7 @@ def knockout_tensor_network(
+     return _score_wild_type_many(
+         wild, kos, names, ma_n_dim=ma_n_dim,
+         manifold_backend=manifold_backend, n_jobs=n_jobs,
++        scores_only=scores_only,
+     )
+ 
+ 
+@@ -115,8 +120,12 @@ def _knockout_and_score(
+     ma_n_dim: int,
+     manifold_backend: str,
+     manifold_reference=None,
+-) -> tuple[np.ndarray, np.ndarray, dict, DRegulationResult]:
+-    knocked = apply_knockout(wild, str(gene_ko), names)
++    keep_knockout: bool = True,
++) -> tuple[np.ndarray | None, np.ndarray, dict, DRegulationResult]:
++    # The cached operator only reads WT plus the KO row. A matrix is
++    # required for generic/dense fallbacks, or when requested for output.
++    knocked = (apply_knockout(wild, str(gene_ko), names)
++               if keep_knockout or manifold_reference is None else None)
+     if manifold_reference is None:
+         coords, info = manifold_alignment_knk(
+             wild,
+@@ -131,7 +140,7 @@ def _knockout_and_score(
+             wild, knocked, gene_ko, manifold_reference, d=int(ma_n_dim)
+         )
+     regulation = d_regulation(coords, row_names=info["row_names"])
+-    return knocked, coords, info, regulation
++    return knocked if keep_knockout else None, coords, info, regulation
+ 
+ 
+ def sc_tenifold_knk(
+@@ -165,6 +174,7 @@ def sc_tenifold_knk(
+     keep_networks: bool = False,
+     n_jobs: int | None = None,
+     td_init: tuple | None = None,
++    scores_only: bool = False,
+ ) -> KnkResult:
+     """Virtual knockout after a Fast scTenifoldNet construction.
+ 
+@@ -175,7 +185,8 @@ def sc_tenifold_knk(
+     PCR / CP are ``sctenifoldfast`` kernels. Manifold alignment uses the
+     Knk cached structured matvec by default (``manifold_backend='auto'``).
+     Pass ``networks=`` to skip CPM and resampling when comparing to R on a fixed
+-    tensor input.
++    tensor input. ``scores_only=True`` omits WT/KO matrices, coordinates
++    and sampled networks from the result, retaining regulation and metadata.
+     """
+     array = np.asarray(counts)
+     if gene_names is None:
+@@ -226,7 +237,7 @@ def sc_tenifold_knk(
+         seed=seed,
+         td_init=td_init,
+     )
+-    returned_networks = networks if keep_networks else None
++    returned_networks = networks if keep_networks and not scores_only else None
+     del networks
+     manifold_reference = _prepare_knockout_reference(wild, names, manifold_backend)
+     knocked, coords, info, regulation = _knockout_and_score(
+@@ -236,11 +247,12 @@ def sc_tenifold_knk(
+         ma_n_dim=ma_n_dim,
+         manifold_backend=manifold_backend,
+         manifold_reference=manifold_reference,
++        keep_knockout=not scores_only,
+     )
+     return KnkResult(
+-        wild_type=wild,
++        wild_type=None if scores_only else wild,
+         knockout=knocked,
+-        manifold=coords,
++        manifold=None if scores_only else coords,
+         regulation=regulation,
+         gene_names=names,
+         manifold_info=info,
+@@ -279,6 +291,7 @@ def sc_tenifold_knk_many(
+     keep_networks: bool = False,
+     n_jobs: int | None = None,
+     td_init: tuple | None = None,
++    scores_only: bool = False,
+ ) -> list[KnkResult]:
+     """Run many virtual knockouts while rebuilding the WT tensor only once.
+ 
+@@ -287,6 +300,8 @@ def sc_tenifold_knk_many(
+     CPM → ``makeNetworks`` → CP path is shared across the gene list, as are
+     WT column sums and symmetry checks for the structured row-KO operator.
+     Knockout scoring uses ``os.cpu_count()`` workers (never a hardcoded 8).
++    ``scores_only=True`` omits network/coordinate outputs; the structured
++    unique-gene path also avoids constructing any per-KO dense network.
+     """
+     kos = [str(gene) for gene in np.asarray(gene_kos).tolist()]
+     if not kos:
+@@ -344,18 +359,20 @@ def sc_tenifold_knk_many(
+         seed=seed,
+         td_init=td_init,
+     )
+-    shared_networks = networks if keep_networks else None
++    shared_networks = networks if keep_networks and not scores_only else None
+     del networks
+     return _score_wild_type_many(
+         wild, kos, names, ma_n_dim=ma_n_dim,
+         manifold_backend=manifold_backend, n_jobs=n_jobs,
+         shared_networks=shared_networks,
++        scores_only=scores_only,
+     )
+ 
+ 
+ def _score_wild_type_many(
+     wild, kos, names, *, ma_n_dim, manifold_backend, n_jobs,
+     shared_networks=None,
++    scores_only=False,
+ ) -> list[KnkResult]:
+     manifold_reference = _prepare_knockout_reference(wild, names, manifold_backend)
+     n_ko = len(kos)
+@@ -373,11 +390,12 @@ def _score_wild_type_many(
+             ma_n_dim=ma_n_dim,
+             manifold_backend=manifold_backend,
+             manifold_reference=manifold_reference,
++            keep_knockout=not scores_only,
+         )
+         return KnkResult(
+-            wild_type=wild,
++            wild_type=None if scores_only else wild,
+             knockout=knocked,
+-            manifold=coords,
++            manifold=None if scores_only else coords,
+             regulation=regulation,
+             gene_names=names,
+             manifold_info=info,
+diff --git a/scTenifoldNet-Fast/README.md b/scTenifoldNet-Fast/README.md
+index cb36663..3519350 100644
+--- a/scTenifoldNet-Fast/README.md
++++ b/scTenifoldNet-Fast/README.md
+@@ -159,3 +159,52 @@ common edge quantile and CP rounding settings, since the two packages'
+ defaults differ.
+ 
+ Cite the scTenifoldNet paper. Deep dive: `OPTIMIZATION_REPORT.md`.
++
++## Bounded PCR workspace and optional CP product reuse
++
++The secular PCR backend now consumes target genes in blocks of 256. It
++retains at most `cells × components × gene_chunk` leave-one-gene vectors,
++then performs the same two full-shape matrix products used previously.
++Use `pcr_coefficients_secular(..., gene_chunk=...)`, or
++`pcnet(..., secular_gene_chunk=...)`, to choose the block width. The required
++gene × gene output, global edge quantile, prior handling and rounding are
++unchanged; this does not make the complete method linear in gene count.
++
++`cp_als_sparse(..., reuse_products=True)` and
++`tensor_decomposition_fast(..., reuse_products=True)` experimentally reuse
++the sparse `X_k @ B` products from the C update in the next A update.
++This saves one sparse product per network after the first iteration, at
++the cost of retaining `networks × genes × rank` values. It reassociates
++floating-point products and can affect CP convergence or decimal rounding;
++the compatibility default is **False**. Do not describe this option as
++bit-identical or enable it silently in a pipeline.
++
++The fixed-input comparison script is
++[`benchmark_tenifold.py`](../CellWorkflow/benchmarks/round2/benchmark_tenifold.py).
++It compares these paths with exported commit `adb0d82`, records actual
++sparse-product counts and maximum secular block widths, and checks CP
++stopping plus both one- and three-decimal network rounding separately.
++
++Measured against that baseline on the saved GSE131907 seed-21 800 cells,
++with three fresh single-thread processes per arm (medians):
++
++| Workload | Baseline → current time | Process peak RSS | Output check |
++| --- | --- | --- | --- |
++| Secular PCR, 2000 genes × 800 cells, 3 components | 0.5236 → 0.5614 s | 284.09 → 227.94 MiB | Coefficients and globally thresholded network bit-identical |
++| Optional CP reuse, 128 genes, 3 networks, rank 3 | 0.004068 → 0.003455 s | 97.94 → 98.84 MiB | Both stop at iteration 32; one-/three-decimal networks identical |
++| Default Net + 3 KO workflow, 128 genes × 800 cells | 0.08827 → 0.08868 s | 116.05 → 115.44 MiB | All recorded tensors, networks and regulation arrays bit-identical |
++
++PCR cuts measured peak RSS by 19.8% but takes 7.2% longer here; it is a
++memory tradeoff. The largest secular block falls from 2000 genes to 256
++(eight calls). Width 256 is a configurable workspace bound, not a measured
++optimum. The CP option reduces counted sparse products from 288 to 195;
++its raw network differs by at most 6.66e-16 (13,386 entries differ in low
++bits), and component weights by 3.41e-13. This input's unchanged stopping
++and rounding are **not** a guarantee for other inputs, so the option stays
++disabled by default. The CP timings are only a few milliseconds.
++
++The workflow uses the first 128 selected genes and a computational split
++of the same 800 cells into 400/400, with three networks and three KO genes;
++these results do not establish full 2000-gene workflow performance. RSS
++includes imports and input loading, and is captured before serialization.
++See [raw measurements and array comparisons](../CellWorkflow/benchmarks/round2/results/tenifold.json).
+diff --git a/scTenifoldNet-Fast/src/sctenifoldfast/cpals.py b/scTenifoldNet-Fast/src/sctenifoldfast/cpals.py
+index d1d421d..36e831c 100644
+--- a/scTenifoldNet-Fast/src/sctenifoldfast/cpals.py
++++ b/scTenifoldNet-Fast/src/sctenifoldfast/cpals.py
+@@ -51,11 +51,17 @@ def cp_als_sparse(
+     init: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
+     seed: int | None = None,
+     reconstruct: str = "mean",
++    reuse_products: bool = False,
+ ) -> CPResult:
+     """CP-ALS on a list of gene × gene (possibly sparse) networks.
+ 
+     ``init`` should be the same ``rnorm`` factors that scTenifoldNet
+     draws after ``set.seed(1)`` if iterate-level parity with R is required.
++
++    ``reuse_products=True`` retains X_k @ B from the C update for the next
++    A update. This is algebraically equivalent but changes floating-point
++    multiplication order; it is opt-in because it can affect CP stopping
++    and downstream decimal rounding. The default preserves the old order.
+     """
+     if not networks:
+         raise ValueError("networks must be non-empty")
+@@ -85,6 +91,7 @@ def cp_als_sparse(
+     residual = np.inf
+     converged = False
+     iterations = 0
++    cached_products = None
+ 
+     for iteration in range(int(max_iter)):
+         iterations = iteration + 1
+@@ -92,7 +99,11 @@ def cp_als_sparse(
+         gram = (B.T @ B) * (C.T @ C)
+         mttkrp = np.zeros((n_genes, rank), dtype=np.float64)
+         for k, (csr, _) in enumerate(pairs):
+-            mttkrp += csr @ (B * C[k])
++            if cached_products is None:
++                mttkrp += csr @ (B * C[k])
++            else:
++                mttkrp += cached_products[k] * C[k]
++        cached_products = None
+         tmp = np.linalg.solve(gram.T, mttkrp.T).T
+         A, lambdas = _normalize_columns(tmp)
+ 
+@@ -105,8 +116,14 @@ def cp_als_sparse(
+ 
+         gram = (A.T @ A) * (B.T @ B)
+         mttkrp = np.zeros((n_net, rank), dtype=np.float64)
++        next_products = [] if reuse_products else None
+         for k, (csr, _) in enumerate(pairs):
+-            mttkrp[k] = np.sum(A * (csr @ B), axis=0)
++            product = csr @ B
++            mttkrp[k] = np.sum(A * product, axis=0)
++            if next_products is not None:
++                next_products.append(product)
++        cached_products = next_products
++        del next_products, product
+         tmp = np.linalg.solve(gram.T, mttkrp.T).T
+         C, lambdas = _normalize_columns(tmp)
+ 
+@@ -119,6 +136,7 @@ def cp_als_sparse(
+             break
+         prev_resid = residual
+ 
++    cached_products = None
+     if reconstruct == "mean":
+         mean_c = np.mean(C, axis=0)
+         network = (A * (lambdas * mean_c)) @ B.T
+@@ -154,6 +172,7 @@ def tensor_decomposition_fast(
+     n_decimal: int = 1,
+     init: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
+     seed: int | None = None,
++    reuse_products: bool = False,
+ ) -> np.ndarray:
+     """Drop-in replacement for the X-only branch of ``tensorDecomposition``."""
+     result = cp_als_sparse(
+@@ -164,5 +183,6 @@ def tensor_decomposition_fast(
+         init=init,
+         seed=seed,
+         reconstruct="mean",
++        reuse_products=reuse_products,
+     )
+     return np.round(result.network, int(n_decimal), out=result.network)
+diff --git a/scTenifoldNet-Fast/src/sctenifoldfast/pcnet.py b/scTenifoldNet-Fast/src/sctenifoldfast/pcnet.py
+index a3e5502..ed0b523 100644
+--- a/scTenifoldNet-Fast/src/sctenifoldfast/pcnet.py
++++ b/scTenifoldNet-Fast/src/sctenifoldfast/pcnet.py
+@@ -179,18 +179,32 @@ def pcr_coefficients_secular(
+     n_comp: int,
+     *,
+     n_jobs: int | None = None,
++    gene_chunk: int = 256,
+ ) -> np.ndarray:
+-    """One eigendecomposition of G, then secular rank-1 downdates."""
++    """One eigendecomposition, consuming leave-one-gene vectors in blocks.
++
++    Only ``cells × components × gene_chunk`` eigenvectors are retained.
++    The final two matrix products keep their original full shapes, so this
++    changes the secular workspace without splitting the PCR coefficient
++    reduction. The required genes × genes coefficient output is unchanged.
++    """
++    if not isinstance(gene_chunk, (int, np.integer)) or gene_chunk < 1:
++        raise ValueError("gene_chunk must be a positive integer")
+     gram = X @ X.T
+     values, basis = np.linalg.eigh(gram)
+     values = values[::-1].copy()
+     basis = np.ascontiguousarray(basis[:, ::-1])
+     coordinates = basis.T @ X
+-    mus, vecs = secular_topr_batch(values, coordinates, n_comp, n_jobs=n_jobs)
+-    # vecs: (n, r, g) in the eigenbasis of G
+-    # U_k = Q V_k ; alpha_k = (V_k^T z_k) / mu_k
+-    alpha = np.einsum("nrk,nk->rk", vecs, coordinates) / mus
+-    reduced = np.einsum("nrk,rk->nk", vecs, alpha)
++    reduced = np.empty_like(coordinates)
++    for start in range(0, X.shape[1], int(gene_chunk)):
++        stop = min(start + int(gene_chunk), X.shape[1])
++        part = coordinates[:, start:stop]
++        mus, vecs = secular_topr_batch(values, part, n_comp, n_jobs=n_jobs)
++        # U_k = Q V_k ; alpha_k = (V_k^T z_k) / mu_k.
++        alpha = np.einsum("nrk,nk->rk", vecs, part) / mus
++        reduced[:, start:stop] = np.einsum("nrk,rk->nk", vecs, alpha)
++        del mus, vecs, alpha, part
++    del coordinates
+     cells = basis @ reduced
+     # Row k is the PCR coefficient vector of target gene k.
+     coefficients = cells.T @ X
+@@ -278,6 +292,7 @@ def pcnet(
+     device: str | int = "cuda",
+     n_jobs: int | None = None,
+     allow_gpu: bool = True,
++    secular_gene_chunk: int = 256,
+ ) -> tuple[np.ndarray, str]:
+     """scTenifoldNet-equivalent principal-component network.
+ 
+@@ -317,7 +332,7 @@ def pcnet(
+         coefficients = pcr_coefficients_loo(standardized, int(n_comp))
+     elif selected == "secular":
+         coefficients = pcr_coefficients_secular(
+-            standardized, int(n_comp), n_jobs=n_jobs
++            standardized, int(n_comp), n_jobs=n_jobs, gene_chunk=secular_gene_chunk
+         )
+     else:
+         coefficients = pcr_coefficients_gpu(

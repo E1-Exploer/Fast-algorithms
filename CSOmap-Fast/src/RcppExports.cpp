@@ -72,6 +72,19 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// finish_affinity_owned
+NumericMatrix finish_affinity_owned(NumericMatrix A, int denoise, double eps);
+RcppExport SEXP _CSOmapR_finish_affinity_owned(SEXP ASEXP, SEXP denoiseSEXP, SEXP epsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type A(ASEXP);
+    Rcpp::traits::input_parameter< int >::type denoise(denoiseSEXP);
+    Rcpp::traits::input_parameter< double >::type eps(epsSEXP);
+    rcpp_result_gen = Rcpp::wrap(finish_affinity_owned(A, denoise, eps));
+    return rcpp_result_gen;
+END_RCPP
+}
 // calc_d_rcpp
 Eigen::MatrixXd calc_d_rcpp(Eigen::MatrixXd ydata);
 RcppExport SEXP _CSOmapR_calc_d_rcpp(SEXP ydataSEXP) {
@@ -102,6 +115,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_CSOmapR_cuda_device_info", (DL_FUNC) &_CSOmapR_cuda_device_info, 0},
     {"_CSOmapR_runExactTSNE_wrapper", (DL_FUNC) &_CSOmapR_runExactTSNE_wrapper, 19},
     {"_CSOmapR_denoise_affinity_rows", (DL_FUNC) &_CSOmapR_denoise_affinity_rows, 2},
+    {"_CSOmapR_finish_affinity_owned", (DL_FUNC) &_CSOmapR_finish_affinity_owned, 3},
     {"_CSOmapR_calc_d_rcpp", (DL_FUNC) &_CSOmapR_calc_d_rcpp, 1},
     {"_CSOmapR_update_grads_rcpp", (DL_FUNC) &_CSOmapR_update_grads_rcpp, 3},
     {NULL, NULL, 0}

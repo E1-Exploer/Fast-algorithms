@@ -202,20 +202,11 @@ Rcpp::List runExactTSNE_wrapper(
 }
 
 
-//' Row-wise top-k denoise for affinity matrix (exact ties semantics).
-//' For each row, cutoff = k-th largest value; entries <= cutoff are set to 0.
-//'
-//' @param A numeric matrix
-//' @param denoise integer k (1-based like R sort index)
-//' @export
-// [[Rcpp::export]]
-NumericMatrix denoise_affinity_rows(NumericMatrix A, int denoise) {
-    const int N = A.nrow();
-    const int M = A.ncol();
+static void denoise_affinity_inplace(NumericMatrix& out, int denoise) {
+    const int N = out.nrow();
+    const int M = out.ncol();
     if (denoise < 1) stop("denoise must be >= 1");
     if (denoise > M) stop("denoise (%d) exceeds ncol (%d)", denoise, M);
-
-    NumericMatrix out = clone(A);
 
 #ifdef _OPENMP
 #pragma omp parallel
@@ -243,5 +234,43 @@ NumericMatrix denoise_affinity_rows(NumericMatrix A, int denoise) {
         }
     }
 #endif
+}
+
+//' Row-wise top-k denoise for affinity matrix (exact ties semantics).
+//' For each row, cutoff = k-th largest value; entries <= cutoff are set to 0.
+//'
+//' @param A numeric matrix
+//' @param denoise integer k (1-based like R sort index)
+//' @export
+// [[Rcpp::export]]
+NumericMatrix denoise_affinity_rows(NumericMatrix A, int denoise) {
+    NumericMatrix out = clone(A);
+    denoise_affinity_inplace(out, denoise);
     return out;
+}
+
+// Internal ownership-taking continuation. getAffinityMat calls this only on
+// its newly allocated matrix product, never on the user's expression/prior.
+// Keep the public denoising function above non-mutating.
+// [[Rcpp::export]]
+NumericMatrix finish_affinity_owned(NumericMatrix A, int denoise, double eps) {
+    const int n = A.nrow();
+    if (n != A.ncol()) stop("affinity must be square");
+    denoise_affinity_inplace(A, denoise);
+    // Read both directed entries before replacing either. The arithmetic
+    // order is the original R 0.5 * (A + t(A)), including the diagonal.
+    for (int j = 0; j < n; ++j) {
+        for (int i = 0; i <= j; ++i) {
+            double value = 0.5 * (A(i, j) + A(j, i));
+            if (value < eps) value = eps;
+            A(i, j) = value;
+            A(j, i) = value;
+        }
+    }
+    // Use R's exact accumulation convention, rather than replacing sum(P)
+    // with a differently ordered or differently extended C++ reduction.
+    Function base_sum = Environment::base_env()["sum"];
+    const double total = as<double>(base_sum(A));
+    for (R_xlen_t index = 0; index < A.size(); ++index) A[index] /= total;
+    return A;
 }

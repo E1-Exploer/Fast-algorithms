@@ -1,5 +1,11 @@
 # GSVA-Fast
 
+`SSGSEAPlan(gene_sets, n_genes)` prepares set membership once for repeated
+rank blocks. `plan.score(average_ranks, descending_positions, ...)` transforms
+each participating gene once per block, reusing it across overlapping sets.
+Set members still follow GSVA's unique, ascending-gene convention; rank tie
+handling and complete-result range normalization are unchanged.
+
 Exact-equivalent PLAGE / z-score / ssGSEA, matched to [GSVA](https://doi.org/10.1186/1471-2105-14-7) 2.4 — without the `lapply` tax.
 
 ## How we go faster

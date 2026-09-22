@@ -1,0 +1,2490 @@
+{
+  "baseline_commit": "adb0d82",
+  "baseline_export": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline",
+  "source_slice": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g2000_c800.npz",
+  "pcr_shape": [
+    2000,
+    800
+  ],
+  "network_shape": [
+    128,
+    800
+  ],
+  "source_cells": "same saved seed-21 800 cells; no reselection",
+  "network_scope": "first selected gene rows; X first 400 cells/Y last 400, computational groups only",
+  "timing": "3 fresh processes per arm by default, alternating; one call, no warmup; imports/load/preparation/writes excluded",
+  "memory": "whole-process ru_maxrss after computation, before output serialization; includes runtime and loading",
+  "cp_scope": "opt-in reuse_products=True; raw differences, rounded edge changes, stopping reported; default remains False",
+  "knk_scope": "both arms requested for regulation comparison; baseline retains default network outputs, current explicitly scores_only=True",
+  "thread_environment": {
+    "OPENBLAS_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "VECLIB_MAXIMUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1",
+    "SCTENIFOLD_NET_JOBS": "1",
+    "SCTENIFOLDKNK_NET_JOBS": "1",
+    "SCTENIFOLDKNK_KO_JOBS": "1"
+  },
+  "cases": {
+    "pcr": {
+      "runs": {
+        "baseline": [
+          {
+            "arm": "baseline",
+            "workload": "pcr",
+            "seconds": 0.5235847919248044,
+            "peak_rss_bytes": 298270720,
+            "counters": {
+              "secular_calls": 1,
+              "largest_gene_block": 2000
+            },
+            "settings": {
+              "genes": 2000,
+              "cells": 800,
+              "components": 3,
+              "current_gene_chunk": 256
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          },
+          {
+            "arm": "baseline",
+            "workload": "pcr",
+            "seconds": 0.5097110830247402,
+            "peak_rss_bytes": 294010880,
+            "counters": {
+              "secular_calls": 1,
+              "largest_gene_block": 2000
+            },
+            "settings": {
+              "genes": 2000,
+              "cells": 800,
+              "components": 3,
+              "current_gene_chunk": 256
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          },
+          {
+            "arm": "baseline",
+            "workload": "pcr",
+            "seconds": 0.5242752078920603,
+            "peak_rss_bytes": 297893888,
+            "counters": {
+              "secular_calls": 1,
+              "largest_gene_block": 2000
+            },
+            "settings": {
+              "genes": 2000,
+              "cells": 800,
+              "components": 3,
+              "current_gene_chunk": 256
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          }
+        ],
+        "current": [
+          {
+            "arm": "current",
+            "workload": "pcr",
+            "seconds": 0.5617148331366479,
+            "peak_rss_bytes": 246792192,
+            "counters": {
+              "secular_calls": 8,
+              "largest_gene_block": 256
+            },
+            "settings": {
+              "genes": 2000,
+              "cells": 800,
+              "components": 3,
+              "current_gene_chunk": 256
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          },
+          {
+            "arm": "current",
+            "workload": "pcr",
+            "seconds": 0.5613606669940054,
+            "peak_rss_bytes": 239009792,
+            "counters": {
+              "secular_calls": 8,
+              "largest_gene_block": 256
+            },
+            "settings": {
+              "genes": 2000,
+              "cells": 800,
+              "components": 3,
+              "current_gene_chunk": 256
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          },
+          {
+            "arm": "current",
+            "workload": "pcr",
+            "seconds": 0.5276537500321865,
+            "peak_rss_bytes": 236535808,
+            "counters": {
+              "secular_calls": 8,
+              "largest_gene_block": 256
+            },
+            "settings": {
+              "genes": 2000,
+              "cells": 800,
+              "components": 3,
+              "current_gene_chunk": 256
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          }
+        ]
+      },
+      "medians": {
+        "baseline": {
+          "seconds": 0.5235847919248044,
+          "peak_rss_bytes": 297893888.0
+        },
+        "current": {
+          "seconds": 0.5613606669940054,
+          "peak_rss_bytes": 239009792.0
+        }
+      },
+      "comparisons": [
+        {
+          "max_absolute_errors": {
+            "coefficients": 0.0,
+            "filtered_network": 0.0
+          },
+          "exact_arrays": {
+            "coefficients": true,
+            "filtered_network": true
+          },
+          "changed_entries": {
+            "coefficients": 0,
+            "filtered_network": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "coefficients": 0.0,
+            "filtered_network": 0.0
+          },
+          "exact_arrays": {
+            "coefficients": true,
+            "filtered_network": true
+          },
+          "changed_entries": {
+            "coefficients": 0,
+            "filtered_network": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "coefficients": 0.0,
+            "filtered_network": 0.0
+          },
+          "exact_arrays": {
+            "coefficients": true,
+            "filtered_network": true
+          },
+          "changed_entries": {
+            "coefficients": 0,
+            "filtered_network": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "coefficients": 0.0,
+            "filtered_network": 0.0
+          },
+          "exact_arrays": {
+            "coefficients": true,
+            "filtered_network": true
+          },
+          "changed_entries": {
+            "coefficients": 0,
+            "filtered_network": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "coefficients": 0.0,
+            "filtered_network": 0.0
+          },
+          "exact_arrays": {
+            "coefficients": true,
+            "filtered_network": true
+          },
+          "changed_entries": {
+            "coefficients": 0,
+            "filtered_network": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "coefficients": 0.0,
+            "filtered_network": 0.0
+          },
+          "exact_arrays": {
+            "coefficients": true,
+            "filtered_network": true
+          },
+          "changed_entries": {
+            "coefficients": 0,
+            "filtered_network": 0
+          }
+        }
+      ],
+      "compatibility": {
+        "all_arrays_bit_identical": true
+      },
+      "speedup": 0.9327065872436617
+    },
+    "cp_reuse": {
+      "runs": {
+        "baseline": [
+          {
+            "arm": "baseline",
+            "workload": "cp_reuse",
+            "seconds": 0.0038887918926775455,
+            "peak_rss_bytes": 103383040,
+            "counters": {
+              "sparse_matrix_products": 288
+            },
+            "settings": {
+              "genes": 128,
+              "networks": 3,
+              "rank": 3,
+              "max_iter": 50,
+              "tol": 1e-05,
+              "seed": 21,
+              "reuse_products": false
+            },
+            "iterations": 32,
+            "converged": true,
+            "residual": 17.429364121128152,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          },
+          {
+            "arm": "baseline",
+            "workload": "cp_reuse",
+            "seconds": 0.00406837509945035,
+            "peak_rss_bytes": 102383616,
+            "counters": {
+              "sparse_matrix_products": 288
+            },
+            "settings": {
+              "genes": 128,
+              "networks": 3,
+              "rank": 3,
+              "max_iter": 50,
+              "tol": 1e-05,
+              "seed": 21,
+              "reuse_products": false
+            },
+            "iterations": 32,
+            "converged": true,
+            "residual": 17.429364121128152,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          },
+          {
+            "arm": "baseline",
+            "workload": "cp_reuse",
+            "seconds": 0.004081124905496836,
+            "peak_rss_bytes": 102694912,
+            "counters": {
+              "sparse_matrix_products": 288
+            },
+            "settings": {
+              "genes": 128,
+              "networks": 3,
+              "rank": 3,
+              "max_iter": 50,
+              "tol": 1e-05,
+              "seed": 21,
+              "reuse_products": false
+            },
+            "iterations": 32,
+            "converged": true,
+            "residual": 17.429364121128152,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          }
+        ],
+        "current": [
+          {
+            "arm": "current",
+            "workload": "cp_reuse",
+            "seconds": 0.003455499652773142,
+            "peak_rss_bytes": 103645184,
+            "counters": {
+              "sparse_matrix_products": 195
+            },
+            "settings": {
+              "genes": 128,
+              "networks": 3,
+              "rank": 3,
+              "max_iter": 50,
+              "tol": 1e-05,
+              "seed": 21,
+              "reuse_products": true
+            },
+            "iterations": 32,
+            "converged": true,
+            "residual": 17.429364121128163,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          },
+          {
+            "arm": "current",
+            "workload": "cp_reuse",
+            "seconds": 0.0034942920319736004,
+            "peak_rss_bytes": 103596032,
+            "counters": {
+              "sparse_matrix_products": 195
+            },
+            "settings": {
+              "genes": 128,
+              "networks": 3,
+              "rank": 3,
+              "max_iter": 50,
+              "tol": 1e-05,
+              "seed": 21,
+              "reuse_products": true
+            },
+            "iterations": 32,
+            "converged": true,
+            "residual": 17.429364121128163,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          },
+          {
+            "arm": "current",
+            "workload": "cp_reuse",
+            "seconds": 0.0034376252442598343,
+            "peak_rss_bytes": 103809024,
+            "counters": {
+              "sparse_matrix_products": 195
+            },
+            "settings": {
+              "genes": 128,
+              "networks": 3,
+              "rank": 3,
+              "max_iter": 50,
+              "tol": 1e-05,
+              "seed": 21,
+              "reuse_products": true
+            },
+            "iterations": 32,
+            "converged": true,
+            "residual": 17.429364121128163,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          }
+        ]
+      },
+      "medians": {
+        "baseline": {
+          "seconds": 0.00406837509945035,
+          "peak_rss_bytes": 102694912.0
+        },
+        "current": {
+          "seconds": 0.003455499652773142,
+          "peak_rss_bytes": 103645184.0
+        }
+      },
+      "comparisons": [
+        {
+          "max_absolute_errors": {
+            "network": 0.0,
+            "rounded_1": 0.0,
+            "rounded_3": 0.0,
+            "lambdas": 0.0
+          },
+          "exact_arrays": {
+            "network": true,
+            "rounded_1": true,
+            "rounded_3": true,
+            "lambdas": true
+          },
+          "changed_entries": {
+            "network": 0,
+            "rounded_1": 0,
+            "rounded_3": 0,
+            "lambdas": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "network": 0.0,
+            "rounded_1": 0.0,
+            "rounded_3": 0.0,
+            "lambdas": 0.0
+          },
+          "exact_arrays": {
+            "network": true,
+            "rounded_1": true,
+            "rounded_3": true,
+            "lambdas": true
+          },
+          "changed_entries": {
+            "network": 0,
+            "rounded_1": 0,
+            "rounded_3": 0,
+            "lambdas": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "network": 0.0,
+            "rounded_1": 0.0,
+            "rounded_3": 0.0,
+            "lambdas": 0.0
+          },
+          "exact_arrays": {
+            "network": true,
+            "rounded_1": true,
+            "rounded_3": true,
+            "lambdas": true
+          },
+          "changed_entries": {
+            "network": 0,
+            "rounded_1": 0,
+            "rounded_3": 0,
+            "lambdas": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "network": 6.661338147750939e-16,
+            "rounded_1": 0.0,
+            "rounded_3": 0.0,
+            "lambdas": 3.410605131648481e-13
+          },
+          "exact_arrays": {
+            "network": false,
+            "rounded_1": true,
+            "rounded_3": true,
+            "lambdas": false
+          },
+          "changed_entries": {
+            "network": 13386,
+            "rounded_1": 0,
+            "rounded_3": 0,
+            "lambdas": 3
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "network": 6.661338147750939e-16,
+            "rounded_1": 0.0,
+            "rounded_3": 0.0,
+            "lambdas": 3.410605131648481e-13
+          },
+          "exact_arrays": {
+            "network": false,
+            "rounded_1": true,
+            "rounded_3": true,
+            "lambdas": false
+          },
+          "changed_entries": {
+            "network": 13386,
+            "rounded_1": 0,
+            "rounded_3": 0,
+            "lambdas": 3
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "network": 6.661338147750939e-16,
+            "rounded_1": 0.0,
+            "rounded_3": 0.0,
+            "lambdas": 3.410605131648481e-13
+          },
+          "exact_arrays": {
+            "network": false,
+            "rounded_1": true,
+            "rounded_3": true,
+            "lambdas": false
+          },
+          "changed_entries": {
+            "network": 13386,
+            "rounded_1": 0,
+            "rounded_3": 0,
+            "lambdas": 3
+          }
+        }
+      ],
+      "compatibility": {
+        "all_arrays_bit_identical": false,
+        "all_runs_same_stopping": true,
+        "rounded_1_unchanged": true,
+        "rounded_3_unchanged": true,
+        "default_enabled": false
+      },
+      "speedup": 1.1773623233286559
+    },
+    "knk_scores": {
+      "runs": {
+        "baseline": [
+          {
+            "arm": "baseline",
+            "workload": "knk_scores",
+            "seconds": 0.013991749845445156,
+            "peak_rss_bytes": 106987520,
+            "counters": {
+              "dense_knockout_matrices": 3
+            },
+            "settings": {
+              "genes": 128,
+              "kos": [
+                "MALAT1",
+                "FTL",
+                "TMSB4X"
+              ],
+              "scores_only": false,
+              "manifold_backend": "structured",
+              "ma_n_dim": 2,
+              "arpack_start": "same explicit standard-normal v0, seed 21, both arms"
+            },
+            "retained_network_and_coordinate_bytes": 536576,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          },
+          {
+            "arm": "baseline",
+            "workload": "knk_scores",
+            "seconds": 0.010696541983634233,
+            "peak_rss_bytes": 111296512,
+            "counters": {
+              "dense_knockout_matrices": 3
+            },
+            "settings": {
+              "genes": 128,
+              "kos": [
+                "MALAT1",
+                "FTL",
+                "TMSB4X"
+              ],
+              "scores_only": false,
+              "manifold_backend": "structured",
+              "ma_n_dim": 2,
+              "arpack_start": "same explicit standard-normal v0, seed 21, both arms"
+            },
+            "retained_network_and_coordinate_bytes": 536576,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          },
+          {
+            "arm": "baseline",
+            "workload": "knk_scores",
+            "seconds": 0.010925458744168282,
+            "peak_rss_bytes": 107331584,
+            "counters": {
+              "dense_knockout_matrices": 3
+            },
+            "settings": {
+              "genes": 128,
+              "kos": [
+                "MALAT1",
+                "FTL",
+                "TMSB4X"
+              ],
+              "scores_only": false,
+              "manifold_backend": "structured",
+              "ma_n_dim": 2,
+              "arpack_start": "same explicit standard-normal v0, seed 21, both arms"
+            },
+            "retained_network_and_coordinate_bytes": 536576,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          }
+        ],
+        "current": [
+          {
+            "arm": "current",
+            "workload": "knk_scores",
+            "seconds": 0.011054791044443846,
+            "peak_rss_bytes": 111886336,
+            "counters": {
+              "dense_knockout_matrices": 0
+            },
+            "settings": {
+              "genes": 128,
+              "kos": [
+                "MALAT1",
+                "FTL",
+                "TMSB4X"
+              ],
+              "scores_only": true,
+              "manifold_backend": "structured",
+              "ma_n_dim": 2,
+              "arpack_start": "same explicit standard-normal v0, seed 21, both arms"
+            },
+            "retained_network_and_coordinate_bytes": 0,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          },
+          {
+            "arm": "current",
+            "workload": "knk_scores",
+            "seconds": 0.010715249925851822,
+            "peak_rss_bytes": 106971136,
+            "counters": {
+              "dense_knockout_matrices": 0
+            },
+            "settings": {
+              "genes": 128,
+              "kos": [
+                "MALAT1",
+                "FTL",
+                "TMSB4X"
+              ],
+              "scores_only": true,
+              "manifold_backend": "structured",
+              "ma_n_dim": 2,
+              "arpack_start": "same explicit standard-normal v0, seed 21, both arms"
+            },
+            "retained_network_and_coordinate_bytes": 0,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          },
+          {
+            "arm": "current",
+            "workload": "knk_scores",
+            "seconds": 0.010892583057284355,
+            "peak_rss_bytes": 111001600,
+            "counters": {
+              "dense_knockout_matrices": 0
+            },
+            "settings": {
+              "genes": 128,
+              "kos": [
+                "MALAT1",
+                "FTL",
+                "TMSB4X"
+              ],
+              "scores_only": true,
+              "manifold_backend": "structured",
+              "ma_n_dim": 2,
+              "arpack_start": "same explicit standard-normal v0, seed 21, both arms"
+            },
+            "retained_network_and_coordinate_bytes": 0,
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          }
+        ]
+      },
+      "medians": {
+        "baseline": {
+          "seconds": 0.010925458744168282,
+          "peak_rss_bytes": 107331584.0
+        },
+        "current": {
+          "seconds": 0.010892583057284355,
+          "peak_rss_bytes": 111001600.0
+        }
+      },
+      "comparisons": [
+        {
+          "max_absolute_errors": {
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0
+          },
+          "exact_arrays": {
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true
+          },
+          "changed_entries": {
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0
+          },
+          "exact_arrays": {
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true
+          },
+          "changed_entries": {
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0
+          },
+          "exact_arrays": {
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true
+          },
+          "changed_entries": {
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0
+          },
+          "exact_arrays": {
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true
+          },
+          "changed_entries": {
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0
+          },
+          "exact_arrays": {
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true
+          },
+          "changed_entries": {
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0
+          },
+          "exact_arrays": {
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true
+          },
+          "changed_entries": {
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0
+          }
+        }
+      ],
+      "compatibility": {
+        "all_arrays_bit_identical": true
+      },
+      "speedup": 1.003018171788182
+    },
+    "workflow": {
+      "runs": {
+        "baseline": [
+          {
+            "arm": "baseline",
+            "workload": "workflow",
+            "seconds": 0.09107674984261394,
+            "peak_rss_bytes": 117866496,
+            "counters": {},
+            "settings": {
+              "pcnet_q": 0.9,
+              "td_n_decimal": 3,
+              "nc_n_net": 3,
+              "nc_n_cells": 200,
+              "nc_n_comp": 3,
+              "td_k": 3,
+              "td_max_iter": 50,
+              "td_max_error": 1e-05,
+              "net_ma_n_dim": 2,
+              "knk_ma_n_dim": 2,
+              "pcnet_backend": "secular",
+              "manifold_backend": "dense",
+              "seed": 21,
+              "n_jobs": 1
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          },
+          {
+            "arm": "baseline",
+            "workload": "workflow",
+            "seconds": 0.0879899999126792,
+            "peak_rss_bytes": 121683968,
+            "counters": {},
+            "settings": {
+              "pcnet_q": 0.9,
+              "td_n_decimal": 3,
+              "nc_n_net": 3,
+              "nc_n_cells": 200,
+              "nc_n_comp": 3,
+              "td_k": 3,
+              "td_max_iter": 50,
+              "td_max_error": 1e-05,
+              "net_ma_n_dim": 2,
+              "knk_ma_n_dim": 2,
+              "pcnet_backend": "secular",
+              "manifold_backend": "dense",
+              "seed": 21,
+              "n_jobs": 1
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          },
+          {
+            "arm": "baseline",
+            "workload": "workflow",
+            "seconds": 0.08826950006186962,
+            "peak_rss_bytes": 122339328,
+            "counters": {},
+            "settings": {
+              "pcnet_q": 0.9,
+              "td_n_decimal": 3,
+              "nc_n_net": 3,
+              "nc_n_cells": 200,
+              "nc_n_comp": 3,
+              "td_k": 3,
+              "td_max_iter": 50,
+              "td_max_error": 1e-05,
+              "net_ma_n_dim": 2,
+              "knk_ma_n_dim": 2,
+              "pcnet_backend": "secular",
+              "manifold_backend": "dense",
+              "seed": 21,
+              "n_jobs": 1
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline"
+            }
+          }
+        ],
+        "current": [
+          {
+            "arm": "current",
+            "workload": "workflow",
+            "seconds": 0.0886214580386877,
+            "peak_rss_bytes": 121044992,
+            "counters": {},
+            "settings": {
+              "pcnet_q": 0.9,
+              "td_n_decimal": 3,
+              "nc_n_net": 3,
+              "nc_n_cells": 200,
+              "nc_n_comp": 3,
+              "td_k": 3,
+              "td_max_iter": 50,
+              "td_max_error": 1e-05,
+              "net_ma_n_dim": 2,
+              "knk_ma_n_dim": 2,
+              "pcnet_backend": "secular",
+              "manifold_backend": "dense",
+              "seed": 21,
+              "n_jobs": 1
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          },
+          {
+            "arm": "current",
+            "workload": "workflow",
+            "seconds": 0.08980470895767212,
+            "peak_rss_bytes": 120193024,
+            "counters": {},
+            "settings": {
+              "pcnet_q": 0.9,
+              "td_n_decimal": 3,
+              "nc_n_net": 3,
+              "nc_n_cells": 200,
+              "nc_n_comp": 3,
+              "td_k": 3,
+              "td_max_iter": 50,
+              "td_max_error": 1e-05,
+              "net_ma_n_dim": 2,
+              "knk_ma_n_dim": 2,
+              "pcnet_backend": "secular",
+              "manifold_backend": "dense",
+              "seed": 21,
+              "n_jobs": 1
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          },
+          {
+            "arm": "current",
+            "workload": "workflow",
+            "seconds": 0.08867529174312949,
+            "peak_rss_bytes": 122355712,
+            "counters": {},
+            "settings": {
+              "pcnet_q": 0.9,
+              "td_n_decimal": 3,
+              "nc_n_net": 3,
+              "nc_n_cells": 200,
+              "nc_n_comp": 3,
+              "td_k": 3,
+              "td_max_iter": 50,
+              "td_max_error": 1e-05,
+              "net_ma_n_dim": 2,
+              "knk_ma_n_dim": 2,
+              "pcnet_backend": "secular",
+              "manifold_backend": "dense",
+              "seed": 21,
+              "n_jobs": 1
+            },
+            "runtime": {
+              "python": "3.12.14",
+              "numpy": "2.5.3",
+              "scipy": "1.18.1",
+              "threadpools": [
+                {
+                  "user_api": "blas",
+                  "internal_api": "openblas",
+                  "num_threads": 1,
+                  "prefix": "libopenblas",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+                  "version": "0.3.34",
+                  "threading_layer": "openmp",
+                  "architecture": "VORTEX"
+                },
+                {
+                  "user_api": "openmp",
+                  "internal_api": "openmp",
+                  "num_threads": 1,
+                  "prefix": "libomp",
+                  "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+                  "version": null
+                }
+              ],
+              "source_repository": "/Users/xiehongjie/Documents/Cell/Fast-algorithms"
+            }
+          }
+        ]
+      },
+      "medians": {
+        "baseline": {
+          "seconds": 0.08826950006186962,
+          "peak_rss_bytes": 121683968.0
+        },
+        "current": {
+          "seconds": 0.08867529174312949,
+          "peak_rss_bytes": 121044992.0
+        }
+      },
+      "comparisons": [
+        {
+          "max_absolute_errors": {
+            "comparison_distance": 0.0,
+            "comparison_z": 0.0,
+            "comparison_fc": 0.0,
+            "comparison_p_value": 0.0,
+            "comparison_p_adj": 0.0,
+            "comparison_eigenvalues": 0.0,
+            "tensor_x": 0.0,
+            "tensor_y": 0.0,
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko0_wild": 0.0,
+            "ko0_knockout": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko1_wild": 0.0,
+            "ko1_knockout": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0,
+            "ko2_wild": 0.0,
+            "ko2_knockout": 0.0
+          },
+          "exact_arrays": {
+            "comparison_genes": true,
+            "comparison_distance": true,
+            "comparison_z": true,
+            "comparison_fc": true,
+            "comparison_p_value": true,
+            "comparison_p_adj": true,
+            "comparison_eigenvalues": true,
+            "tensor_x": true,
+            "tensor_y": true,
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko0_wild": true,
+            "ko0_knockout": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko1_wild": true,
+            "ko1_knockout": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true,
+            "ko2_wild": true,
+            "ko2_knockout": true
+          },
+          "changed_entries": {
+            "comparison_distance": 0,
+            "comparison_z": 0,
+            "comparison_fc": 0,
+            "comparison_p_value": 0,
+            "comparison_p_adj": 0,
+            "comparison_eigenvalues": 0,
+            "tensor_x": 0,
+            "tensor_y": 0,
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko0_wild": 0,
+            "ko0_knockout": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko1_wild": 0,
+            "ko1_knockout": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0,
+            "ko2_wild": 0,
+            "ko2_knockout": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "comparison_distance": 0.0,
+            "comparison_z": 0.0,
+            "comparison_fc": 0.0,
+            "comparison_p_value": 0.0,
+            "comparison_p_adj": 0.0,
+            "comparison_eigenvalues": 0.0,
+            "tensor_x": 0.0,
+            "tensor_y": 0.0,
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko0_wild": 0.0,
+            "ko0_knockout": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko1_wild": 0.0,
+            "ko1_knockout": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0,
+            "ko2_wild": 0.0,
+            "ko2_knockout": 0.0
+          },
+          "exact_arrays": {
+            "comparison_genes": true,
+            "comparison_distance": true,
+            "comparison_z": true,
+            "comparison_fc": true,
+            "comparison_p_value": true,
+            "comparison_p_adj": true,
+            "comparison_eigenvalues": true,
+            "tensor_x": true,
+            "tensor_y": true,
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko0_wild": true,
+            "ko0_knockout": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko1_wild": true,
+            "ko1_knockout": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true,
+            "ko2_wild": true,
+            "ko2_knockout": true
+          },
+          "changed_entries": {
+            "comparison_distance": 0,
+            "comparison_z": 0,
+            "comparison_fc": 0,
+            "comparison_p_value": 0,
+            "comparison_p_adj": 0,
+            "comparison_eigenvalues": 0,
+            "tensor_x": 0,
+            "tensor_y": 0,
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko0_wild": 0,
+            "ko0_knockout": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko1_wild": 0,
+            "ko1_knockout": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0,
+            "ko2_wild": 0,
+            "ko2_knockout": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "comparison_distance": 0.0,
+            "comparison_z": 0.0,
+            "comparison_fc": 0.0,
+            "comparison_p_value": 0.0,
+            "comparison_p_adj": 0.0,
+            "comparison_eigenvalues": 0.0,
+            "tensor_x": 0.0,
+            "tensor_y": 0.0,
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko0_wild": 0.0,
+            "ko0_knockout": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko1_wild": 0.0,
+            "ko1_knockout": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0,
+            "ko2_wild": 0.0,
+            "ko2_knockout": 0.0
+          },
+          "exact_arrays": {
+            "comparison_genes": true,
+            "comparison_distance": true,
+            "comparison_z": true,
+            "comparison_fc": true,
+            "comparison_p_value": true,
+            "comparison_p_adj": true,
+            "comparison_eigenvalues": true,
+            "tensor_x": true,
+            "tensor_y": true,
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko0_wild": true,
+            "ko0_knockout": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko1_wild": true,
+            "ko1_knockout": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true,
+            "ko2_wild": true,
+            "ko2_knockout": true
+          },
+          "changed_entries": {
+            "comparison_distance": 0,
+            "comparison_z": 0,
+            "comparison_fc": 0,
+            "comparison_p_value": 0,
+            "comparison_p_adj": 0,
+            "comparison_eigenvalues": 0,
+            "tensor_x": 0,
+            "tensor_y": 0,
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko0_wild": 0,
+            "ko0_knockout": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko1_wild": 0,
+            "ko1_knockout": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0,
+            "ko2_wild": 0,
+            "ko2_knockout": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "comparison_distance": 0.0,
+            "comparison_z": 0.0,
+            "comparison_fc": 0.0,
+            "comparison_p_value": 0.0,
+            "comparison_p_adj": 0.0,
+            "comparison_eigenvalues": 0.0,
+            "tensor_x": 0.0,
+            "tensor_y": 0.0,
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko0_wild": 0.0,
+            "ko0_knockout": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko1_wild": 0.0,
+            "ko1_knockout": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0,
+            "ko2_wild": 0.0,
+            "ko2_knockout": 0.0
+          },
+          "exact_arrays": {
+            "comparison_genes": true,
+            "comparison_distance": true,
+            "comparison_z": true,
+            "comparison_fc": true,
+            "comparison_p_value": true,
+            "comparison_p_adj": true,
+            "comparison_eigenvalues": true,
+            "tensor_x": true,
+            "tensor_y": true,
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko0_wild": true,
+            "ko0_knockout": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko1_wild": true,
+            "ko1_knockout": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true,
+            "ko2_wild": true,
+            "ko2_knockout": true
+          },
+          "changed_entries": {
+            "comparison_distance": 0,
+            "comparison_z": 0,
+            "comparison_fc": 0,
+            "comparison_p_value": 0,
+            "comparison_p_adj": 0,
+            "comparison_eigenvalues": 0,
+            "tensor_x": 0,
+            "tensor_y": 0,
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko0_wild": 0,
+            "ko0_knockout": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko1_wild": 0,
+            "ko1_knockout": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0,
+            "ko2_wild": 0,
+            "ko2_knockout": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "comparison_distance": 0.0,
+            "comparison_z": 0.0,
+            "comparison_fc": 0.0,
+            "comparison_p_value": 0.0,
+            "comparison_p_adj": 0.0,
+            "comparison_eigenvalues": 0.0,
+            "tensor_x": 0.0,
+            "tensor_y": 0.0,
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko0_wild": 0.0,
+            "ko0_knockout": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko1_wild": 0.0,
+            "ko1_knockout": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0,
+            "ko2_wild": 0.0,
+            "ko2_knockout": 0.0
+          },
+          "exact_arrays": {
+            "comparison_genes": true,
+            "comparison_distance": true,
+            "comparison_z": true,
+            "comparison_fc": true,
+            "comparison_p_value": true,
+            "comparison_p_adj": true,
+            "comparison_eigenvalues": true,
+            "tensor_x": true,
+            "tensor_y": true,
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko0_wild": true,
+            "ko0_knockout": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko1_wild": true,
+            "ko1_knockout": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true,
+            "ko2_wild": true,
+            "ko2_knockout": true
+          },
+          "changed_entries": {
+            "comparison_distance": 0,
+            "comparison_z": 0,
+            "comparison_fc": 0,
+            "comparison_p_value": 0,
+            "comparison_p_adj": 0,
+            "comparison_eigenvalues": 0,
+            "tensor_x": 0,
+            "tensor_y": 0,
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko0_wild": 0,
+            "ko0_knockout": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko1_wild": 0,
+            "ko1_knockout": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0,
+            "ko2_wild": 0,
+            "ko2_knockout": 0
+          }
+        },
+        {
+          "max_absolute_errors": {
+            "comparison_distance": 0.0,
+            "comparison_z": 0.0,
+            "comparison_fc": 0.0,
+            "comparison_p_value": 0.0,
+            "comparison_p_adj": 0.0,
+            "comparison_eigenvalues": 0.0,
+            "tensor_x": 0.0,
+            "tensor_y": 0.0,
+            "ko0_distance": 0.0,
+            "ko0_z": 0.0,
+            "ko0_fc": 0.0,
+            "ko0_p_value": 0.0,
+            "ko0_p_adj": 0.0,
+            "ko0_eigenvalues": 0.0,
+            "ko0_wild": 0.0,
+            "ko0_knockout": 0.0,
+            "ko1_distance": 0.0,
+            "ko1_z": 0.0,
+            "ko1_fc": 0.0,
+            "ko1_p_value": 0.0,
+            "ko1_p_adj": 0.0,
+            "ko1_eigenvalues": 0.0,
+            "ko1_wild": 0.0,
+            "ko1_knockout": 0.0,
+            "ko2_distance": 0.0,
+            "ko2_z": 0.0,
+            "ko2_fc": 0.0,
+            "ko2_p_value": 0.0,
+            "ko2_p_adj": 0.0,
+            "ko2_eigenvalues": 0.0,
+            "ko2_wild": 0.0,
+            "ko2_knockout": 0.0
+          },
+          "exact_arrays": {
+            "comparison_genes": true,
+            "comparison_distance": true,
+            "comparison_z": true,
+            "comparison_fc": true,
+            "comparison_p_value": true,
+            "comparison_p_adj": true,
+            "comparison_eigenvalues": true,
+            "tensor_x": true,
+            "tensor_y": true,
+            "ko0_genes": true,
+            "ko0_distance": true,
+            "ko0_z": true,
+            "ko0_fc": true,
+            "ko0_p_value": true,
+            "ko0_p_adj": true,
+            "ko0_eigenvalues": true,
+            "ko0_wild": true,
+            "ko0_knockout": true,
+            "ko1_genes": true,
+            "ko1_distance": true,
+            "ko1_z": true,
+            "ko1_fc": true,
+            "ko1_p_value": true,
+            "ko1_p_adj": true,
+            "ko1_eigenvalues": true,
+            "ko1_wild": true,
+            "ko1_knockout": true,
+            "ko2_genes": true,
+            "ko2_distance": true,
+            "ko2_z": true,
+            "ko2_fc": true,
+            "ko2_p_value": true,
+            "ko2_p_adj": true,
+            "ko2_eigenvalues": true,
+            "ko2_wild": true,
+            "ko2_knockout": true
+          },
+          "changed_entries": {
+            "comparison_distance": 0,
+            "comparison_z": 0,
+            "comparison_fc": 0,
+            "comparison_p_value": 0,
+            "comparison_p_adj": 0,
+            "comparison_eigenvalues": 0,
+            "tensor_x": 0,
+            "tensor_y": 0,
+            "ko0_distance": 0,
+            "ko0_z": 0,
+            "ko0_fc": 0,
+            "ko0_p_value": 0,
+            "ko0_p_adj": 0,
+            "ko0_eigenvalues": 0,
+            "ko0_wild": 0,
+            "ko0_knockout": 0,
+            "ko1_distance": 0,
+            "ko1_z": 0,
+            "ko1_fc": 0,
+            "ko1_p_value": 0,
+            "ko1_p_adj": 0,
+            "ko1_eigenvalues": 0,
+            "ko1_wild": 0,
+            "ko1_knockout": 0,
+            "ko2_distance": 0,
+            "ko2_z": 0,
+            "ko2_fc": 0,
+            "ko2_p_value": 0,
+            "ko2_p_adj": 0,
+            "ko2_eigenvalues": 0,
+            "ko2_wild": 0,
+            "ko2_knockout": 0
+          }
+        }
+      ],
+      "compatibility": {
+        "all_arrays_bit_identical": true
+      },
+      "speedup": 0.9954238472376798
+    }
+  },
+  "raw_artifacts": "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round2/tenifold"
+}

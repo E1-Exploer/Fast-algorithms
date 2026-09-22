@@ -71,9 +71,12 @@ def fit_genes_fast(
     ``Net.fit_genes``. Bayesian ridge is intentionally outside this function's
     scope.
 
-    ``target_batch_size`` bounds the number of expression slices and temporary
-    coefficient matrices retained at once, on CPU as well as GPU. With
-    ``save_coefs=False`` completed batches retain only their summary tables.
+    Identical ordered predictor/state lists share one CPU design across the
+    entire fit, including targets outside the same target tile. CPU solves
+    at most ``target_batch_size`` right-hand sides and ``bag_batch_size`` bags
+    per tile. With ``save_coefs=False`` it merges coefficient blocks into
+    summary tables instead of storing every bag coefficient. Duplicate names
+    and the GPU path retain their reference coefficient-table behavior.
     """
     required = (
         "gem",
@@ -93,6 +96,8 @@ def fit_genes_fast(
         raise ValueError("bagging_number must be >= 1")
     if int(target_batch_size) < 1:
         raise ValueError("target_batch_size must be >= 1")
+    if int(bag_batch_size) < 1:
+        raise ValueError("bag_batch_size must be >= 1")
 
     if target_genes is None:
         target_genes = net.all_genes
@@ -120,15 +125,50 @@ def fit_genes_fast(
             }
         )
 
-    # Keep metadata for all genes, but slice expression only inside a bounded
-    # helper call. Its arrays/results are released before the next call starts.
+    # Group metadata before slicing expression: a full ordered design stays
+    # together even when its targets were separated in the input sequence.
+    # The expression source, row order and scaling are fixed for this call.
     frame = net.gem_standerdized if scaling else net.gem
     schedule_cache: dict[tuple[int, int, int], BaggingSchedule] = {}
     summaries = {}
     saved_coefficients = {}
+    groups = {}
+    for index, record in enumerate(records):
+        columns = record["reg_all"]
+        shareable = frame.columns.is_unique and len(set(columns)) == len(columns)
+        key = ("design", tuple(columns)) if shareable else ("independent", index)
+        groups.setdefault(key, []).append(record)
+
+    batches = []
+    pending = []
+    for group in groups.values():
+        if pending and len(pending) + len(group) > int(target_batch_size):
+            batches.append(pending)
+            pending = []
+        pending.extend(group)
+    if pending:
+        batches.append(pending)
 
     def fit_batch(batch):
-        matrices = [np.asarray(frame[r["reg_all"]].values) for r in batch]
+        # One expression source and row order are fixed for this batch.
+        # Reuse only exactly equal *ordered* predictor/state column lists:
+        # changing column order would change the bagging feature draws.
+        # Duplicate column names keep the original pandas/sklearn path.
+        designs = {}
+        matrices = []
+        unique_frame_columns = frame.columns.is_unique
+        for record in batch:
+            columns = record["reg_all"]
+            key = tuple(columns)
+            can_share = unique_frame_columns and len(set(columns)) == len(columns)
+            if not can_share:
+                matrix = np.asarray(frame[columns].values)
+            else:
+                matrix = designs.get(key)
+                if matrix is None:
+                    matrix = np.ascontiguousarray(frame[columns].values)
+                    designs[key] = matrix
+            matrices.append(matrix)
         responses = [np.asarray(net.gem[r["target"]].values) for r in batch]
         results = {}
         gpu_buckets: dict[tuple[int, int, str], list[int]] = {}
@@ -149,10 +189,13 @@ def fit_genes_fast(
                 [matrices[i] for i in indices], [responses[i] for i in indices],
                 feature_names=[batch[i]["reg_all"] for i in indices],
                 n_estimators=int(bagging_number), alpha=alpha, n_jobs=n_jobs,
+                schedule_cache=schedule_cache, target_batch_size=target_batch_size,
+                summary_only=not save_coefs, bag_batch_size=bag_batch_size,
             )
 
         cpu_count = len(cpu_indices)
         gpu_count = 0
+        summary_indices = set(cpu_indices) if not save_coefs else set()
         results.update(zip(cpu_indices, fit_cpu(cpu_indices), strict=True))
         for key, indices in gpu_buckets.items():
             schedule_key = (*key[:2], int(bagging_number))
@@ -178,11 +221,18 @@ def fit_genes_fast(
                     RuntimeWarning, stacklevel=2,
                 )
                 coefficients = fit_cpu(indices)
+                if not save_coefs:
+                    summary_indices.update(indices)
                 cpu_count += len(indices)
             results.update(zip(indices, coefficients, strict=True))
 
         for index, record in enumerate(batch):
             coefficients = results.pop(index)
+            target_gene = record["target"]
+            if index in summary_indices:
+                selected = _celloracle_intersect(record["reggenes"], coefficients.index.values)
+                summaries[target_gene] = coefficients.loc[selected]
+                continue
             selected = _celloracle_intersect(
                 record["reggenes"], coefficients.columns.values
             )
@@ -193,8 +243,7 @@ def fit_genes_fast(
                 saved_coefficients[target_gene] = coefficients
         return cpu_count, gpu_count
 
-    batch_size = int(target_batch_size)
-    iterator = range(0, len(records), batch_size)
+    iterator = batches
     if verbose:
         try:
             from tqdm.auto import tqdm
@@ -202,8 +251,8 @@ def fit_genes_fast(
             iterator = tqdm(iterator, desc="CellOracle-Fast batches")
         except ImportError:
             pass
-    for start in iterator:
-        cpu_count, gpu_count = fit_batch(records[start:start + batch_size])
+    for batch in iterator:
+        cpu_count, gpu_count = fit_batch(batch)
         cpu_genes += cpu_count
         gpu_genes += gpu_count
 

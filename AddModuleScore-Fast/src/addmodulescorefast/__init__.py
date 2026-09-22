@@ -1,6 +1,8 @@
 """AddModuleScore-Fast: Seurat / Tirosh module scores, operators A–D."""
 
 from .score import (
+    ModuleScorePlan,
+    prepare_module_score,
     add_module_score,
     cut_number,
     module_score_from_indices,
@@ -8,6 +10,8 @@ from .score import (
 )
 
 __all__ = [
+    "ModuleScorePlan",
+    "prepare_module_score",
     "add_module_score",
     "cut_number",
     "module_score_from_indices",

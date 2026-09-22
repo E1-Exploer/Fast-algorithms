@@ -1,0 +1,222 @@
+{
+  "scope": "Frozen round-2 Fast independent signatures versus shared recovery; real motif ranks",
+  "baseline": {
+    "path": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round3/baseline",
+    "provenance_file": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round3/baseline-provenance.txt",
+    "description": "Complete frozen second-round working tree, including uncommitted round-2 changes"
+  },
+  "input": {
+    "rankings": "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget-input/rankings.npy",
+    "metadata": "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget-input/inputs.json",
+    "motifs": 24453,
+    "loaded_genes": 897,
+    "rank_dtype": "int16",
+    "total_genes": 27015,
+    "signatures": 49,
+    "member_entries": 1803,
+    "unique_members": 897,
+    "input_is_exact_member_union": true,
+    "source_metadata": {
+      "total_genes": 27015,
+      "source": {
+        "database": "https://resources.aertslab.org/cistarget/databases/homo_sapiens/hg38/refseq_r80/mc9nr/gene_based/hg38__refseq-r80__500bp_up_and_100bp_down_tss.mc9nr.genes_vs_motifs.rankings.feather",
+        "bytes": 1271446522,
+        "last_modified": "Wed, 29 Jun 2022 15:45:57 GMT",
+        "etag": "\"4bc8bbfa-5e2980c8c9740\"",
+        "record_batches": 1,
+        "http_requests": 894,
+        "downloaded_bytes": 45036193,
+        "preparation_seconds": 56.82146587502211,
+        "reader": "Arrow IPC selected fields; remote HTTP byte ranges"
+      },
+      "original_gene_count": 2000,
+      "matched_slice_gene_count": 1960,
+      "cells": 800,
+      "cell_seed": 21,
+      "slice": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g2000_c800.npz",
+      "gmt": "/Users/xiehongjie/Documents/Cell/work/multi-algorithm-optimization/resources/h.all.v7.5.symbols.gmt",
+      "cell_identity": "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget-input/cell_identity.npz",
+      "rankings_shape": [
+        24453,
+        897
+      ],
+      "rankings_dtype": "int16",
+      "rank_semantics": "original 0-based database ranks; no reranking after gene matching",
+      "set_policy": "Hallmark members intersect saved 2000-gene slice and database, at least 2 retained; unit weights on retained members",
+      "interpretation": "motif \u00d7 gene-set enrichment kernel on the gene universe selected from the fixed 800 cells; not 800 motif rows and not expression ranks",
+      "runtime": {
+        "python": "3.12.14",
+        "numpy": "2.5.3",
+        "pyarrow": "25.0.1"
+      }
+    }
+  },
+  "settings": {
+    "total_genes": 27015,
+    "auc_threshold": 0.05,
+    "rank_threshold": null,
+    "block_size": 256
+  },
+  "environment": {
+    "python": "3.12.14",
+    "executable": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/bin/python",
+    "platform": "macOS-26.5.1-arm64-arm-64bit",
+    "numpy": "2.5.3",
+    "cistargetfast": "0.1.0",
+    "threads": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1"
+    },
+    "threadpools": [
+      {
+        "user_api": "blas",
+        "internal_api": "openblas",
+        "num_threads": 1,
+        "prefix": "libopenblas",
+        "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libopenblas.0.dylib",
+        "version": "0.3.34",
+        "threading_layer": "openmp",
+        "architecture": "VORTEX"
+      },
+      {
+        "user_api": "openmp",
+        "internal_api": "openmp",
+        "num_threads": 1,
+        "prefix": "libomp",
+        "filepath": "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/lib/libomp.dylib",
+        "version": null
+      }
+    ]
+  },
+  "protocol": {
+    "fresh_processes_per_arm": 3,
+    "threads": 1,
+    "ordering": "alternating",
+    "warmup": "none",
+    "timing": "Includes output allocation, signature gather, each arm's preparation and scoring; excludes imports, input I/O, common metadata parsing and output serialization",
+    "rss": "Whole-process ru_maxrss after scoring and before serialization; macOS bytes, Linux converted from KiB; includes runtime, inputs and outputs",
+    "instrumentation": "Both arms count actual np.clip calls and input element counts inside the timed recovery code"
+  },
+  "correctness": {
+    "equivalent": true,
+    "identical_identities": true,
+    "max_abs_errors": {
+      "auc": 0.0,
+      "nes": 0.0
+    },
+    "atol": 1e-12,
+    "rtol": 1e-12
+  },
+  "summary": {
+    "old": {
+      "median_kernel_seconds": 0.21386249968782067,
+      "median_whole_process_peak_rss_bytes": 339329024
+    },
+    "new": {
+      "median_kernel_seconds": 0.12166637508198619,
+      "median_whole_process_peak_rss_bytes": 163905536
+    }
+  },
+  "speedup": 1.7577781827041954,
+  "runs": [
+    {
+      "arm": "old",
+      "source_root": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round3/baseline",
+      "kernel_seconds": 0.22909995820373297,
+      "whole_process_peak_rss_bytes": 351240192,
+      "work": {
+        "clipping_calls": 49,
+        "clipped_rank_values": 44088759
+      },
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget/attempt2/old-1.npz",
+      "process_wall_seconds": 0.36442816723138094,
+      "repeat": 1
+    },
+    {
+      "arm": "new",
+      "source_root": "/Users/xiehongjie/Documents/Cell/Fast-algorithms",
+      "kernel_seconds": 0.12323491694405675,
+      "whole_process_peak_rss_bytes": 163905536,
+      "work": {
+        "clipping_calls": 96,
+        "clipped_rank_values": 21934341
+      },
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget/attempt2/new-1.npz",
+      "process_wall_seconds": 0.22962574986740947,
+      "repeat": 1
+    },
+    {
+      "arm": "new",
+      "source_root": "/Users/xiehongjie/Documents/Cell/Fast-algorithms",
+      "kernel_seconds": 0.12161479098722339,
+      "whole_process_peak_rss_bytes": 161611776,
+      "work": {
+        "clipping_calls": 96,
+        "clipped_rank_values": 21934341
+      },
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget/attempt2/new-2.npz",
+      "process_wall_seconds": 0.21315558394417167,
+      "repeat": 2
+    },
+    {
+      "arm": "old",
+      "source_root": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round3/baseline",
+      "kernel_seconds": 0.21386249968782067,
+      "whole_process_peak_rss_bytes": 339329024,
+      "work": {
+        "clipping_calls": 49,
+        "clipped_rank_values": 44088759
+      },
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget/attempt2/old-2.npz",
+      "process_wall_seconds": 0.3161161248572171,
+      "repeat": 2
+    },
+    {
+      "arm": "old",
+      "source_root": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round3/baseline",
+      "kernel_seconds": 0.20284112496301532,
+      "whole_process_peak_rss_bytes": 338460672,
+      "work": {
+        "clipping_calls": 49,
+        "clipped_rank_values": 44088759
+      },
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget/attempt2/old-3.npz",
+      "process_wall_seconds": 0.3085288340225816,
+      "repeat": 3
+    },
+    {
+      "arm": "new",
+      "source_root": "/Users/xiehongjie/Documents/Cell/Fast-algorithms",
+      "kernel_seconds": 0.12166637508198619,
+      "whole_process_peak_rss_bytes": 165543936,
+      "work": {
+        "clipping_calls": 96,
+        "clipped_rank_values": 21934341
+      },
+      "arrays": "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget/attempt2/new-3.npz",
+      "process_wall_seconds": 0.21283324994146824,
+      "repeat": 3
+    }
+  ],
+  "reproduce": [
+    "/Users/xiehongjie/Documents/Cell/work/cellchat-optimization/runtime/env/bin/python",
+    "/Users/xiehongjie/Documents/Cell/Fast-algorithms/CellWorkflow/benchmarks/round3/benchmark_cistarget.py",
+    "--rankings",
+    "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget-input/rankings.npy",
+    "--metadata",
+    "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget-input/inputs.json",
+    "--baseline",
+    "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round3/baseline",
+    "--block-size",
+    "256",
+    "--auc-threshold",
+    "0.05",
+    "--output",
+    "/Users/xiehongjie/Documents/Cell/Fast-algorithms/CellWorkflow/benchmarks/round3/results/cistarget.json",
+    "--arrays-dir",
+    "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round3/cistarget/attempt2"
+  ]
+}

@@ -51,11 +51,17 @@ def cp_als_sparse(
     init: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
     seed: int | None = None,
     reconstruct: str = "mean",
+    reuse_products: bool = False,
 ) -> CPResult:
     """CP-ALS on a list of gene × gene (possibly sparse) networks.
 
     ``init`` should be the same ``rnorm`` factors that scTenifoldNet
     draws after ``set.seed(1)`` if iterate-level parity with R is required.
+
+    ``reuse_products=True`` retains X_k @ B from the C update for the next
+    A update. This is algebraically equivalent but changes floating-point
+    multiplication order; it is opt-in because it can affect CP stopping
+    and downstream decimal rounding. The default preserves the old order.
     """
     if not networks:
         raise ValueError("networks must be non-empty")
@@ -85,6 +91,7 @@ def cp_als_sparse(
     residual = np.inf
     converged = False
     iterations = 0
+    cached_products = None
 
     for iteration in range(int(max_iter)):
         iterations = iteration + 1
@@ -92,7 +99,11 @@ def cp_als_sparse(
         gram = (B.T @ B) * (C.T @ C)
         mttkrp = np.zeros((n_genes, rank), dtype=np.float64)
         for k, (csr, _) in enumerate(pairs):
-            mttkrp += csr @ (B * C[k])
+            if cached_products is None:
+                mttkrp += csr @ (B * C[k])
+            else:
+                mttkrp += cached_products[k] * C[k]
+        cached_products = None
         tmp = np.linalg.solve(gram.T, mttkrp.T).T
         A, lambdas = _normalize_columns(tmp)
 
@@ -105,8 +116,14 @@ def cp_als_sparse(
 
         gram = (A.T @ A) * (B.T @ B)
         mttkrp = np.zeros((n_net, rank), dtype=np.float64)
+        next_products = [] if reuse_products else None
         for k, (csr, _) in enumerate(pairs):
-            mttkrp[k] = np.sum(A * (csr @ B), axis=0)
+            product = csr @ B
+            mttkrp[k] = np.sum(A * product, axis=0)
+            if next_products is not None:
+                next_products.append(product)
+        cached_products = next_products
+        del next_products, product
         tmp = np.linalg.solve(gram.T, mttkrp.T).T
         C, lambdas = _normalize_columns(tmp)
 
@@ -119,6 +136,7 @@ def cp_als_sparse(
             break
         prev_resid = residual
 
+    cached_products = None
     if reconstruct == "mean":
         mean_c = np.mean(C, axis=0)
         network = (A * (lambdas * mean_c)) @ B.T
@@ -154,6 +172,7 @@ def tensor_decomposition_fast(
     n_decimal: int = 1,
     init: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
     seed: int | None = None,
+    reuse_products: bool = False,
 ) -> np.ndarray:
     """Drop-in replacement for the X-only branch of ``tensorDecomposition``."""
     result = cp_als_sparse(
@@ -164,5 +183,6 @@ def tensor_decomposition_fast(
         init=init,
         seed=seed,
         reconstruct="mean",
+        reuse_products=reuse_products,
     )
     return np.round(result.network, int(n_decimal), out=result.network)

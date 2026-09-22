@@ -159,3 +159,84 @@ common edge quantile and CP rounding settings, since the two packages'
 defaults differ.
 
 Cite the scTenifoldNet paper. Deep dive: `OPTIMIZATION_REPORT.md`.
+
+## Bounded PCR workspace and optional CP product reuse
+
+The secular PCR backend now consumes target genes in blocks of 256. It
+retains at most `cells × components × gene_chunk` leave-one-gene vectors,
+then performs the same two full-shape matrix products used previously.
+Use `pcr_coefficients_secular(..., gene_chunk=...)`, or
+`pcnet(..., secular_gene_chunk=...)`, to choose the block width. The required
+gene × gene output, global edge quantile, prior handling and rounding are
+unchanged; this does not make the complete method linear in gene count.
+
+`cp_als_sparse(..., reuse_products=True)` and
+`tensor_decomposition_fast(..., reuse_products=True)` experimentally reuse
+the sparse `X_k @ B` products from the C update in the next A update.
+This saves one sparse product per network after the first iteration, at
+the cost of retaining `networks × genes × rank` values. It reassociates
+floating-point products and can affect CP convergence or decimal rounding;
+the compatibility default is **False**. Do not describe this option as
+bit-identical or enable it silently in a pipeline.
+
+The fixed-input comparison script is
+[`benchmark_tenifold.py`](../CellWorkflow/benchmarks/round2/benchmark_tenifold.py).
+It compares these paths with exported commit `adb0d82`, records actual
+sparse-product counts and maximum secular block widths, and checks CP
+stopping plus both one- and three-decimal network rounding separately.
+
+Measured against that baseline on the saved GSE131907 seed-21 800 cells,
+with three fresh single-thread processes per arm (medians):
+
+| Workload | Baseline → current time | Process peak RSS | Output check |
+| --- | --- | --- | --- |
+| Secular PCR, 2000 genes × 800 cells, 3 components | 0.5236 → 0.5614 s | 284.09 → 227.94 MiB | Coefficients and globally thresholded network bit-identical |
+| Optional CP reuse, 128 genes, 3 networks, rank 3 | 0.004068 → 0.003455 s | 97.94 → 98.84 MiB | Both stop at iteration 32; one-/three-decimal networks identical |
+| Default Net + 3 KO workflow, 128 genes × 800 cells | 0.08827 → 0.08868 s | 116.05 → 115.44 MiB | All recorded tensors, networks and regulation arrays bit-identical |
+
+PCR cuts measured peak RSS by 19.8% but takes 7.2% longer here; it is a
+memory tradeoff. The largest secular block falls from 2000 genes to 256
+(eight calls). Width 256 is a configurable workspace bound, not a measured
+optimum. The CP option reduces counted sparse products from 288 to 195;
+its raw network differs by at most 6.66e-16 (13,386 entries differ in low
+bits), and component weights by 3.41e-13. This input's unchanged stopping
+and rounding are **not** a guarantee for other inputs, so the option stays
+disabled by default. The CP timings are only a few milliseconds.
+
+The workflow uses the first 128 selected genes and a computational split
+of the same 800 cells into 400/400, with three networks and three KO genes;
+these results do not establish full 2000-gene workflow performance. RSS
+includes imports and input loading, and is captured before serialization.
+See [raw measurements and array comparisons](../CellWorkflow/benchmarks/round2/results/tenifold.json).
+
+## Sparse storage for named prior edges
+
+Two-column `prior_network` edge lists now use an internal list of retained
+edges and their duplicate counts instead of a dense gene × gene incidence
+matrix. The actual PCR values on those edges are saved **after** the usual
+symmetrization/scaling and restored **after** the same global quantile.
+Repeated rows still multiply the saved value by their incidence count;
+zero values and final diagonal clearing retain their original rules.
+`make_networks` parses the prior once and maps it against each resample's
+expressed genes, including the original last-match rule for repeated gene
+names. It does not change resampling or its worker-memory budget.
+
+Dense prior masks, `prior_mask_from_edges` and
+`apply_prior_soft_constraint` keep their public contracts. The PCR output
+and global quantile remain dense; this change only removes the extra
+dense incidence for an edge-list input. It does not infer a prior network
+from the expression data or use DoRothEA's regulation signs as weights.
+See [the third-round experiment](../CellWorkflow/benchmarks/round3/prior.md)
+for the frozen-worktree comparison, data scope and reproduction command.
+
+On the unchanged 2000-gene/800-cell seed-21 slice with real DoRothEA A/B/C
+edges (460 retained edges), three fresh single-thread runs per arm give:
+single pcNet **295.61 → 266.73 MiB** peak RSS with time essentially unchanged
+(0.5954 → 0.5982 s); three 400-cell network resamples **321.50 → 286.27 MiB**
+and 0.7823 → 0.7498 s (1.043×). All recorded outputs, CSR structure and
+input identities are exactly equal. The three-resample path parses the
+prior **3 → 1** times and creates **3 → 0** dense prior masks. Its largest
+incidence array of 32,000,000 bytes becomes 11,040 bytes of edge indices
+and weights, excluding the additional named-edge Python objects. These
+are comparisons to the frozen complete round-2 worktree, not Git HEAD
+alone; see [the measurements](../CellWorkflow/benchmarks/round3/results/prior.json).

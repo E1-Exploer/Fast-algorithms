@@ -347,6 +347,12 @@ getAffinityMat = function(TPM,
 
   if(verbose) loginfo("Denoising ...")
   denoise <- as.integer(denoise)
+  if (exists("finish_affinity_owned", mode = "function")) {
+    # affinityMat is owned by this call: it was just created by %*% above.
+    # Its input expression and LR data remain untouched. Avoid cloning,
+    # transposing and dividing several separate cells x cells matrices.
+    return(finish_affinity_owned(affinityMat, denoise, eps))
+  }
   if (exists("denoise_affinity_rows", mode = "function")) {
     affinityMat <- denoise_affinity_rows(affinityMat, denoise)
   } else {

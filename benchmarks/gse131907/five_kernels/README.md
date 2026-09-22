@@ -1,5 +1,11 @@
 # GSE131907：AddModuleScore 与 CisTarget 真实任务
 
+**历史范围说明**：下文 CisTarget 项使用真实细胞表达生成排名，验证的是
+recovery AUC 的通用计算公式，**不是使用 motif 数据库的 cisTarget 富集分析**。
+不得据此声明完成了真实 motif 富集或 motif 数据库读取验证。
+使用作者真实 motif 排名、保留完整排名背景的后续对照见
+[第三轮优化记录](../../../第三轮优化记录.md)。下文保留原实验定义和测量结果。
+
 本目录保留 **AddModuleScore / CisTarget** 两个核。`five_kernels` 路径和内部
 `FIVE_KERNEL_*` 环境变量沿用原名，便于已有调用继续使用。合成 7500×7500 梯子
 属于另一组实验，不应与这里的真实数据切片结果混报。

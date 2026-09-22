@@ -258,14 +258,39 @@ def _ssgsea_block(
     return _ssgsea_rank_block(ranks, pos, sets, alpha)
 
 
+class SSGSEAPlan:
+    """Prepare unique set members and their shared union once.
+
+    Each rank block transforms a participating gene once, even when that
+    gene belongs to several sets. Reductions retain ascending gene order.
+    """
+
+    def __init__(self, gene_sets, n_genes):
+        self.n_genes = int(n_genes)
+        self.sets = _validate_sets(gene_sets, self.n_genes)
+        self.targets = np.unique(np.concatenate(self.sets))
+        self.members = [np.searchsorted(self.targets, indices) for indices in self.sets]
+        self.max_set_size = max(indices.size for indices in self.sets)
+
+    def __len__(self):
+        return len(self.sets)
+
+    def score(self, average_ranks, descending_positions, *, alpha=.25, normalize=True):
+        return ssgsea_from_ranks(average_ranks, descending_positions, self,
+                                alpha=alpha, normalize=normalize)
+
+
 def _ssgsea_rank_block(ranks, pos, sets, alpha):
     n_genes, n_samples = ranks.shape
-    scores = np.empty((len(sets), n_samples), dtype=np.float64)
-    for i, indices in enumerate(sets):
+    plan = sets if isinstance(sets, SSGSEAPlan) else SSGSEAPlan(sets, n_genes)
+    scores = np.empty((len(plan), n_samples), dtype=np.float64)
+    weights = np.abs(ranks[plan.targets].astype(np.float64)) ** alpha
+    terms = n_genes - pos[plan.targets]
+    for i, indices in enumerate(plan.members):
         # Preserve the previous arithmetic and ascending gene-index reduction
         # order, without expanding all sets to the longest set's length.
-        w = np.abs(ranks[indices].astype(np.float64, copy=False)) ** alpha
-        term = n_genes - pos[indices]
+        w = weights[indices]
+        term = terms[indices]
         step_in = (w * term).sum(axis=0) / np.maximum(w.sum(axis=0), 1e-300)
         step_out = (n_genes * (n_genes + 1) / 2.0 - term.sum(axis=0)) / (
             n_genes - float(indices.size)
@@ -303,8 +328,10 @@ def ssgsea_from_ranks(
     if (not np.issubdtype(pos.dtype, np.integer) or (pos < 0).any()
             or (pos >= n_genes).any()):
         raise ValueError("descending positions must be integers from 0 to n_genes - 1")
-    sets = _validate_sets(gene_sets, n_genes)
-    scores = _ssgsea_rank_block(average.astype(np.int64), pos, sets, alpha)
+    plan = gene_sets if isinstance(gene_sets, SSGSEAPlan) else SSGSEAPlan(gene_sets, n_genes)
+    if plan.n_genes != n_genes:
+        raise ValueError("ranks must match the plan's complete gene background")
+    scores = _ssgsea_rank_block(average.astype(np.int64), pos, plan, alpha)
     if normalize:
         span = float(scores.max() - scores.min())
         if span == 0.0 or not np.isfinite(span):
@@ -338,9 +365,9 @@ def ssgsea(
     if A.ndim != 2:
         raise ValueError("X must be genes × samples")
     n_genes, n_samples = A.shape
-    sets = _validate_sets(gene_sets, n_genes)
+    sets = SSGSEAPlan(gene_sets, n_genes)
     chunk = _ssgsea_sample_chunk(
-        n_genes, n_samples, max(s.size for s in sets), working_memory_mb, sample_chunk
+        n_genes, n_samples, sets.max_set_size, working_memory_mb, sample_chunk
     )
     scores = np.empty((len(sets), n_samples), dtype=np.float64)
     for start in range(0, n_samples, chunk):

@@ -16,7 +16,7 @@ from contextlib import nullcontext
 import numpy as np
 from scipy import sparse
 
-from .pcnet import pcnet
+from .pcnet import _prepare_prior_edges, pcnet
 
 try:
     from threadpoolctl import threadpool_limits
@@ -170,6 +170,9 @@ def make_networks(
         inner_jobs = 1
     # A memory cap must not change auto backend selection or BLAS settings.
     allow_gpu = requested_workers <= 1
+    # Deduplicate named edges once. Each sample still maps names against its
+    # own expressed-gene rows (important when gene names are duplicated).
+    prepared_prior = _prepare_prior_edges(prior_network, n_genes, gene_names=names)
 
     def _one(k: int) -> np.ndarray:
         subset = array[:, draws[k]]
@@ -182,7 +185,7 @@ def make_networks(
             scale_scores=scale_scores,
             symmetric=symmetric,
             q=float(q),
-            prior_network=prior_network,
+            prior_network=prepared_prior,
             backend=backend,
             gene_names=names[keep],
             n_jobs=inner_jobs,

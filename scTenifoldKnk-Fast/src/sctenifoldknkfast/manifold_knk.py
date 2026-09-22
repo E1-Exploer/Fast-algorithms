@@ -79,7 +79,7 @@ def _as_square(network, gene_names) -> tuple[np.ndarray, np.ndarray]:
 
 def _structured_operator(
     x: np.ndarray,
-    y: np.ndarray,
+    y: np.ndarray | None,
     *,
     reference: _ReferenceStats | None = None,
     knockout_row: int | None = None,
@@ -87,6 +87,8 @@ def _structured_operator(
     n = x.shape[0]
     stats = _reference_stats(x) if reference is None else reference
     if knockout_row is None:
+        if y is None:
+            raise ValueError("a second network is required without a knockout row")
         columns_y = y.sum(axis=0)
         total_y = float(y.sum())
         symmetric = stats.symmetric and _is_symmetric_pair(y, y)
@@ -124,7 +126,7 @@ def _structured_operator(
 
 def _eigs_structured_cached(
     x: np.ndarray,
-    y: np.ndarray,
+    y: np.ndarray | None,
     k: int,
     *,
     reference: _ReferenceStats | None = None,
@@ -171,7 +173,7 @@ def _aligned_result(x, y, names, d, *, reference=None, knockout_row=None):
 
 
 def _align_knockout(x, y, gene, reference, *, d):
-    """Internal row-KO path; caller owns and keeps WT unchanged for the batch."""
+    """Internal row-KO path; y may be omitted when no KO output is needed."""
     return _aligned_result(
         x, y, reference.names, d,
         reference=reference.stats, knockout_row=reference.indices[str(gene)],

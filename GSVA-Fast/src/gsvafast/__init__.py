@@ -1,6 +1,7 @@
 """GSVA-Fast: PLAGE / z-score / ssGSEA matching GSVA 2.4."""
 
 from .gsva import (
+    SSGSEAPlan,
     col_ranks_integer,
     gsva_threadpool_workers,
     plage,
@@ -14,6 +15,7 @@ from .gsva import (
 )
 
 __all__ = [
+    "SSGSEAPlan",
     "col_ranks_integer",
     "gsva_threadpool_workers",
     "plage",

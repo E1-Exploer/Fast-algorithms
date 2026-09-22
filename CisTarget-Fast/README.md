@@ -1,50 +1,137 @@
 # CisTarget-Fast
 
-pySCENIC / ctxcore **cisTarget** recovery AUC and NES. Not GENIE3.
-Cell-wise AUCell is `aucellfast` (same recovery identity).
+pySCENIC / ctxcore cisTarget recovery AUC and NES for **provided motif or
+track rankings**. This package scores gene signatures against a ranking
+database; it does not infer a gene regulatory network, load that database,
+annotate motifs, or perform the complete pySCENIC workflow.
 
-## Runtime
+Ranks are zero-based: zero is the best rank in the original database.
+`total_genes` is that database's original gene universe, even if only a
+subset of columns has been loaded. An expression ranking is not a motif
+ranking and cannot support the same biological interpretation.
 
-Paper-scale ladder, same cells×genes as scTenifoldKnk-Fast through **7500×7500** (`n_features` = cells, `total_genes` = genes, ≤40 hits, `auc_threshold=0.05`). Not a ceiling / 16G cgroup / host 1.3× walk. Seed 21, synthetic. One discarded 300×1000 Fast warmup, then one timed process per rung. Linux, `OPENBLAS/OMP/MKL_NUM_THREADS=8`. Contrasts are ctxcore 0.2.0 `recovery.aucs`. JSON: `benchmarks/paper_scale_ladder.json`. Steps: `实验计划.md`.
+## Single signature
 
-Official times stay near 5 s across rungs (import + pandas + per-feature `weighted_auc1d`). Fast is the closed-form clip sum.
-
-| Cells | Genes | ctxcore 0.2.0 | Local Fast |
-|------:|------:|--------------:|-----------:|
-| 300 | 1000 | 5.424 s | 0.35 ms |
-| 1000 | 1000 | 5.027 s | 1.92 ms |
-| 1000 | 5000 | 5.299 s | 1.70 ms |
-| 2500 | 5000 | 5.018 s | 4.60 ms |
-| 5000 | 5000 | 4.992 s | 4.99 ms |
-| 5000 | 7500 | 5.177 s | 4.45 ms |
-| 7500 | 5000 | 5.038 s | 6.96 ms |
-| 7500 | 7500 | 4.926 s | 5.68 ms |
-
-The table above is **synthetic**. On another machine rank genes per cell on
-the GSE131907 slice and recover Hallmark members (`auc_threshold=0.05`).
-Prefer ctxcore 0.2.0 as the official arm. Config: [`实验计划.md`](实验计划.md)
-and [`../benchmarks/gse131907/five_kernels/`](../benchmarks/gse131907/five_kernels/).
-
-## 加速方法与效果
-
-```text
-cutoff = round(auc_threshold * N) - 1
-AUC    = Σ w · max(cutoff − rank, 0) / ((cutoff+1) Σ w)
-NES    = (AUC − mean) / sd          # ddof=0 over features
-```
-
-| 算子 | 用法 |
-|---|---|
-| A | 特征 × 签名基因的 clip–加权求和 |
-| B | 闭式 AUC，不物化 recovery 曲线 |
-| C | 特征分块（矩阵积足够小时一次算完） |
-
-## Usage
+The original API and its return shapes are unchanged:
 
 ```python
 from cistargetfast import cistarget_auc_nes
 
-# rankings: features × genes-in-signature, 0-based
-out = cistarget_auc_nes(rankings, weights, total_genes=20000, auc_threshold=0.05)
-out.auc, out.nes
+# rankings: motifs × signature members, with original database ranks
+# weights: one value per member, including any repeated members
+result = cistarget_auc_nes(rankings, weights, total_genes=20000)
+result.auc, result.nes  # each has shape (n_motifs,)
 ```
+
+## Multiple signatures and bounded temporary memory
+
+```python
+from cistargetfast import CisTargetPlan
+
+# Indices refer to columns of the supplied motif × gene matrix.
+plan = CisTargetPlan(
+    [[0, 2, 2], [2, 4]],
+    weights=[[1.0, 0.5, 0.2], [1.0, 2.0]],
+    total_genes=20000,
+    auc_threshold=0.05,
+)
+result = plan.score(rankings, block_size=256)
+result.auc, result.nes  # each has shape (n_motifs, 2)
+
+# Alternatively read only these genes from the real database, in this order:
+required_columns = plan.targets
+# selected_rankings has columns corresponding exactly to required_columns.
+result = plan.score(selected_rankings, preselected=True, block_size=256)
+```
+
+The plan copies member indices and weights once. It retains repeated
+members as separate terms, stores actual lengths rather than padded sets,
+and shares the rank clipping for genes that occur in multiple signatures.
+Weights default to one per occurrence. As in the original API, a signature
+must have a positive total weight; member weights are not silently
+renormalized or deduplicated.
+
+The ranking array may be a NumPy memmap. Each block covers motif rows, not
+cells. Only the participating gene union is converted to floating point,
+and the input is not modified. Reuse a plan only when the gene-column order,
+signatures, weights and ranking background remain the same.
+
+## Formula and numerical behavior
+
+For database size `N`, cutoff `c`, motif `f`, and member occurrence `j` of
+signature `s`:
+
+```text
+c        = round(auc_threshold × N) - 1
+AUC[f,s] = sum_j weights[s,j] × max(c - rank[f, gene[s,j]], 0)
+           / ((c + 1) × sum_j weights[s,j])
+NES[:,s] = (AUC[:,s] - mean(AUC[:,s])) / std(AUC[:,s], ddof=0)
+```
+
+The former single-signature calculation clips once for every occurrence
+in every signature. The prepared calculation clips the gene union once
+per motif block, gathers occurrences in their original signature order,
+and performs a weighted sum for each signature. The cutoff, original
+database ranks, original weight sums and complete motif background are
+unchanged. A zero standard deviation returns zero NES, as before. NES is
+calculated after all motif blocks, never normalized separately per block.
+Motif columns are stored contiguously to retain the original single-column
+mean and standard-deviation reduction order, including constant AUC cases.
+
+The formulas are equivalent; NumPy's segmented sum can introduce small
+floating-point differences from separate per-signature sums. No approximate
+ranking or lower-precision arithmetic is introduced.
+
+Let `F` be motifs, `S` signatures, `M` total member occurrences, `U` unique
+members, and `B` the motif block size. Values clipped fall from `F × M` to
+`F × U`; weighted reductions still process `F × M` occurrences. Temporary
+recovery storage scales with `B × (U + M)`, while final AUC and NES each need
+`F × S` values. Their normalization also uses an `F × S` temporary array.
+This bounds recovery blocks, not total process memory. Small or nearly
+disjoint sets may benefit little; combining many sets can use more memory
+than one independent set unless the block size is chosen appropriately.
+
+## Validation and reproduction
+
+Run `PYTHONPATH=src python -m pytest tests -q` from this package directory.
+Tests cover the explicit recovery curve identity, uneven and repeated
+members, weights, original background size, complete-axis NES, different
+block sizes, input ownership and read-only memmaps. All examples in these
+unit tests are small synthetic formula checks, not biological analyses.
+All 28 tests passed, including nonzero constant and nearly constant AUC
+normalization and rejection of overflowing unsigned gene indices.
+
+The third-round comparison uses the complete frozen second-round Fast
+working tree as its baseline. Its script, measurement protocol and real
+motif input provenance are documented in
+[`../CellWorkflow/benchmarks/round3/cistarget.md`](../CellWorkflow/benchmarks/round3/cistarget.md).
+It compares old independent signature scoring with the new prepared API;
+it does not time the database download or complete cisTarget pipeline.
+
+On the real hg38 database input (24,453 motifs, 49 matched Hallmark sets,
+897 unique genes; original background 27,015 genes), three fresh processes
+per arm with one CPU thread gave the final measurements below. They follow
+fixes preserving constant-column NES behavior and rejecting overflowing
+input indices; the initial report is retained as `cistarget_attempt1.json`.
+
+| Measurement | Frozen old Fast | Prepared Fast |
+|---|---:|---:|
+| Median scoring time | 0.21386 s | 0.12167 s |
+| Median whole-process peak RSS | 323.61 MiB | 156.31 MiB |
+| Actual rank values clipped | 44,088,759 | 21,934,341 |
+
+That is 1.76 times faster for this input, with 51.7% lower whole-process
+peak RSS. Both AUC and NES are identical. The original `atol=rtol=1e-12`
+check was not relaxed. The detailed report records all runs, scope, source
+data and reproduction instructions.
+
+## Earlier measurements
+
+`benchmarks/paper_scale_ladder.json`, `实验计划.md`, and the earlier shared
+`five_kernels` experiment tested the recovery formula using synthetic or
+cell-expression rankings. Their row counts were described as cells.
+**These are recovery-kernel checks, not real motif enrichment results.**
+They do not establish a full cisTarget speedup. The old paper-scale table
+also mixed ctxcore import/startup work into its reference timing and should
+not be compared directly with the current I/O-excluded kernel measurements.
+Cell-wise AUCell remains a separate package, `aucellfast`.

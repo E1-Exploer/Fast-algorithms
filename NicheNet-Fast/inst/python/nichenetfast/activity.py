@@ -326,20 +326,7 @@ def score_ligand_matrix(
     if backend == "gpu":
         return _score_gpu(x, y_bool)
 
-    ranks = _rankdata_average(x)
-    auroc = _auroc_from_ranks(ranks, y_bool)
-    pearson = _pearson_cols(x, y_bool)
-    if aupr_ties:
-        aupr = _aupr_cols(x, y_bool)
-    else:
-        aupr = _aupr_cols_fast_noties(x, y_bool)
-    aupr_random = n_pos / float(n)
-    return {
-        "auroc": auroc,
-        "aupr": aupr,
-        "aupr_corrected": aupr - aupr_random,
-        "pearson": pearson,
-    }
+    return LigandActivityPlan(x).score_genes(y_bool, aupr_ties=aupr_ties)
 
 
 def _score_gpu(x: np.ndarray, y_bool: np.ndarray) -> dict:
@@ -489,72 +476,115 @@ def _aupr_cells_preordered(
     *,
     collapse_ties: bool,
     max_elements: int = 1_000_000,
+    cell_chunk: int = 64,
 ) -> np.ndarray:
-    """Batch cell AUPR with one shared ligand ordering."""
+    """ROCR AUPR with only cells-in-block × genes temporary arrays.
+
+    A ligand's tied thresholds and ordering are shared by all cells. Never
+    gather the extra ligand dimension into a three-dimensional array.
+    """
     n_cells, n = y_cells.shape
     n_ligands = order.shape[1]
     out = np.empty((n_cells, n_ligands), dtype=np.float64)
-    workers = host_thread_count()
-    # 0.2.0 capped the gather at ~8 MiB, which forced one cell per batch on
-    # the 4000×200 working point. Scale the budget with host cores.
-    elem_budget = max(int(max_elements), 2_000_000 * max(1, workers))
-    batch_size = max(1, min(n_cells, elem_budget // max(n * n_ligands, 1)))
+    workers = max(1, ligand_chunk_workers(n_ligands, kind="aupr"))
+    batch_size = max(1, min(64, cell_chunk, n_cells, int(max_elements) // max(n * workers, 1)))
     all_ends = np.arange(n, dtype=np.int64)
-    lig_workers = ligand_chunk_workers(n_ligands, kind="aupr")
-    for start in range(0, n_cells, batch_size):
-        stop = min(start + batch_size, n_cells)
-        y_batch = y_cells[start:stop]
-        n_batch = stop - start
-        n_pos = y_batch.sum(axis=1)
-        y_sorted = y_batch[:, order]
-        true_positive = np.cumsum(y_sorted, axis=1, dtype=np.float64)
-        if lig_workers <= 1:
-            for j in range(n_ligands):
+    positives = y_cells.sum(axis=1)
+
+    def _work(span):
+        for j in range(*span):
+            for start in range(0, n_cells, batch_size):
+                stop = min(start + batch_size, n_cells)
+                # Own the gathered block so its cumulative sum can overwrite
+                # it. Integer/bool inputs still need floating point counts.
+                tp = np.asarray(y_cells[start:stop, order[:, j]], dtype=np.float64)
+                np.cumsum(tp, axis=1, out=tp)
                 ends = ends_by_ligand[j] if collapse_ties else all_ends
                 out[start:stop, j] = _aupr_one_ligand_batch(
-                    true_positive[:, :, j], n_pos, ends, n_batch
+                    tp, positives[start:stop], ends, stop - start
                 )
-        else:
-            spans = _ligand_spans(n_ligands, lig_workers)
-
-            def _work(span: tuple[int, int]) -> tuple[int, int, np.ndarray]:
-                a, b = span
-                local = np.empty((n_batch, b - a), dtype=np.float64)
-                for j in range(a, b):
-                    ends = ends_by_ligand[j] if collapse_ties else all_ends
-                    local[:, j - a] = _aupr_one_ligand_batch(
-                        true_positive[:, :, j], n_pos, ends, n_batch
-                    )
-                return a, b, local
-
-            with ThreadPoolExecutor(max_workers=len(spans)) as pool:
-                for a, b, chunk in pool.map(_work, spans):
-                    out[start:stop, a:b] = chunk
-        out[start:stop][n_pos == 0] = np.nan
+    if workers <= 1:
+        _work((0, n_ligands))
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(_work, _ligand_spans(n_ligands, workers)))
+    out[positives == 0] = np.nan
     return out
+
+
+class LigandActivityPlan:
+    """Prepare one fixed genes × ligands prior for multiple response sets.
+
+    The gene background and ligand order must remain identical for all calls.
+    Prepared arrays own the information they need; the original prior can be
+    released or edited afterwards without changing this plan. This CPU entry
+    point preserves ROCR's tied-threshold trapezoidal definition by default.
+    """
+
+    def __init__(self, x):
+        x = np.asarray(x, dtype=np.float64)
+        if x.ndim != 2 or x.shape[0] == 0:
+            raise ValueError("prior must be a nonempty genes × ligands matrix")
+        self.order, self.ranks, self.ends = _descending_order_ranks_and_ends(x)
+        # The historical single-response API uses scipy.rankdata, which
+        # propagates NaN columns. Its no-SciPy fallback has its own ordering.
+        # Preserve that boundary without changing the old score_cells path.
+        self.nan_columns = np.isnan(x).any(axis=0)
+        self.nan_gene_ranks = (_rankdata_average(x[:, self.nan_columns])
+                               if self.nan_columns.any() else None)
+        self.centered = x - x.mean(axis=0, keepdims=True)
+        self.norms = np.sqrt((self.centered * self.centered).sum(axis=0))
+        self.n_genes = x.shape[0]
+
+    def score_genes(self, y, *, aupr_ties=True):
+        """One binary response set; return ligand vectors including corrected AUPR."""
+        labels = np.asarray(y, dtype=bool)
+        if labels.shape != (self.n_genes,):
+            raise ValueError("response must follow the prior gene rows")
+        n_pos = int(labels.sum())
+        if n_pos == 0 or n_pos == self.n_genes:
+            raise ValueError("all genes have same response")
+        auroc = _auroc_from_ranks(self.ranks, labels)
+        if self.nan_gene_ranks is not None:
+            auroc[self.nan_columns] = _auroc_from_ranks(self.nan_gene_ranks, labels)
+        yc = labels.astype(np.float64) - labels.mean()
+        denom_y = np.sqrt(np.dot(yc, yc))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            pearson = (self.centered.T @ yc) / (self.norms * denom_y)
+        aupr = _aupr_cells_preordered(
+            labels[None], self.order, self.ends, collapse_ties=aupr_ties)[0]
+        return {"auroc": auroc, "aupr": aupr,
+                "aupr_corrected": aupr - n_pos / float(self.n_genes), "pearson": pearson}
+
+    def score_cells(self, y_cells, *, aupr_ties=True, cell_chunk=64):
+        """Score cells/groups against the same prior; do not sort or center it again."""
+        labels = np.asarray(y_cells, dtype=np.float64)
+        if labels.ndim != 2 or labels.shape[1] != self.n_genes:
+            raise ValueError("responses must be cells × genes in prior row order")
+        if not isinstance(cell_chunk, (int, np.integer)) or cell_chunk < 1:
+            raise ValueError("cell_chunk must be a positive integer")
+        shape = (labels.shape[0], self.ranks.shape[1])
+        auroc, pearson = np.empty(shape), np.empty(shape)
+        for start in range(0, labels.shape[0], cell_chunk):
+            stop = min(start + cell_chunk, labels.shape[0])
+            block = labels[start:stop]
+            n_pos = block.sum(axis=1, keepdims=True)
+            n_neg = self.n_genes - n_pos
+            sum_pos = block @ self.ranks
+            yc = block - block.mean(axis=1, keepdims=True)
+            denom_y = np.sqrt((yc * yc).sum(axis=1, keepdims=True))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                auroc[start:stop] = (sum_pos - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg)
+                pearson[start:stop] = (yc @ self.centered) / (denom_y * self.norms)
+        aupr = _aupr_cells_preordered(
+            labels, self.order, self.ends, collapse_ties=aupr_ties, cell_chunk=cell_chunk)
+        return {"auroc": auroc, "aupr": aupr, "pearson": pearson}
 
 
 def _score_cells_cpu(
     x: np.ndarray, y_cells: np.ndarray, *, aupr_ties: bool
 ) -> dict:
-    order, ranks, ends_by_ligand = _descending_order_ranks_and_ends(x)
-    n = x.shape[0]
-    n_pos = y_cells.sum(axis=1, keepdims=True)
-    n_neg = n - n_pos
-    sum_pos = y_cells @ ranks
-    with np.errstate(divide="ignore", invalid="ignore"):
-        auroc = (sum_pos - n_pos * (n_pos + 1.0) / 2.0) / (n_pos * n_neg)
-    yc = y_cells - y_cells.mean(axis=1, keepdims=True)
-    xc = x - x.mean(axis=0, keepdims=True)
-    num = yc @ xc
-    denom_y = np.sqrt((yc * yc).sum(axis=1, keepdims=True))
-    denom_x = np.sqrt((xc * xc).sum(axis=0, keepdims=True))
-    with np.errstate(divide="ignore", invalid="ignore"):
-        pearson = num / (denom_y * denom_x)
-    aupr = _aupr_cells_preordered(
-        y_cells, order, ends_by_ligand, collapse_ties=aupr_ties
-    )
-    return {"auroc": auroc, "aupr": aupr, "pearson": pearson}
+    return LigandActivityPlan(x).score_cells(y_cells, aupr_ties=aupr_ties)
 
 
 def _score_cells_gpu(

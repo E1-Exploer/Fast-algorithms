@@ -18,6 +18,7 @@ of ``G`` in ``O(n^3 + g n r + n^2 g)`` instead of ``O(g n^2 g)`` SVDs.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
@@ -34,6 +35,68 @@ from .utils import (
 )
 
 PostFilter = Literal["none"]
+
+
+@dataclass(frozen=True)
+class _PriorEdges:
+    """Parsed named edges, reusable across different expressed-gene subsets."""
+
+    pairs: tuple[tuple[str, str], ...]
+    weights: np.ndarray
+
+
+@dataclass(frozen=True)
+class _IndexedPrior:
+    rows: np.ndarray
+    columns: np.ndarray
+    weights: np.ndarray
+
+
+def _prepare_prior_edges(prior_network, n_genes: int, *, gene_names=None):
+    """Prepare edge lists once; leave the public dense-mask contract intact."""
+    if prior_network is None or isinstance(prior_network, _PriorEdges):
+        return prior_network
+    array = np.asarray(prior_network)
+    # Keep the historical dense-before-edge-list interpretation, including
+    # the ambiguous 2 x 2 case. Dense masks are not copied or sparsified.
+    if array.ndim == 2 and array.shape == (n_genes, n_genes):
+        return prior_network
+    if array.ndim != 2 or array.shape[1] != 2:
+        raise ValueError(
+            "prior_network must be a two-column edge list "
+            "(regulators, targets) or a genes × genes mask"
+        )
+    allowed = None if gene_names is None else set(map(str, gene_names))
+    counts: dict[tuple[str, str], float] = {}
+    for regulator, target in array:
+        pair = (str(regulator), str(target))
+        if allowed is not None and (pair[0] not in allowed or pair[1] not in allowed):
+            continue
+        counts[pair] = counts.get(pair, 0.0) + 1.0
+    weights = np.fromiter(counts.values(), dtype=np.float64, count=len(counts))
+    weights.flags.writeable = False
+    return _PriorEdges(tuple(counts), weights)
+
+
+def _index_prior(prior_network, gene_names: np.ndarray, n_genes: int):
+    """Map only actual named edges; duplicate gene names still use the last row."""
+    names = np.asarray(gene_names)
+    if names.shape[0] != n_genes:
+        raise ValueError("gene_names length must match the number of genes")
+    prepared = _prepare_prior_edges(prior_network, n_genes, gene_names=names)
+    if not isinstance(prepared, _PriorEdges):
+        return None if prepared is None else np.asarray(prepared, dtype=np.float64)
+    index = {str(name): i for i, name in enumerate(names)}
+    rows, columns, weights = [], [], []
+    for (regulator, target), weight in zip(prepared.pairs, prepared.weights):
+        i, j = index.get(regulator), index.get(target)
+        if i is not None and j is not None:
+            rows.append(i)
+            columns.append(j)
+            weights.append(weight)
+    return _IndexedPrior(np.asarray(rows, dtype=np.intp),
+                         np.asarray(columns, dtype=np.intp),
+                         np.asarray(weights, dtype=np.float64))
 
 
 def prior_mask_from_edges(
@@ -102,7 +165,7 @@ def _assemble_network(
     scale_scores: bool,
     symmetric: bool,
     q: float,
-    prior_mask: np.ndarray | None = None,
+    prior_mask: np.ndarray | _IndexedPrior | None = None,
 ) -> np.ndarray:
     network = np.asarray(coefficients, dtype=np.float64)
     np.fill_diagonal(network, 0.0)
@@ -120,8 +183,14 @@ def _assemble_network(
         np.abs(network, out=absolute)
         threshold = float(np.quantile(absolute, q, overwrite_input=True))
         del absolute
+        sparse_prior = prior_mask if isinstance(prior_mask, _IndexedPrior) else None
         prior_array = (
-            np.asarray(prior_mask, dtype=np.float64) if prior_mask is not None else None
+            np.asarray(prior_mask, dtype=np.float64)
+            if prior_mask is not None and sparse_prior is None else None
+        )
+        saved_values = (
+            sparse_prior.weights * network[sparse_prior.rows, sparse_prior.columns]
+            if sparse_prior is not None else None
         )
         for start in range(0, network.shape[0], 256):
             block = network[start:start + 256]
@@ -133,6 +202,16 @@ def _assemble_network(
             if prior_values is not None:
                 block *= prior_values == 0.0
                 block += prior_values
+            elif sparse_prior is not None:
+                # Dense incidence multiplies absent edges by zero. Keep its
+                # NaN/Inf behavior too, without a genes x genes mask.
+                np.copyto(block, np.nan, where=~np.isfinite(block))
+        if sparse_prior is not None:
+            rows, columns = sparse_prior.rows, sparse_prior.columns
+            restored = network[rows, columns]
+            restored *= saved_values == 0.0
+            restored += saved_values
+            network[rows, columns] = restored
         np.fill_diagonal(network, 0.0)
     if gene_names is not None:
         network = np.asarray(network)
@@ -179,18 +258,32 @@ def pcr_coefficients_secular(
     n_comp: int,
     *,
     n_jobs: int | None = None,
+    gene_chunk: int = 256,
 ) -> np.ndarray:
-    """One eigendecomposition of G, then secular rank-1 downdates."""
+    """One eigendecomposition, consuming leave-one-gene vectors in blocks.
+
+    Only ``cells × components × gene_chunk`` eigenvectors are retained.
+    The final two matrix products keep their original full shapes, so this
+    changes the secular workspace without splitting the PCR coefficient
+    reduction. The required genes × genes coefficient output is unchanged.
+    """
+    if not isinstance(gene_chunk, (int, np.integer)) or gene_chunk < 1:
+        raise ValueError("gene_chunk must be a positive integer")
     gram = X @ X.T
     values, basis = np.linalg.eigh(gram)
     values = values[::-1].copy()
     basis = np.ascontiguousarray(basis[:, ::-1])
     coordinates = basis.T @ X
-    mus, vecs = secular_topr_batch(values, coordinates, n_comp, n_jobs=n_jobs)
-    # vecs: (n, r, g) in the eigenbasis of G
-    # U_k = Q V_k ; alpha_k = (V_k^T z_k) / mu_k
-    alpha = np.einsum("nrk,nk->rk", vecs, coordinates) / mus
-    reduced = np.einsum("nrk,rk->nk", vecs, alpha)
+    reduced = np.empty_like(coordinates)
+    for start in range(0, X.shape[1], int(gene_chunk)):
+        stop = min(start + int(gene_chunk), X.shape[1])
+        part = coordinates[:, start:stop]
+        mus, vecs = secular_topr_batch(values, part, n_comp, n_jobs=n_jobs)
+        # U_k = Q V_k ; alpha_k = (V_k^T z_k) / mu_k.
+        alpha = np.einsum("nrk,nk->rk", vecs, part) / mus
+        reduced[:, start:stop] = np.einsum("nrk,rk->nk", vecs, alpha)
+        del mus, vecs, alpha, part
+    del coordinates
     cells = basis @ reduced
     # Row k is the PCR coefficient vector of target gene k.
     coefficients = cells.T @ X
@@ -278,6 +371,7 @@ def pcnet(
     device: str | int = "cuda",
     n_jobs: int | None = None,
     allow_gpu: bool = True,
+    secular_gene_chunk: int = 256,
 ) -> tuple[np.ndarray, str]:
     """scTenifoldNet-equivalent principal-component network.
 
@@ -317,7 +411,7 @@ def pcnet(
         coefficients = pcr_coefficients_loo(standardized, int(n_comp))
     elif selected == "secular":
         coefficients = pcr_coefficients_secular(
-            standardized, int(n_comp), n_jobs=n_jobs
+            standardized, int(n_comp), n_jobs=n_jobs, gene_chunk=secular_gene_chunk
         )
     else:
         coefficients = pcr_coefficients_gpu(
@@ -328,7 +422,7 @@ def pcnet(
         names = gene_names
         if names is None:
             names = np.array([f"g{i}" for i in range(counts.shape[0])], dtype=object)
-        prior_mask = prior_mask_from_edges(prior_network, names, counts.shape[0])
+        prior_mask = _index_prior(prior_network, names, counts.shape[0])
     network = _assemble_network(
         coefficients,
         gene_names=gene_names,

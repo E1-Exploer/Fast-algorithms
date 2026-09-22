@@ -57,3 +57,22 @@ coords_res <- runExactTSNE_R(X = affinityMat, no_dims = 3, max_iter = 800,
 Also: `CSOMAP_FUSED_KERNEL=1` (default).
 
 Cite Ren et al., Cell Research (2020). Deep dive: `OPTIMIZATION_REPORT.md`.
+
+## Affinity memory reuse on the fixed 800-cell slice
+
+`getAffinityMat` now finishes its freshly created product in place: row
+denoising, pairwise symmetrization, the epsilon floor and normalization share
+one owned matrix. The caller's expression and LR table are not modified.
+The public `denoise_affinity_rows` still returns a separate matrix. The new
+owned helper is internal and must not be used on caller-owned arrays.
+
+This avoids several temporary cells × cells R arrays while retaining the
+dense output and the original row-threshold tie rule. It does not remove the
+quadratic affinity storage requirement. R's own `sum` is retained so changing
+the normalization accumulation does not introduce a new numerical difference.
+
+See [the second-round validation](../第二轮优化验证.md) for the unchanged
+800 cells, real LR pairs, allocation measurements and exact output comparison.
+The input for this numerical comparison is CPM, since gene-length-adjusted
+TPM and physical tissue coordinates are unavailable; this is not a validation
+of spatial reconstruction or a claim of a faster converged embedding.

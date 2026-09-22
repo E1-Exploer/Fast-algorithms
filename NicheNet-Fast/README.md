@@ -54,3 +54,28 @@ ligand_activities <- predict_ligand_activities(..., backend = "auto")
 ```
 
 Cite Browaeys et al., Nat Methods (2020). 细节见 `OPTIMIZATION_REPORT.md`。
+
+## 固定先验的重复评分
+
+CPU 的 `LigandActivityPlan` 可将同一基因背景、相同配体顺序的排序、并列阈值
+和相关计算准备一次，用于多个响应集合或细胞批次：
+
+```python
+from nichenetfast import LigandActivityPlan
+
+plan = LigandActivityPlan(ligand_target_matrix)  # genes × ligands
+one_response = plan.score_genes(response)        # genes, bool / 0–1
+cell_responses = plan.score_cells(responses)      # cells × genes, 0–1
+```
+
+原 `score_cells`、`score_ligand_matrix` CPU 入口也使用这个准备步骤。默认 AUPR
+保留并列阈值和梯形积分；按配体及最多 64 个细胞处理，避免生成
+cells × genes × ligands 临时数组。`cell_chunk` 可以进一步缩小细胞块。
+数组预算只约束主要累计数组，相关计算和积分仍需要其他二维临时数组，
+不是对整个进程内存的硬性上限。准备对象保存 O(genes × ligands) 的数据，
+换背景或配体切片必须重新准备。
+
+本轮只验证原有 seed-21 的 800 细胞和公开真实先验；测试方法与实测数字见
+[第二轮验证](../第二轮优化验证.md)。历史大规模数字不属于本轮验证，
+CPU 单线程的结果也不外推到 GPU 或多核。R 包原有入口会调用新 CPU 后端，
+显式跨调用复用准备对象的示例目前为 Python API。

@@ -57,6 +57,23 @@ rankings, ligand priors, expression ranks, and cell-state graphs keep their
 separate meanings. These comparisons measure additional cross-method savings,
 not historical speedups against the original upstream software.
 
+The [second optimization round](第二轮优化验证.md) measures further gene-set
+preparation, shared regression/prior work and network-memory changes against
+the frozen previous Fast version, again using only the same 800 cells.
+It reports both speedups and tradeoffs, including slower memory-saving PCR,
+optional CP reuse, and the existing CSOmap regression-check limitation.
+[Reproduction scripts and raw measurements](CellWorkflow/benchmarks/round2/README.md)
+also document the remaining optimization opportunities in the current code.
+
+The [third optimization round](第三轮优化记录.md) completes shared cisTarget
+recovery, CellOracle sharing across target batches with streamed summaries,
+and sparse internal scTenifoldNet priors. The same 800-cell selection is retained;
+cisTarget uses a real motif-ranking database and its original gene background.
+Measurements include unchanged/slightly slower full-network timing as well as
+memory savings. [Reproduction instructions](CellWorkflow/benchmarks/round3/README.md)
+include the patch needed to reconstruct the complete second-round baseline,
+all individual measurements, boundary fixes, and failed attempts.
+
 The [GSE131907 results summary](benchmarks/gse131907/RESULTS.md) records the
 historical changes and validation status, including results for packages
 that have since been removed. AddModuleScore and CisTarget reuse the same

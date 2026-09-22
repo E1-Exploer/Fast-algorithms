@@ -1,6 +1,7 @@
 """AUCell-Fast: batched recovery AUC matching pySCENIC / ctxcore."""
 
 from .auc import (
+    AUCellPlan,
     aucell,
     aucell_from_ranks,
     aucell_thread_count,
@@ -9,6 +10,7 @@ from .auc import (
 )
 
 __all__ = [
+    "AUCellPlan",
     "aucell",
     "aucell_from_ranks",
     "aucell_thread_count",

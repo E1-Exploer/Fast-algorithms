@@ -14,17 +14,15 @@ for all regulons.
 (0 = highest expression), ties broken left-to-right after an optional
 column shuffle (pySCENIC ``create_rankings``).
 
-Version 0.2.0 keeps that estimator exactly. The default path fuses the
-padded gather into a Numba kernel so the ``(n_cells, n_regulons, max_k)``
-float64 tensor is never materialised. A chunked NumPy path remains as
-fallback when Numba is unavailable.
+The current path prepares actual-length members once. Numba walks only
+those members, while NumPy reduces a two-dimensional cell-by-member block.
+Neither backend pads every signature to the longest signature length.
 """
 
 from __future__ import annotations
 
 import os
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
 
 import numpy as np
 
@@ -36,10 +34,6 @@ except ImportError:  # pragma: no cover - exercised when numba missing
     _HAS_NUMBA = False
     set_num_threads = None  # type: ignore[assignment]
 
-try:
-    from threadpoolctl import threadpool_limits
-except ImportError:  # pragma: no cover
-    threadpool_limits = None
 
 
 def aucell_thread_count() -> int:
@@ -189,87 +183,94 @@ def _apply_min_overlap(
 if _HAS_NUMBA:
 
     @njit(parallel=True, cache=True)
-    def _auc_fused_kernel(
-        ranks: np.ndarray,
-        idx: np.ndarray,
-        wgt: np.ndarray,
-        cutoff: float,
-        denom: np.ndarray,
-        out: np.ndarray,
-    ) -> None:
-        """Exact weighted recovery AUC without a 3-D gather tensor."""
-        n_cells = ranks.shape[0]
-        n_reg = idx.shape[0]
-        max_k = idx.shape[1]
-        for c in prange(n_cells):
-            for r in range(n_reg):
-                s = 0.0
-                for k in range(max_k):
-                    j = idx[r, k]
-                    if j < 0:
-                        continue
-                    d = cutoff - ranks[c, j]
-                    if d > 0.0:
-                        s += wgt[r, k] * d
-                den = denom[r]
-                out[c, r] = (s / den) if den > 0.0 else 0.0
+    def _auc_ragged_kernel(ranks, indices, weights, offsets, cutoff, denom, out):
+        for cell in prange(ranks.shape[0]):
+            for signature in range(offsets.size - 1):
+                total = 0.0
+                for edge in range(offsets[signature], offsets[signature + 1]):
+                    difference = cutoff - ranks[cell, indices[edge]]
+                    if difference > 0:
+                        total += weights[edge] * difference
+                if denom[signature] > 0:
+                    out[cell, signature] = total / denom[signature]
 
+class AUCellPlan:
+    """Prepare actual-length signature members once for many rank blocks.
 
-def _auc_numpy_chunked(
-    ranks: np.ndarray,
-    idx: np.ndarray,
-    wgt: np.ndarray,
-    cutoff: float,
-    *,
-    cell_chunk: int | None = None,
-    n_jobs: int | None = None,
-) -> np.ndarray:
-    """v1 algebra with optional cell tiling to bound peak gather memory.
-
-    Padding slots keep weight 0, so the pad mask used in 0.1.0 is redundant
-    once weights are applied. Cells are processed in tiles so the temporary
-    ``(chunk, n_reg, max_k)`` array stays within a fixed float64 budget.
-    Independent tiles run on ``os.cpu_count()`` workers.
+    Member order, duplicate members, per-member weights and original-signature
+    overlap denominators retain AUCell's existing meaning. No longest-set
+    padding is stored or visited by either backend.
     """
-    n_cells = ranks.shape[0]
-    n_reg, max_k = idx.shape
-    if n_reg == 0:
-        return np.zeros((n_cells, 0), dtype=np.float64)
-    if cell_chunk is None:
-        # Aim for roughly 64 MiB of gather workspace.
-        denom_elems = max(1, n_reg * max(1, max_k))
-        cell_chunk = max(1, min(n_cells, (8_000_000 // denom_elems)))
-    cell_chunk = max(1, int(cell_chunk))
-    safe = np.where(idx >= 0, idx, 0)
-    denom = (float(cutoff) + 1.0) * wgt.sum(axis=1)
-    auc = np.zeros((n_cells, n_reg), dtype=np.float64)
-    good = denom > 0
-    starts = list(range(0, n_cells, cell_chunk))
-    workers = aucell_thread_count() if n_jobs is None else max(1, int(n_jobs))
-    workers = max(1, min(workers, len(starts)))
 
-    def _tile(start: int) -> None:
-        stop = min(start + cell_chunk, n_cells)
-        gathered = ranks[start:stop][:, safe].astype(np.float64, copy=False)
-        contrib = np.maximum(float(cutoff) - gathered, 0.0)
-        raw = np.einsum("crk,rk->cr", contrib, wgt, optimize=True)
-        auc[start:stop, good] = raw[:, good] / denom[good]
+    def __init__(self, gene_indices, n_genes, weights=None, *, auc_threshold=.05,
+                 n_signature_genes=None, min_overlap=.8):
+        self.n_genes = int(n_genes)
+        self.cutoff = derive_rank_cutoff(auc_threshold, self.n_genes)
+        indices, weight_parts, lengths, sums = [], [], [], []
+        for signature, members in enumerate(gene_indices):
+            members = np.asarray(members, dtype=np.intp).ravel()
+            if np.any((members < 0) | (members >= self.n_genes)):
+                raise ValueError("gene index out of range")
+            values = (np.ones(members.size) if weights is None else
+                      np.asarray(weights[signature], dtype=np.float64).ravel())
+            if values.size != members.size:
+                raise ValueError("weights and gene_indices length mismatch")
+            indices.append(members.copy())
+            weight_parts.append(values.copy())
+            lengths.append(members.size)
+            sums.append(values.sum())
+        self.offsets = np.r_[0, np.cumsum(lengths)].astype(np.int64)
+        self.indices = np.concatenate(indices) if indices else np.empty(0, dtype=np.intp)
+        self.weights = np.concatenate(weight_parts) if weight_parts else np.empty(0)
+        self.denominator = (self.cutoff + 1.0) * np.asarray(sums)
+        self.present = np.asarray(lengths, dtype=np.float64)
+        self.n_signature_genes = (None if n_signature_genes is None else
+                                  np.asarray(n_signature_genes, dtype=np.float64).copy())
+        self.min_overlap = min_overlap
+        self.nonempty = np.flatnonzero(self.present > 0)
 
-    if workers <= 1:
-        for start in starts:
-            _tile(start)
-        return auc
-    ctx = (
-        threadpool_limits(limits=1)
-        if threadpool_limits is not None
-        else nullcontext()
-    )
-    with ctx:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futs = [pool.submit(_tile, start) for start in starts]
-            for fut in futs:
-                fut.result()
-    return auc
+    def score(self, ranks, *, backend="auto", cell_chunk=None, n_jobs=None):
+        ranks = np.asarray(ranks)
+        if ranks.ndim != 2 or ranks.shape[1] != self.n_genes:
+            raise ValueError("ranks must be cells × genes matching the plan")
+        output = np.zeros((ranks.shape[0], self.present.size))
+        if not self.present.size:
+            return output
+        requested = str(backend).lower()
+        if requested not in {"auto", "numba", "numpy"}:
+            raise ValueError("backend must be auto, numba, or numpy")
+        if requested == "numba" and not _HAS_NUMBA:
+            raise RuntimeError("backend='numba' requested but Numba is unavailable")
+        if requested == "numba" or (requested == "auto" and _HAS_NUMBA):
+            _bind_numba_threads()
+            _auc_ragged_kernel(np.ascontiguousarray(ranks, dtype=np.float64),
+                               self.indices, self.weights, self.offsets,
+                               float(self.cutoff), self.denominator, output)
+        elif self.indices.size:
+            if cell_chunk is None:
+                cell_chunk = max(1, min(ranks.shape[0], 8_000_000 // self.indices.size))
+            cell_chunk = max(1, int(cell_chunk))
+            starts = list(range(0, ranks.shape[0], cell_chunk))
+            workers = aucell_thread_count() if n_jobs is None else max(1, int(n_jobs))
+            workers = max(1, min(workers, len(starts)))
+            good = self.denominator[self.nonempty] > 0
+
+            def tile(start):
+                stop = min(start + cell_chunk, ranks.shape[0])
+                contribution = ranks[start:stop, self.indices].astype(np.float64)
+                np.subtract(self.cutoff, contribution, out=contribution)
+                np.maximum(contribution, 0, out=contribution)
+                contribution *= self.weights
+                totals = np.add.reduceat(contribution, self.offsets[self.nonempty], axis=1)
+                output[start:stop, self.nonempty[good]] = totals[:, good] / self.denominator[self.nonempty[good]]
+
+            if workers == 1:
+                for start in starts:
+                    tile(start)
+            else:
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    list(pool.map(tile, starts))
+        return _apply_min_overlap(output, self.present, self.n_signature_genes, self.min_overlap)
 
 
 def aucell_from_ranks(
@@ -293,50 +294,18 @@ def aucell_from_ranks(
     ----------
     backend
         ``auto`` picks Numba when installed, else chunked NumPy.
-        ``numba`` requires Numba. ``numpy`` forces the chunked gather path.
+        ``numba`` requires Numba. ``numpy`` forces the chunked actual-length reduction path.
     cell_chunk
         Only for the NumPy backend: cells per tile. ``None`` chooses a
-        tile that keeps the gather workspace near 64 MiB.
+        tile that keeps the contribution workspace near 64 MiB.
     """
     ranks = np.asarray(ranks)
     if ranks.ndim != 2:
         raise ValueError("ranks must be cells × genes")
-    n_cells, n_genes = ranks.shape
-    cutoff = derive_rank_cutoff(auc_threshold, n_genes)
-    idx, wgt, n_present = _pad_regulons(gene_indices, weights, n_genes)
-    n_reg = idx.shape[0]
-    if n_reg == 0:
-        return np.zeros((n_cells, 0), dtype=np.float64)
-
-    requested = str(backend).lower()
-    if requested not in {"auto", "numba", "numpy"}:
-        raise ValueError("backend must be auto, numba, or numpy")
-    use_numba = requested == "numba" or (requested == "auto" and _HAS_NUMBA)
-    if requested == "numba" and not _HAS_NUMBA:
-        raise RuntimeError("backend='numba' requested but Numba is unavailable")
-
-    if use_numba:
-        _bind_numba_threads()
-        denom = (float(cutoff) + 1.0) * wgt.sum(axis=1)
-        auc = np.zeros((n_cells, n_reg), dtype=np.float64)
-        _auc_fused_kernel(
-            np.ascontiguousarray(ranks, dtype=np.float64),
-            np.ascontiguousarray(idx, dtype=np.int64),
-            np.ascontiguousarray(wgt, dtype=np.float64),
-            float(cutoff),
-            np.ascontiguousarray(denom, dtype=np.float64),
-            auc,
-        )
-    else:
-        auc = _auc_numpy_chunked(
-            ranks,
-            idx,
-            wgt,
-            float(cutoff),
-            cell_chunk=cell_chunk,
-            n_jobs=n_jobs,
-        )
-    return _apply_min_overlap(auc, n_present, n_signature_genes, min_overlap)
+    plan = AUCellPlan(gene_indices, ranks.shape[1], weights,
+                      auc_threshold=auc_threshold, n_signature_genes=n_signature_genes,
+                      min_overlap=min_overlap)
+    return plan.score(ranks, backend=backend, cell_chunk=cell_chunk, n_jobs=n_jobs)
 
 
 def aucell(

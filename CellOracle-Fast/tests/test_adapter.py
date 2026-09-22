@@ -117,7 +117,7 @@ def test_adapter_releases_batch_arrays_and_unsaved_coefficients(monkeypatch):
                                 columns=names)
                    for names in feature_names]
         previous_coefficients[:] = [weakref.ref(out) for out in outputs]
-        return outputs
+        return [stats_from_coefficients(out) for out in outputs] if kwargs.get("summary_only") else outputs
 
     monkeypatch.setattr(adapter, "bagging_ridge_cpu_many", fit_batch)
     report = fit_genes_fast(

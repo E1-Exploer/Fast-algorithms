@@ -1,5 +1,11 @@
 # AUCell-Fast
 
+`AUCellPlan(gene_indices, n_genes, weights=None, ...)` prepares actual-length
+members, weights and overlap denominators once; `plan.score(ranks, ...)` can
+then consume successive cell blocks. Duplicate members remain repeated
+contributions. Both NumPy and optional Numba avoid longest-signature padding.
+`aucell` and `aucell_from_ranks` retain their existing arguments and defaults.
+
 AUCell / ctxcore 回收 AUC 的精确等价加速（[pySCENIC](https://github.com/aertslab/pySCENIC)）。
 
 ## 加速方法与效果

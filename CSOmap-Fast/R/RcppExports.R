@@ -31,6 +31,10 @@ denoise_affinity_rows <- function(A, denoise) {
     .Call(`_CSOmapR_denoise_affinity_rows`, A, denoise)
 }
 
+finish_affinity_owned <- function(A, denoise, eps) {
+    .Call(`_CSOmapR_finish_affinity_owned`, A, denoise, eps)
+}
+
 #' Calculate d using Rcpp
 #' 
 #' @param ydata a matrix of coordinates

@@ -16,6 +16,7 @@ across gene sets; **C** no extra copies of the expression matrix.
 from __future__ import annotations
 
 import numpy as np
+from scipy import sparse
 
 
 def cut_number(x: np.ndarray, nbin: int) -> np.ndarray:
@@ -41,6 +42,7 @@ def sample_control_genes(
     *,
     ctrl: int,
     rng: np.random.Generator,
+    bin_pools=None,
 ) -> np.ndarray:
     """Seurat per-feature same-bin ``sample``, then ``unique``."""
     ctrl = int(ctrl)
@@ -49,7 +51,8 @@ def sample_control_genes(
     feature_index = np.asarray(feature_index, dtype=np.intp)
     drawn: list[np.ndarray] = []
     for g in feature_index:
-        pool = np.flatnonzero(bins == bins[int(g)])
+        pool = (np.flatnonzero(bins == bins[int(g)]) if bin_pools is None
+                else bin_pools[int(bins[int(g)])])
         if pool.size < ctrl:
             raise ValueError(
                 f"bin of gene {int(g)} has {pool.size} genes; ctrl={ctrl}"
@@ -77,7 +80,43 @@ def module_score_from_indices(
     return feat - expression[:, control_index].mean(axis=1)
 
 
-def add_module_score(
+class ModuleScorePlan:
+    """Fixed feature/control memberships; reuse without resampling controls.
+
+    Feature duplicates and explicitly supplied control duplicates keep their
+    multiplicities. Sampled controls have already been made unique. Positive
+    feature/control sums are evaluated separately before subtracting means.
+    """
+
+    def __init__(self, n_genes, features, controls, bins):
+        self.n_genes = int(n_genes)
+        self.features = tuple(np.asarray(x, dtype=np.intp).copy() for x in features)
+        self.controls = tuple(np.asarray(x, dtype=np.intp).copy() for x in controls)
+        self.bins = np.asarray(bins).copy()
+        nsets = len(features)
+        rows, cols, denominators = [], [], []
+        for column, indices in enumerate((*self.features, *self.controls)):
+            if column < nsets and not indices.size:
+                raise ValueError("empty feature set")
+            if np.any((indices < -self.n_genes) | (indices >= self.n_genes)):
+                raise IndexError("gene index out of range")
+            rows.extend((indices % self.n_genes).tolist())
+            cols.extend([column] * indices.size)
+            denominators.append(max(1, indices.size))
+        self.memberships = sparse.csr_matrix(
+            (np.ones(len(rows)), (rows, cols)), shape=(self.n_genes, 2 * nsets))
+        self.denominators = np.asarray(denominators, dtype=np.float64)
+
+    def score(self, expression):
+        expression = np.asarray(expression, dtype=np.float64)
+        if expression.ndim != 2 or expression.shape[1] != self.n_genes:
+            raise ValueError("expression must be cells × genes matching the plan")
+        means = (expression @ self.memberships) / self.denominators
+        nsets = len(self.features)
+        return means[:, :nsets] - means[:, nsets:]
+
+
+def prepare_module_score(
     expression: np.ndarray,
     features,
     *,
@@ -86,11 +125,11 @@ def add_module_score(
     seed: int = 1,
     control_indices=None,
     gene_means=None,
-) -> np.ndarray:
-    """Seurat AddModuleScore on a **cells × genes** matrix.
+) -> ModuleScorePlan:
+    """Prepare shared bins, one pool per bin and fixed scoring memberships.
 
     ``features`` is a sequence of integer gene-index arrays. Returns
-    ``(n_cells, n_sets)``.
+    a reusable ModuleScorePlan, with the selected controls available for audit.
 
     Pass ``control_indices`` (one array per set) to skip sampling and
     evaluate the exact mean-difference Φ on a given control set. NumPy
@@ -121,11 +160,26 @@ def add_module_score(
     bins = np.empty(n_genes, dtype=np.intp)
     bins[order] = ordered_bins
 
-    scores = np.empty((n_cells, len(sets)), dtype=np.float64)
+    pools = ({int(label): np.flatnonzero(bins == label) for label in np.unique(bins)}
+             if control_indices is None else None)
+    controls = []
     for j, feat in enumerate(sets):
         if control_indices is None:
-            ctrl_idx = sample_control_genes(feat, bins, ctrl=ctrl, rng=rng)
+            ctrl_idx = sample_control_genes(feat, bins, ctrl=ctrl, rng=rng, bin_pools=pools)
         else:
             ctrl_idx = np.asarray(control_indices[j], dtype=np.intp)
-        scores[:, j] = module_score_from_indices(expression, feat, ctrl_idx)
-    return scores
+        controls.append(ctrl_idx)
+    return ModuleScorePlan(n_genes, sets, controls, bins)
+
+
+def add_module_score(expression, features, *, nbin=24, ctrl=100, seed=1,
+                     control_indices=None, gene_means=None) -> np.ndarray:
+    """Seurat mean differences with unchanged NumPy sampling semantics.
+
+    Preparation and all score evaluation are included in this convenience
+    call. Use prepare_module_score to reuse fixed controls across cell blocks.
+    """
+    plan = prepare_module_score(expression, features, nbin=nbin, ctrl=ctrl,
+                                seed=seed, control_indices=control_indices,
+                                gene_means=gene_means)
+    return plan.score(expression)

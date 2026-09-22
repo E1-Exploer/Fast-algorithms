@@ -1,6 +1,7 @@
 __version__ = "0.2.1"
 
 from .activity import (
+    LigandActivityPlan,
     binarize_cells_quantile,
     gpu_available,
     gpu_device_info,
@@ -12,6 +13,7 @@ from .activity import (
 from .ppr import ppr_batch
 
 __all__ = [
+    "LigandActivityPlan",
     "binarize_cells_quantile",
     "gpu_available",
     "gpu_device_info",

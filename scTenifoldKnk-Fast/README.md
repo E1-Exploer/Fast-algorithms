@@ -84,3 +84,47 @@ The explicit common-configuration example is in
 `sc_tenifold_knk` and `sc_tenifold_knk_many` defaults remain unchanged.
 
 Cite Osorio / Cai et al. Deep dive: `OPTIMIZATION_REPORT.md`.
+
+## Returning regulation scores without retaining knockout networks
+
+`sc_tenifold_knk`, `sc_tenifold_knk_many` and `knockout_tensor_network` accept
+`scores_only=True`. The default remains False. In score-only mode the
+result retains `regulation`, `gene_names` and `manifold_info`; `wild_type`,
+`knockout`, `manifold` and `networks` are None, including when
+`keep_networks=True` was also supplied.
+
+For the structured path with unique gene names, the knockout is represented
+by the shared wild-type matrix and the outgoing row to clear. No dense
+gene × gene knockout matrix is allocated. Coordinates are still computed
+to obtain the same regulation scores, then released. Explicit dense/net
+backends and the duplicate-name fallback still construct a temporary
+knockout matrix because their original algorithms require it; they only
+benefit from omitting retained outputs. No eigensolver, gene matching,
+direction, rounding or knockout semantics are changed by this option.
+
+```python
+scores = sc_tenifold_knk_many(
+    counts, ["GATA1", "SPI1"], gene_names=ids, scores_only=True,
+)
+regulation = scores[0].regulation
+```
+
+The fresh-process baseline comparison is in
+[`benchmark_tenifold.py`](../CellWorkflow/benchmarks/round2/benchmark_tenifold.py).
+
+On the saved GSE131907 seed-21 input, using the first 128 selected genes
+and three KO genes, the structured path constructs **3 → 0** dense KO
+matrices. Retained WT/KO/coordinate arrays fall from **536,576 → 0 bytes**.
+Regulation and eigenvalue arrays are bit-identical when both benchmark
+arms use the same explicit seed-21 ARPACK initial vector; this controls
+the solver's otherwise unspecified random start without changing package
+defaults.
+
+Across three fresh single-thread processes per arm, median time is
+0.01093 → 0.01089 s and whole-process peak RSS is **102.36 → 105.86 MiB**.
+This small case establishes removal of the arrays, not an overall RSS or
+speed improvement. Scores and alignment metadata still occupy memory.
+The unchanged default Net + three-KO workflow also returns bit-identical
+recorded outputs on 128 genes and the same 800 cells split 400/400; it
+takes 0.08827 → 0.08868 s. This is not a full 2000-gene workflow test.
+See [measurements, retained bytes and comparisons](../CellWorkflow/benchmarks/round2/results/tenifold.json).

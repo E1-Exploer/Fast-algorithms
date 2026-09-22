@@ -1,5 +1,13 @@
 # AddModuleScore-Fast
 
+`prepare_module_score(expression, features, ...)` returns a `ModuleScorePlan`.
+It builds each bin's candidate pool once and preserves the previous sequence
+of per-feature NumPy random draws. The plan exposes `controls` for inspection
+and scores cell blocks through `plan.score(expression_block)` without drawing
+again. A SciPy sparse membership matrix evaluates feature/control sums in one
+batch; original member multiplicities and sampled-control deduplication are
+preserved. Floating-point summation order can change by a few last bits.
+
 Seurat ``AddModuleScore`` / Tirosh 2016 gene-module scores. Kernel
 only: not Seurat S4 or ggplot2.
 

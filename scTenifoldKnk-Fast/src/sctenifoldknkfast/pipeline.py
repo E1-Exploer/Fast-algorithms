@@ -28,9 +28,9 @@ except ImportError:  # pragma: no cover
 
 @dataclass(frozen=True)
 class KnkResult:
-    wild_type: np.ndarray
-    knockout: np.ndarray
-    manifold: np.ndarray
+    wild_type: np.ndarray | None
+    knockout: np.ndarray | None
+    manifold: np.ndarray | None
     regulation: DRegulationResult
     gene_names: np.ndarray
     manifold_info: dict
@@ -46,6 +46,7 @@ def knockout_tensor_network(
     ma_n_dim: int = 2,
     manifold_backend: str = "auto",
     n_jobs: int | None = None,
+    scores_only: bool = False,
 ) -> list[KnkResult]:
     """Continue many Knk experiments from one directed CP-denoised network.
 
@@ -54,6 +55,9 @@ def knockout_tensor_network(
     clears the diagonal, transposes, then shares the WT reference across
     knockouts. It never constructs a new GRN or changes the input tensor.
     Upstream preprocessing and CP parameters belong to the caller.
+    With ``scores_only=True``, return regulation and alignment metadata but
+    do not retain WT, KO or coordinates. The structured unique-gene path
+    describes KO by its row index and never allocates a KO matrix.
     """
     raw = np.asarray(tensor, dtype=np.float64)
     if raw.ndim != 2 or raw.shape[0] != raw.shape[1]:
@@ -77,6 +81,7 @@ def knockout_tensor_network(
     return _score_wild_type_many(
         wild, kos, names, ma_n_dim=ma_n_dim,
         manifold_backend=manifold_backend, n_jobs=n_jobs,
+        scores_only=scores_only,
     )
 
 
@@ -115,8 +120,12 @@ def _knockout_and_score(
     ma_n_dim: int,
     manifold_backend: str,
     manifold_reference=None,
-) -> tuple[np.ndarray, np.ndarray, dict, DRegulationResult]:
-    knocked = apply_knockout(wild, str(gene_ko), names)
+    keep_knockout: bool = True,
+) -> tuple[np.ndarray | None, np.ndarray, dict, DRegulationResult]:
+    # The cached operator only reads WT plus the KO row. A matrix is
+    # required for generic/dense fallbacks, or when requested for output.
+    knocked = (apply_knockout(wild, str(gene_ko), names)
+               if keep_knockout or manifold_reference is None else None)
     if manifold_reference is None:
         coords, info = manifold_alignment_knk(
             wild,
@@ -131,7 +140,7 @@ def _knockout_and_score(
             wild, knocked, gene_ko, manifold_reference, d=int(ma_n_dim)
         )
     regulation = d_regulation(coords, row_names=info["row_names"])
-    return knocked, coords, info, regulation
+    return knocked if keep_knockout else None, coords, info, regulation
 
 
 def sc_tenifold_knk(
@@ -165,6 +174,7 @@ def sc_tenifold_knk(
     keep_networks: bool = False,
     n_jobs: int | None = None,
     td_init: tuple | None = None,
+    scores_only: bool = False,
 ) -> KnkResult:
     """Virtual knockout after a Fast scTenifoldNet construction.
 
@@ -175,7 +185,8 @@ def sc_tenifold_knk(
     PCR / CP are ``sctenifoldfast`` kernels. Manifold alignment uses the
     Knk cached structured matvec by default (``manifold_backend='auto'``).
     Pass ``networks=`` to skip CPM and resampling when comparing to R on a fixed
-    tensor input.
+    tensor input. ``scores_only=True`` omits WT/KO matrices, coordinates
+    and sampled networks from the result, retaining regulation and metadata.
     """
     array = np.asarray(counts)
     if gene_names is None:
@@ -226,7 +237,7 @@ def sc_tenifold_knk(
         seed=seed,
         td_init=td_init,
     )
-    returned_networks = networks if keep_networks else None
+    returned_networks = networks if keep_networks and not scores_only else None
     del networks
     manifold_reference = _prepare_knockout_reference(wild, names, manifold_backend)
     knocked, coords, info, regulation = _knockout_and_score(
@@ -236,11 +247,12 @@ def sc_tenifold_knk(
         ma_n_dim=ma_n_dim,
         manifold_backend=manifold_backend,
         manifold_reference=manifold_reference,
+        keep_knockout=not scores_only,
     )
     return KnkResult(
-        wild_type=wild,
+        wild_type=None if scores_only else wild,
         knockout=knocked,
-        manifold=coords,
+        manifold=None if scores_only else coords,
         regulation=regulation,
         gene_names=names,
         manifold_info=info,
@@ -279,6 +291,7 @@ def sc_tenifold_knk_many(
     keep_networks: bool = False,
     n_jobs: int | None = None,
     td_init: tuple | None = None,
+    scores_only: bool = False,
 ) -> list[KnkResult]:
     """Run many virtual knockouts while rebuilding the WT tensor only once.
 
@@ -287,6 +300,8 @@ def sc_tenifold_knk_many(
     CPM → ``makeNetworks`` → CP path is shared across the gene list, as are
     WT column sums and symmetry checks for the structured row-KO operator.
     Knockout scoring uses ``os.cpu_count()`` workers (never a hardcoded 8).
+    ``scores_only=True`` omits network/coordinate outputs; the structured
+    unique-gene path also avoids constructing any per-KO dense network.
     """
     kos = [str(gene) for gene in np.asarray(gene_kos).tolist()]
     if not kos:
@@ -344,18 +359,20 @@ def sc_tenifold_knk_many(
         seed=seed,
         td_init=td_init,
     )
-    shared_networks = networks if keep_networks else None
+    shared_networks = networks if keep_networks and not scores_only else None
     del networks
     return _score_wild_type_many(
         wild, kos, names, ma_n_dim=ma_n_dim,
         manifold_backend=manifold_backend, n_jobs=n_jobs,
         shared_networks=shared_networks,
+        scores_only=scores_only,
     )
 
 
 def _score_wild_type_many(
     wild, kos, names, *, ma_n_dim, manifold_backend, n_jobs,
     shared_networks=None,
+    scores_only=False,
 ) -> list[KnkResult]:
     manifold_reference = _prepare_knockout_reference(wild, names, manifold_backend)
     n_ko = len(kos)
@@ -373,11 +390,12 @@ def _score_wild_type_many(
             ma_n_dim=ma_n_dim,
             manifold_backend=manifold_backend,
             manifold_reference=manifold_reference,
+            keep_knockout=not scores_only,
         )
         return KnkResult(
-            wild_type=wild,
+            wild_type=None if scores_only else wild,
             knockout=knocked,
-            manifold=coords,
+            manifold=None if scores_only else coords,
             regulation=regulation,
             gene_names=names,
             manifold_info=info,

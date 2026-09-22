@@ -1,0 +1,361 @@
+{
+  "experiment": "CellOracle fit_genes_fast, real expression and DoRothEA prior",
+  "input_path": "/Users/xiehongjie/Documents/Cell/outputs/cellchat-validation/_slices/gse131907_seed21_g2000_c800.npz",
+  "prior_path": "/Users/xiehongjie/Documents/Cell/work/new-methods/source/dorothea_abc.tsv",
+  "baseline_snapshot": "adb0d82",
+  "baseline_root": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline",
+  "source": {
+    "dataset": "GSE131907",
+    "cell_seed": 21,
+    "cells": 800,
+    "genes": 2000,
+    "cell_selection": "all 800 saved cells in their original order; no new sampling",
+    "expression": "saved expression: log1p(counts/all-gene library*10000), divided by slice maximum",
+    "predictor_scaling": "subtract whole-slice gene mean, divide by population SD; zero SD replaced by 1",
+    "responses": "unstandardized saved expression for each target",
+    "prior": "local DoRothEA human A/B/C-confidence TF-target edges; self edges and absent genes removed",
+    "prior_role": "edge membership forms TFdict; mor/confidence are not coefficient constraints or regression weights",
+    "prior_input_edges": 13223,
+    "retained_edges": 460,
+    "retained_tfs": 32,
+    "target_genes": 274,
+    "predictor_count_histogram": {
+      "1": 181,
+      "2": 49,
+      "3": 24,
+      "4": 7,
+      "5": 5,
+      "6": 4,
+      "7": 2,
+      "8": 1,
+      "10": 1
+    },
+    "unique_predictor_sets": 110,
+    "cellstate": null
+  },
+  "settings": {
+    "bagging_number": 200,
+    "scaling": true,
+    "alpha": 1.0,
+    "backend": "cpu",
+    "n_jobs": 1,
+    "target_batch_size": 32,
+    "save_coefs": true,
+    "verbose": false
+  },
+  "measurement": {
+    "fresh_processes_per_arm": 3,
+    "order": [
+      "baseline_1",
+      "optimized_1",
+      "optimized_2",
+      "baseline_2",
+      "baseline_3",
+      "optimized_3"
+    ],
+    "timed_scope": "fit_genes_fast complete adapter, including feature extraction/schedules/fits/stats; imports, input preparation and writes excluded",
+    "peak_rss_scope": "whole worker process before serialization, including imports and input/standardized frames",
+    "environment": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1",
+      "PYTHONHASHSEED": "21"
+    },
+    "threadpoolctl_limit": 1,
+    "sampling_workers": "host_thread_count patched to return 1 identically for both snapshots",
+    "sampling_random_state": 123,
+    "worker_windows_utc": [
+      {
+        "arm": "baseline",
+        "repeat": 1,
+        "pid": 66482,
+        "started_at_utc": "2026-09-21T13:51:27.320996+00:00",
+        "ended_at_utc": "2026-09-21T13:51:28.249305+00:00"
+      },
+      {
+        "arm": "baseline",
+        "repeat": 2,
+        "pid": 66523,
+        "started_at_utc": "2026-09-21T13:51:32.665989+00:00",
+        "ended_at_utc": "2026-09-21T13:51:33.599700+00:00"
+      },
+      {
+        "arm": "baseline",
+        "repeat": 3,
+        "pid": 66531,
+        "started_at_utc": "2026-09-21T13:51:34.677986+00:00",
+        "ended_at_utc": "2026-09-21T13:51:35.621303+00:00"
+      },
+      {
+        "arm": "optimized",
+        "repeat": 1,
+        "pid": 66492,
+        "started_at_utc": "2026-09-21T13:51:29.299869+00:00",
+        "ended_at_utc": "2026-09-21T13:51:29.934298+00:00"
+      },
+      {
+        "arm": "optimized",
+        "repeat": 2,
+        "pid": 66505,
+        "started_at_utc": "2026-09-21T13:51:30.945017+00:00",
+        "ended_at_utc": "2026-09-21T13:51:31.633962+00:00"
+      },
+      {
+        "arm": "optimized",
+        "repeat": 3,
+        "pid": 66544,
+        "started_at_utc": "2026-09-21T13:51:36.686289+00:00",
+        "ended_at_utc": "2026-09-21T13:51:37.333906+00:00"
+      }
+    ]
+  },
+  "runtimes": {
+    "baseline": {
+      "python": "3.12.14",
+      "numpy": "2.5.3",
+      "scipy": "1.18.1",
+      "pandas": "3.0.6",
+      "sklearn": "1.9.1",
+      "platform": "macOS-26.5.1-arm64-arm-64bit",
+      "source_file": "/Users/xiehongjie/Documents/Cell/work/shared-optimization-round2/baseline/CellOracle-Fast/src/celloraclefast/core.py",
+      "rss_native_unit": "bytes",
+      "threadpools": [
+        {
+          "internal_api": "openblas",
+          "prefix": "libopenblas",
+          "num_threads": 1,
+          "version": "0.3.34"
+        },
+        {
+          "internal_api": "openmp",
+          "prefix": "libomp",
+          "num_threads": 1,
+          "version": null
+        }
+      ]
+    },
+    "optimized": {
+      "python": "3.12.14",
+      "numpy": "2.5.3",
+      "scipy": "1.18.1",
+      "pandas": "3.0.6",
+      "sklearn": "1.9.1",
+      "platform": "macOS-26.5.1-arm64-arm-64bit",
+      "source_file": "/Users/xiehongjie/Documents/Cell/Fast-algorithms/CellOracle-Fast/src/celloraclefast/core.py",
+      "rss_native_unit": "bytes",
+      "threadpools": [
+        {
+          "internal_api": "openblas",
+          "prefix": "libopenblas",
+          "num_threads": 1,
+          "version": "0.3.34"
+        },
+        {
+          "internal_api": "openmp",
+          "prefix": "libomp",
+          "num_threads": 1,
+          "version": null
+        }
+      ]
+    }
+  },
+  "results": {
+    "baseline": {
+      "seconds": [
+        0.9282970409840345,
+        0.9336985838599503,
+        0.9432988753542304
+      ],
+      "median_seconds": 0.9336985838599503,
+      "peak_rss_bytes": [
+        312573952,
+        320028672,
+        317521920
+      ],
+      "median_peak_rss_bytes": 317521920,
+      "operations_per_run": {
+        "schedule_generations": 41,
+        "individual_target_calls": 263,
+        "bootstrap_design_gathers": 274,
+        "cholesky_factorizations": 54800,
+        "general_linear_systems": 109600,
+        "shared_design_calls": 11,
+        "targets_in_shared_calls": 11
+      },
+      "shared_target_group_sizes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fitted_genes": 274,
+      "failed_genes": 0
+    },
+    "optimized": {
+      "seconds": [
+        0.6344110001809895,
+        0.6889283331111073,
+        0.6476047080941498
+      ],
+      "median_seconds": 0.6476047080941498,
+      "peak_rss_bytes": [
+        323878912,
+        326057984,
+        322076672
+      ],
+      "median_peak_rss_bytes": 323878912,
+      "operations_per_run": {
+        "schedule_generations": 9,
+        "shared_design_calls": 44,
+        "targets_in_shared_calls": 120,
+        "bootstrap_design_gathers": 198,
+        "cholesky_factorizations": 39600,
+        "triangular_factor_batches": 8800,
+        "triangular_target_rhs": 24000,
+        "individual_target_calls": 154,
+        "general_linear_systems": 61600
+      },
+      "shared_target_group_sizes": [
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        2,
+        5,
+        5,
+        2,
+        3,
+        4,
+        3,
+        2,
+        2,
+        8,
+        4,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        2,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        5,
+        2,
+        2,
+        4,
+        2,
+        3,
+        4,
+        2,
+        2,
+        3,
+        2,
+        2
+      ],
+      "fitted_genes": 274,
+      "failed_genes": 0
+    }
+  },
+  "median_speedup": 1.4417723839713155,
+  "median_peak_rss_ratio_baseline_over_optimized": 0.980372318899231,
+  "equivalence": {
+    "coefficient_atol_rtol": 1e-10,
+    "stats_atol_rtol": 1e-08,
+    "all_passed": true,
+    "comparisons": [
+      {
+        "reference": "baseline_1.npz",
+        "candidate": "optimized_1.npz",
+        "arrays_checked": 824,
+        "arrays_exact": 588,
+        "max_abs": {
+          "coefficients": 1.5265566588595902e-15,
+          "stats": 6.536993168992922e-13
+        },
+        "missing_bag_coefficients": 20200,
+        "infinite_values": 0,
+        "mismatched_arrays": []
+      },
+      {
+        "reference": "baseline_1.npz",
+        "candidate": "optimized_2.npz",
+        "arrays_checked": 824,
+        "arrays_exact": 588,
+        "max_abs": {
+          "coefficients": 1.5265566588595902e-15,
+          "stats": 6.536993168992922e-13
+        },
+        "missing_bag_coefficients": 20200,
+        "infinite_values": 0,
+        "mismatched_arrays": []
+      },
+      {
+        "reference": "baseline_1.npz",
+        "candidate": "baseline_2.npz",
+        "arrays_checked": 824,
+        "arrays_exact": 824,
+        "max_abs": {
+          "coefficients": 0.0,
+          "stats": 0.0
+        },
+        "missing_bag_coefficients": 20200,
+        "infinite_values": 0,
+        "mismatched_arrays": []
+      },
+      {
+        "reference": "baseline_1.npz",
+        "candidate": "baseline_3.npz",
+        "arrays_checked": 824,
+        "arrays_exact": 824,
+        "max_abs": {
+          "coefficients": 0.0,
+          "stats": 0.0
+        },
+        "missing_bag_coefficients": 20200,
+        "infinite_values": 0,
+        "mismatched_arrays": []
+      },
+      {
+        "reference": "baseline_1.npz",
+        "candidate": "optimized_3.npz",
+        "arrays_checked": 824,
+        "arrays_exact": 588,
+        "max_abs": {
+          "coefficients": 1.5265566588595902e-15,
+          "stats": 6.536993168992922e-13
+        },
+        "missing_bag_coefficients": 20200,
+        "infinite_values": 0,
+        "mismatched_arrays": []
+      }
+    ],
+    "nonfinite_rule": "NaN means a regulator not drawn in that bag; matching infinity in -logp can result from p-value underflow. Patterns must match exactly."
+  },
+  "raw_directory": "/Users/xiehongjie/Documents/Cell/outputs/shared-optimization-round2/celloracle/attempt2",
+  "limits": [
+    "This validates the existing bagging-ridge adapter, not the complete CellOracle biological workflow.",
+    "DoRothEA supplies a real generic human TF prior, not a lung-sample-specific chromatin-derived CellOracle prior.",
+    "Sharing is restricted to identical ordered predictors within each 32-target batch; different gene sets are not merged.",
+    "Both arms save bag coefficients for verification; whole-process RSS includes the runtime and retained outputs.",
+    "Only 800 cells and one 2000-gene slice are measured; timings do not predict larger datasets or GPU performance."
+  ]
+}
