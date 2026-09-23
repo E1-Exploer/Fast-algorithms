@@ -82,6 +82,11 @@ seed-21 slices on the test machine; see the
 This update includes code, tests, experiment scripts and summaries; raw data
 and generated experiment arrays remain outside the repository.
 
+For additional real-data validation, see the [dataset guide](实验数据源.md).
+It lists four reusable public datasets, download links, brief preparation
+steps and module-specific input requirements. These datasets have not yet
+been downloaded in full or benchmarked in this project.
+
 ## CPU and memory optimization, 2026-09-18
 
 The six packages AUCell, NMF, NicheNet, CellOracle,
