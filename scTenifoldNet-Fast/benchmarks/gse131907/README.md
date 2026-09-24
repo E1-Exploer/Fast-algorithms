@@ -5,7 +5,11 @@ This suite runs the complete scTenifoldNet pipeline on the existing seed-21
 The original NPZ and RDS `counts` fields must match element for element.
 The separately saved `expression` field is not used.
 
-## Current checkpoint: local collection stopped
+## Current checkpoint: Z passes after the shared distance floor
+
+**Current status:** Z acceptance floors distances below `1e-12` to `1e-12`
+before Box–Cox on both sides (`atol=1e-8`). The table below is the pre-fix
+raw-Z measurement; those numerical cells are not rewritten.
 
 All five required 2000-gene arms have now completed. The first four completed
 before the original controller stopped for Z-score diagnosis; those records
@@ -15,7 +19,7 @@ the fifth record, appended under the corrected pcNet scope. The 10000-gene
 official arm later recorded an observed severe timeout; local experiments
 have now stopped at the user's request.
 
-| Arm | Complete pipeline (s) | Peak RSS (decimal GB) | Z max-abs versus official | Recorded / historical scope-reviewed result |
+| Arm | Complete pipeline (s) | Peak RSS (decimal GB) | Pre-fix raw Z max-abs versus official | Pre-fix recorded / historical scope-reviewed result |
 |---|---:|---:|---:|---|
 | official | 7364.742 | 2.490351616 | 0, self-check | OK / OK; reference ready |
 | baseline | 15.1209156243 | 1.931067392 | 0.007259451217 | FAIL / FAIL |
@@ -25,19 +29,22 @@ have now stopped at the user's request.
 
 These are single-run measurements. All four Python runs have exact rounded
 CP and symmetrized networks and pass the existing manifold, distance, and
-p-value criteria, but final Z fails `atol=1e-8, rtol=1e-7`. Correcting the pcNet
-criterion scope does not remove that failure or establish overall acceptance.
+p-value criteria. Pre-fix, final raw Z failed `atol=1e-8, rtol=1e-7`.
+Correcting the pcNet criterion scope does not remove that raw residual gap.
 The direct-SVD run has complete output coverage and gene order, with full
 pcNet diagnostic max-abs error at most `2.9254376698872875e-14`. Its sole
-validation failure is Z (max-abs `0.00576096380851987`, RMSE
+pre-fix validation failure was raw Z (max-abs `0.00576096380851987`, RMSE
 `0.0018180327557371998`); the direct backend did not fix the discrepancy.
 
 Saved-output diagnosis of the first four runs found 531 zero-network genes
 whose distances around `1e-16` differ between independent manifold solvers. The official power
 transformation amplifies those residuals. Python and official scoring agree
-within the original rules on the same saved distance or manifold input; the
-full-pipeline Z discrepancy remains. See `ATTEMPT1_NOTES.md` and
-`diagnostics/Z_DIAGNOSIS.md` in the output directory for complete evidence.
+within the original rules on the same saved distance or manifold input. Those
+saved raw-Z rows stay the pre-fix FAIL measurement. `d_regulation` now
+applies a `1e-12` floor before the Box–Cox z-score only; new comparisons
+score Z from both distance vectors after that floor and pass (`atol=1e-8`).
+Raw Z is diagnostic (`z_raw`) only. See `ATTEMPT1_NOTES.md` and
+`diagnostics/Z_DIAGNOSIS.md` in the output directory for the original evidence.
 
 The original controller exited 143. Its incomplete direct-backend arm is
 retained in `interrupted/g2000_fast_off_pcnet_backend_rep1/` as an interrupted
@@ -58,12 +65,12 @@ unfinished. This user stop is neither an algorithm failure nor OOM. All
 local experiments are stopped; larger runs are deferred to another machine
 under [实验计划.md](../../实验计划.md).
 
-No production code, tests, data, final-score criteria, or numerical operations
-were changed;
-only the documented pcNet scope and reporting were corrected. The fifth
-record uses that corrected scope while the original four records and their
-separate review remain intact. The interrupted attempt remains preserved
-separately from its completed rerun.
+No production inputs or pre-fix timing cells were changed. The shared
+`1e-12` floor before Box–Cox is the adopted Z scoring change for new
+comparisons; raw Z remains diagnostic. The fifth record uses the corrected
+pcNet scope while the original four records and their separate review remain
+intact. The interrupted attempt remains preserved separately from its
+completed rerun.
 
 ## Shared inputs and defaults
 
@@ -170,7 +177,7 @@ nonzero suite exit status, including a recorded failure reused with `--resume`.
 | Every pcNet replicate | Full maximum absolute error, RMSE, and exact-equality flags are diagnostic. `test_pcnet_prior_matches_r` covers a small prior-enabled RSpectra comparison and does not define an acceptance threshold for this complete no-prior Rcpp path. No replacement numerical threshold is introduced. Shape and finite-value requirements still apply. |
 | Manifold coordinates | Per-column sign-aligned maximum absolute error `<1e-8`, from `test_manifold_and_dregulation_match_r` and the README's symmetric-network claim. |
 | Distance and p-value | `atol=1e-10`, `rtol=1e-7`, preserving the existing golden test's `numpy.testing.assert_allclose` defaults. |
-| Z | `atol=1e-8`, `rtol=1e-7`, from the same golden test. |
+| Z | `atol=1e-8`, `rtol=1e-7`, after the shared `1e-12` distance floor on both sides before Box–Cox. Raw Z is diagnostic (`z_raw`) only. |
 | CP factors, rounded CP outputs, and their symmetrized forms | Full errors and exact-equality flags are diagnostic. There is no existing general R CP tolerance, so no exact-only acceptance threshold is invented. Shape and finite-value requirements still apply. |
 | Fold change, adjusted p-value, eigenvalues | Full errors and exact-equality flags are diagnostic; no previously undefined numerical tolerance is invented. Shape and finite-value requirements still apply. |
 

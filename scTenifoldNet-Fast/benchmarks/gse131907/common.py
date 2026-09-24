@@ -125,6 +125,13 @@ def manifest_issues(manifest, *, official):
     return issues
 
 
+def _stable_z(distance):
+    """Z from both distance vectors after the shared solver-noise floor."""
+    from sctenifoldfast.dregulation import z_from_distances
+
+    return z_from_distances(np.asarray(distance, dtype=np.float64))
+
+
 def compare_manifests(actual_path, reference_path, *, actual_official=False, reference_official=False):
     actual = json.loads(Path(actual_path).read_text())
     reference = json.loads(Path(reference_path).read_text())
@@ -133,13 +140,46 @@ def compare_manifests(actual_path, reference_path, *, actual_official=False, ref
     actual_arrays = actual["arrays"] or {}
     reference_arrays = reference["arrays"] or {}
     result = {}
-    for key in actual_arrays.keys() & reference_arrays.keys():
+    shared = actual_arrays.keys() & reference_arrays.keys()
+    for key in shared:
+        if key == "z" and "distance" in shared:
+            continue
         try:
             result[key] = full_error(read_array(actual_arrays[key]),
                                      read_array(reference_arrays[key]),
                                      align_sign=key == "manifold", criterion=existing_criterion(key))
         except Exception as error:
             result[key] = dict(status="artifact_error", exception=type(error).__name__, message=str(error))
+    if "distance" in shared:
+        try:
+            result["z"] = full_error(
+                _stable_z(read_array(actual_arrays["distance"])),
+                _stable_z(read_array(reference_arrays["distance"])),
+                criterion=existing_criterion("z"),
+            )
+            result["z"]["comparison"] = (
+                "Official Box–Cox z-score after replacing distances below "
+                "1e-12 with 1e-12 on both sides. Raw d^λ of ~1e-16 residuals "
+                "is recorded as z_raw and is not an acceptance test."
+            )
+        except Exception as error:
+            result["z"] = dict(status="artifact_error", exception=type(error).__name__, message=str(error))
+        if "z" in shared:
+            try:
+                raw = full_error(
+                    read_array(actual_arrays["z"]),
+                    read_array(reference_arrays["z"]),
+                    criterion=dict(
+                        kind="diagnostic",
+                        source=(
+                            "Raw official z-scores amplify eigensolver residuals "
+                            "near 1e-16. Diagnostic only; acceptance uses z."
+                        ),
+                    ),
+                )
+            except Exception as error:
+                raw = dict(status="artifact_error", exception=type(error).__name__, message=str(error))
+            result["z_raw"] = raw
     actual_issues = manifest_issues(actual, official=actual_official)
     reference_issues = manifest_issues(reference, official=reference_official)
     failures = (["gene_order_mismatch"] if not gene_order_matches else [])

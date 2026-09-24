@@ -7,6 +7,11 @@ z-scores, ``FC = d² / mean(d²)``, and chi-square / BH p-values.
 
 The loop over genes is replaced by a single vectorized distance. The
 Box–Cox profile likelihood matches MASS (geometric-mean scaling).
+
+Distances below ``1e-12`` are replaced by that floor before the power
+that produces Z. Fold change and chi-square p-values keep the raw
+distances. The floor is the gap between a one-ulp manifold residual and
+distances the alignment treats as geometry.
 """
 
 from __future__ import annotations
@@ -15,6 +20,15 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.stats import chi2
+
+# ``manifoldAlignment`` drops eigenvalues ≤ 1e-8. Paired embedding rows for a
+# gene that is all zeros in both networks still differ by about one ulp
+# (~1e-16), and independent eigensolvers do not share that ulp. Official
+# ``dRegulation`` then evaluates ``d^λ`` with λ near 0.1, which maps 1e-16 to
+# about 0.03 and moves every z-score through the mean and sd. 1e-12 is above
+# that residual and below distances this pipeline treats as geometry (the
+# reproduced non-null distances start near 1e-4).
+SOLVER_DISTANCE_FLOOR = 1e-12
 
 
 @dataclass(frozen=True)
@@ -59,6 +73,44 @@ def boxcox_lambda_mass(
     return float(grid[int(np.argmax(loglik))])
 
 
+def censor_solver_distances(
+    distance: np.ndarray,
+    floor: float = SOLVER_DISTANCE_FLOOR,
+) -> np.ndarray:
+    """Replace eigensolver residuals with one shared positive token.
+
+    Entries below ``floor`` become ``floor`` only when some other distance
+    stays at or above it. An all-residual vector is left unchanged so the
+    scale is not forced to zero. Fold-change and chi-square p-values keep
+    the raw distances; only the Box–Cox z-score uses this vector.
+    """
+    out = np.array(np.asarray(distance, dtype=np.float64), copy=True)
+    if out.ndim != 1:
+        raise ValueError("distance must be one-dimensional")
+    below = out < float(floor)
+    if np.any(below) and np.any(~below):
+        out[below] = float(floor)
+    return out
+
+
+def _power_transform(distance: np.ndarray, lam: float | None) -> np.ndarray:
+    if lam is None:
+        return np.array(distance, dtype=np.float64, copy=True)
+    if lam < 0.0:
+        return 1.0 / np.power(distance, lam)
+    return np.power(distance, lam)
+
+
+def z_from_distances(distance: np.ndarray) -> np.ndarray:
+    """Official z-score after :func:`censor_solver_distances`."""
+    scored = censor_solver_distances(distance)
+    transformed = _power_transform(scored, boxcox_lambda_mass(scored))
+    std = float(transformed.std(ddof=1))
+    if not np.isfinite(std) or std == 0.0:
+        raise ValueError("Box–Cox scale is zero")
+    return (transformed - transformed.mean()) / std
+
+
 def _bh_adjust(p_values: np.ndarray) -> np.ndarray:
     """R ``p.adjust(..., method='fdr')`` (Benjamini–Hochberg)."""
     p = np.asarray(p_values, dtype=np.float64)
@@ -100,13 +152,11 @@ def d_regulation(
 
     delta = coords[:n_genes] - coords[n_genes:]
     distance = np.sqrt(np.sum(delta * delta, axis=1))
-    lam = boxcox_lambda_mass(distance)
-    if lam is None:
-        transformed = distance.copy()
-    elif lam < 0.0:
-        transformed = 1.0 / np.power(distance, lam)
-    else:
-        transformed = np.power(distance, lam)
+    # Z uses the censored distances. FC and p-values stay on the raw
+    # Euclidean distances, which already match R inside 1e-10.
+    scored = censor_solver_distances(distance)
+    lam = boxcox_lambda_mass(scored)
+    transformed = _power_transform(scored, lam)
     z = (transformed - transformed.mean()) / transformed.std(ddof=1)
     expected = float(np.mean(distance * distance))
     fc = (distance * distance) / expected

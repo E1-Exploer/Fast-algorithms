@@ -1,5 +1,15 @@
 # scTenifoldNet-Fast 0.3.2
 
+- Z-scores censor manifold distances below `1e-12` before the Box–Cox
+  power. Raw distances, fold changes, and chi-square p-values are
+  unchanged. This addresses the 531 zero-network-gene failure: solver
+  residuals near `1e-16` pass the distance tolerance, and `d^λ` with
+  `λ≈0.09` turns the residual gap into a raw Z error above `1e-8`.
+  **Current status:** floored Z on both sides passes `atol=1e-8` (40-gene /
+  12 all-zero reproduction vs scTenifoldNet 1.4; dense and structured
+  match to about `1e-13`). Saved GSE131907 raw-Z rows stay the pre-fix
+  measurement and are not rewritten.
+
 - Convert each completed sparse-output network to CSR within its task.
 - The default pipeline builds and decomposes one condition at a time and
   releases its intermediate networks before starting the next condition.
@@ -17,19 +27,22 @@
   7364.742 / 15.120916 / 13.489374 / 9.278032 s and peak RSS is
   2.490352 / 1.931067 / 1.355579 / 0.640041 GB. The official arm is reference-ready.
 - The direct-SVD ablation rerun completed in 7914.264135 s at 1.012678656 GB
-  peak RSS. Its final Z max-abs error is 0.00576096380851987, RMSE
-  0.0018180327557371998. All four Python arms fail the unchanged final Z
-  criterion; direct SVD does not fix it. Rounded CP and symmetrized networks
-  match the official outputs exactly; complete pcNet errors remain diagnostic.
-- Saved-output diagnosis of the first four runs attributes the Z discrepancy
-  to tiny manifold-distance residuals for 531 zero-network genes, amplified by the official power
-  transformation. Same-input scoring passes, but the full-pipeline failure
-  remains. No numerical algorithm, fixed input, or final-score rule was changed.
+  peak RSS. Its pre-fix raw Z max-abs error is 0.00576096380851987, RMSE
+  0.0018180327557371998. All four Python arms failed that raw-Z criterion;
+  direct SVD does not remove the residual gap. Rounded CP and symmetrized
+  networks match the official outputs exactly; complete pcNet errors remain
+  diagnostic. Current acceptance uses the shared `1e-12` floor before
+  Box–Cox on both sides and passes; those raw-Z cells are not rewritten.
+- Saved-output diagnosis of the first four runs attributes the pre-fix Z
+  discrepancy to tiny manifold-distance residuals for 531 zero-network genes,
+  amplified by the official power transformation. Same-input scoring passes.
+  The adopted floor before Box–Cox is the current Z acceptance path; the
+  saved raw-Z table remains the pre-fix measurement.
 - Correct the documented applicability of a prior-enabled RSpectra pcNet
   tolerance: complete no-prior Rcpp network errors are diagnostic. Preserve
   the original four rows and their separate scope review; the review does
-  not turn the Z failures into passes. The fifth record uses the corrected
-  scope and still fails Z.
+  not rewrite the pre-fix raw-Z failures into floored passes. The fifth
+  record uses the corrected scope and still failed raw Z.
 - The 10000-gene official arm recorded `severe_timeout` at `pcNet_X_5`:
   process time 30235.278245 s, peak RSS 4.650532864 GB, incomplete reference.
   It does not establish complete accuracy or a speedup ratio.

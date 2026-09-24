@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from sctenifoldfast.dregulation import z_from_distances
 from sctenifoldfast import (
     boxcox_lambda_mass,
     make_networks,
@@ -65,6 +66,18 @@ def test_boxcox_matches_python_loop():
     observed = boxcox_lambda_mass(values)
     assert observed is not None and best is not None
     assert observed == best
+
+
+def test_solver_floor_erases_ulp_gap_in_z():
+    rng = np.random.default_rng(3)
+    base = np.concatenate([
+        rng.uniform(1e-4, 2e-3, size=28),
+        np.full(12, 1e-16),
+    ])
+    other = base.copy()
+    other[-12:] = rng.uniform(0.4e-16, 1.1e-16, size=12)
+    assert np.max(np.abs(base - other)) < 1e-15
+    np.testing.assert_allclose(z_from_distances(base), z_from_distances(other), atol=1e-12, rtol=0)
 
 
 def test_auto_skips_gpu_in_threadpool_shape():

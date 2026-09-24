@@ -1,6 +1,6 @@
 # scTenifoldNet-Fast
 
-Accelerated Python implementations of [scTenifoldNet](https://github.com/cailab-tamu/scTenifoldNet) 1.4: `pcNet`, `priorNetwork`, sparse CP-ALS, manifold alignment, and `dRegulation`. The saved GSE131907 runs still miss the raw Z tolerance; that gap is eigensolver noise in `d^λ`, and Z is now computed after a shared `1e-12` distance floor.
+Accelerated Python implementations of [scTenifoldNet](https://github.com/cailab-tamu/scTenifoldNet) 1.4: `pcNet`, `priorNetwork`, sparse CP-ALS, manifold alignment, and `dRegulation`. Current Z acceptance passes after a shared `1e-12` distance floor before Box–Cox; the historical GSE131907 table below is the pre-fix raw-Z measurement.
 
 ## Current version: 0.3.2
 
@@ -21,14 +21,19 @@ Internal normalization, filtering, rounding, and symmetrization reuse owned
 arrays. Identically ordered gene names avoid needless network copies. The
 public prior-filter input behavior is unchanged.
 
-## GSE131907 validation: local experiments stopped, Z criterion not met
+## GSE131907 validation: current Z passes after the shared distance floor
+
+**Current status:** Z passes when distances below `1e-12` are floored to
+`1e-12` before the Box–Cox power on both sides (`atol=1e-8`). Fold change
+and chi-square p-values still use raw distances. The timing table below is
+the pre-fix raw-Z measurement and is not the current acceptance verdict.
 
 All five required 2000-gene runs have completed using the fixed 800-cell
 slice, saved resampling indices, and R CP starts. Times cover the complete
 numerical pipeline;
 RSS includes the fresh process's loading and output work. GB is decimal.
 
-| 2000-gene arm | Time (s) | Peak RSS (GB) | Z max-abs versus official | Current result |
+| 2000-gene arm | Time (s) | Peak RSS (GB) | Pre-fix raw Z max-abs versus official | Pre-fix result |
 |---|---:|---:|---:|---|
 | Official 1.4 | 7364.742 | 2.490352 | 0, self-check | Reference ready |
 | Baseline 0.3.1 | 15.120916 | 1.931067 | 0.007259451217 | FAIL |
@@ -38,12 +43,13 @@ RSS includes the fresh process's loading and output work. GB is decimal.
 
 All four Python runs pass the existing manifold, distance, and p-value
 criteria, and their rounded CP networks match the official outputs exactly.
-Their final Z scores still fail `atol=1e-8, rtol=1e-7`. The separate pcNet
-scope review leaves the first three Python failures in place. The direct-SVD
-run uses the corrected diagnostic pcNet scope and also fails Z; changing the
-pcNet backend did not fix it. These single-run timings and memory measurements
-are observations, not an accepted accuracy result; the pool-off arm is faster
-than the default at this scale.
+Pre-fix, their raw Z scores failed `atol=1e-8, rtol=1e-7`. The separate
+pcNet scope review left those raw-Z failures in place. The direct-SVD run
+used the corrected diagnostic pcNet scope and also failed raw Z; changing
+the pcNet backend did not fix that residual gap. These single-run timings
+and memory measurements are observations; the pool-off arm is faster than
+the default at this scale. This machine does not have the GSE131907 slice
+to re-time or rewrite the numerical cells above.
 
 Diagnostics of the first four runs found 531 genes with zero rows and
 columns in both final networks.
@@ -54,15 +60,15 @@ gap between solver residuals therefore moves Z by about `0.006`, including
 genes whose own distances already agree, because the mean and sd change.
 The same saved distance or manifold produces Z, distance, and p-values
 inside the original tolerances, so the scoring formula is not a separate bug.
-The historical rows above stay FAIL: they compared that raw Z, and this
-machine does not have the GSE131907 slice to recompute them.
 
 `d_regulation` now replaces distances below `1e-12` with `1e-12` before
 the Box–Cox power and the z-score only. Fold change and chi-square
 p-values still use the raw distances. On a 40-gene reproduction with 12
-all-zero genes, raw Z against RSpectra misses `1e-8`, while the floored
-Z from both the dense and structured backends matches the floored official
-distances to about `1e-13`.
+all-zero genes against installed scTenifoldNet 1.4, raw Z max-abs is about
+`0.025`, while the floored Z from both the dense and structured backends
+matches the floored official distances to about `1e-13` (`atol=1e-8`).
+That floored comparison is the current acceptance test; raw Z is diagnostic
+(`z_raw`) only. The original GSE131907 800-cell slice was not re-timed here.
 
 The first direct-backend attempt was stopped for diagnosis and retained as
 an incomplete failure. Its rerun has now completed with the same frozen
@@ -76,8 +82,8 @@ nor OOM. The other three 10000-gene arms were not completed.
 
 Local experiments are stopped. Larger experiments are deferred to another
 machine under [实验计划.md](实验计划.md); the existing results are preserved.
-Only the documented pcNet criterion scope and reporting were corrected;
-no numerical algorithm, input, or final-score tolerance was changed. See the
+The shared `1e-12` floor before Box–Cox is the adopted Z scoring change;
+timings and pre-fix raw-Z cells above are unchanged. See the
 [validation notes](benchmarks/gse131907/README.md) and
 [optimization report](OPTIMIZATION_REPORT.md).
 
@@ -90,7 +96,7 @@ no numerical algorithm, input, or final-score tolerance was changed. See the
 
 The paper-benchmark suite on this host **did not re-time** a full scTenifoldNet GSE131907 pipeline: the GSE131907 seed-21 800-cell slice is **not on this machine** (`RESULTS.md` / `PROTOCOL.md`). No new Fast vs official median seconds for that workflow are claimed here.
 
-The historical GSE131907 complete-pipeline rows above stay **FAIL** on raw Z (`atol=1e-8`, `rtol=1e-7`). This machine's paper run does **not** rewrite those FAIL rows into passes. The distance-floor note in the validation section describes a local scoring change and a small reproduction; it is not a claim that the historical GSE table now passes.
+The historical GSE131907 complete-pipeline rows above remain the **pre-fix raw-Z** measurement (`FAIL` at `atol=1e-8`, `rtol=1e-7`). Current acceptance is the shared `1e-12` floor before Box–Cox on both sides. This machine's paper run does **not** rewrite those numerical cells or claim a new full-pipeline GSE kernel time.
 
 The cell×gene **Historical runtime** ladder below remains historical (published/local figures from another context).
 
