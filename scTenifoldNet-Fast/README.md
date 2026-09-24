@@ -1,6 +1,6 @@
 # scTenifoldNet-Fast
 
-Accelerated Python implementations of [scTenifoldNet](https://github.com/cailab-tamu/scTenifoldNet) 1.4: `pcNet`, `priorNetwork`, sparse CP-ALS, manifold alignment, and `dRegulation`. The current complete-pipeline GSE131907 comparison has a final Z-score discrepancy; it does not establish numerical equivalence for the whole workflow.
+Accelerated Python implementations of [scTenifoldNet](https://github.com/cailab-tamu/scTenifoldNet) 1.4: `pcNet`, `priorNetwork`, sparse CP-ALS, manifold alignment, and `dRegulation`. The saved GSE131907 runs still miss the raw Z tolerance; that gap is eigensolver noise in `d^λ`, and Z is now computed after a shared `1e-12` distance floor.
 
 ## Current version: 0.3.2
 
@@ -47,10 +47,22 @@ than the default at this scale.
 
 Diagnostics of the first four runs found 531 genes with zero rows and
 columns in both final networks.
-Independent manifold solvers leave different distances around `1e-16`; the
-official power transformation amplifies these residuals. Python and official
-scoring pass the original criteria when given the same saved distance or
-manifold input, but that does not resolve the full-pipeline Z failure.
+Independent manifold solvers leave different distances around `1e-16`. Those
+distances still pass `atol=1e-10`. Official `dRegulation` then takes
+`d^λ` with `λ≈0.094`, which maps `1e-16` to about `0.03`. A factor-of-two
+gap between solver residuals therefore moves Z by about `0.006`, including
+genes whose own distances already agree, because the mean and sd change.
+The same saved distance or manifold produces Z, distance, and p-values
+inside the original tolerances, so the scoring formula is not a separate bug.
+The historical rows above stay FAIL: they compared that raw Z, and this
+machine does not have the GSE131907 slice to recompute them.
+
+`d_regulation` now replaces distances below `1e-12` with `1e-12` before
+the Box–Cox power and the z-score only. Fold change and chi-square
+p-values still use the raw distances. On a 40-gene reproduction with 12
+all-zero genes, raw Z against RSpectra misses `1e-8`, while the floored
+Z from both the dense and structured backends matches the floored official
+distances to about `1e-13`.
 
 The first direct-backend attempt was stopped for diagnosis and retained as
 an incomplete failure. Its rerun has now completed with the same frozen
@@ -68,6 +80,19 @@ Only the documented pcNet criterion scope and reporting were corrected;
 no numerical algorithm, input, or final-score tolerance was changed. See the
 [validation notes](benchmarks/gse131907/README.md) and
 [optimization report](OPTIMIZATION_REPORT.md).
+
+
+## This machine (paper-benchmark)
+
+**Machine:** `AMD EPYC 7543 32-Core Processor`, 16 logical CPUs, `MemTotal` 96806260 kB (from `/proc/cpuinfo` and `/proc/meminfo`).
+
+**Protocol:** three fresh processes; Fast then official within each repeat; `OPENBLAS` / `OMP` / `MKL` / algorithm threads = 1; kernel time after import and after data are in memory, before writes. Report median and the three times; peak RSS when recorded (`/usr/bin/time -v`, includes the interpreter).
+
+The paper-benchmark suite on this host **did not re-time** a full scTenifoldNet GSE131907 pipeline: the GSE131907 seed-21 800-cell slice is **not on this machine** (`RESULTS.md` / `PROTOCOL.md`). No new Fast vs official median seconds for that workflow are claimed here.
+
+The historical GSE131907 complete-pipeline rows above stay **FAIL** on raw Z (`atol=1e-8`, `rtol=1e-7`). This machine's paper run does **not** rewrite those FAIL rows into passes. The distance-floor note in the validation section describes a local scoring change and a small reproduction; it is not a claim that the historical GSE table now passes.
+
+The cell×gene **Historical runtime** ladder below remains historical (published/local figures from another context).
 
 ## Historical runtime
 

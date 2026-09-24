@@ -2,7 +2,7 @@
 
 [scTenifoldKnk](https://github.com/cailab-tamu/scTenifoldKnk) 1.1 virtual-knockout pipeline, powered by **scTenifoldNet-Fast** kernels. Knock out genes, not your afternoon.
 
-## Runtime
+## Runtime (historical)
 
 | Cells | Genes | Official (published) | Local Fast |
 |------:|------:|---------------------:|-----------:|
@@ -52,6 +52,15 @@ WT/KO vs v1: error **0**.
 | Newton secular | — | **Not** rewritten — follows Net-Fast |
 
 ---
+
+
+## This machine (paper-benchmark)
+
+**Machine:** `AMD EPYC 7543 32-Core Processor`, 16 logical CPUs, `MemTotal` 96806260 kB (from `/proc/cpuinfo` and `/proc/meminfo`).
+
+**Protocol:** three fresh processes; Fast then official within each repeat; `OPENBLAS` / `OMP` / `MKL` / algorithm threads = 1; kernel time after import and after data are in memory, before writes. Report median and the three times; peak RSS when recorded (`/usr/bin/time -v`, includes the interpreter).
+
+No new author-matched scTenifoldKnk paper-benchmark medians were recorded on this host for the GSE131907 slice (same missing-slice note as scTenifoldNet-Fast). The cell×gene table under **Runtime (historical)** stays historical and is not replaced by this section.
 
 ## Installation
 

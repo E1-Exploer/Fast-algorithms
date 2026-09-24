@@ -15,7 +15,7 @@
 | 单细胞逐细胞重复 | **一次**稳定排序复用 ranks 与 ROCR tie endpoints |
 | PPR | 批量幂迭代（CPU/GPU） |
 
-### 效果
+### 效果（历史）
 
 | 任务 | 原 / 对照 | Fast | 加速 |
 |---|---:|---:|---:|
@@ -41,6 +41,34 @@
 | PPR | igraph prpack 等 | 批量幂迭代；相对误差约 `2×10⁻¹¹` 量级（已测） |
 
 ---
+
+
+## 本机 paper-benchmark 实测
+
+**机器：** `AMD EPYC 7543 32-Core Processor`，16 个逻辑 CPU，`MemTotal` 96806260 kB（读自 `/proc/cpuinfo` 与 `/proc/meminfo`）。
+
+**协议：** 三个新进程；每个重复内先 Fast 再官方；`OPENBLAS` / `OMP` / `MKL` / 算法线程 = 1；核时间在 import 完成、数据已在内存之后、写盘之前。报告中位数与三次取值；有记录时给出进程峰值 RSS（`/usr/bin/time -v`，含解释器）。
+
+### `single=TRUE`（Fast 已实现）
+
+**参数：** 冻结 PBMC；公开配体–靶标矩阵；Hallmark ∩ 冻结基因；官方为 sourced `saeyslab/nichenetr` `predict_ligand_activities(single=TRUE)`（master），非已安装库包。
+
+| 臂 | 三次核时间（s） | 中位（s） | 峰值 RSS |
+|---|---|---:|---|
+| Fast | 0.496529, 0.570193, 0.549666 | 0.549666 | 未写入该次 runs |
+| 官方 | 47.862, 41.431, 45.584 | 45.584 | 未写入该次 runs |
+
+**数值：** max abs `2.1094237467877974e-15`，**pass**。
+
+### `single=FALSE`（官方-only；Fast 未实现）
+
+NicheNet-Fast **不实现** `single=FALSE`。仅计时官方 `get_multi_ligand_rf_importances`（`ntrees=1000`，`mtry=2`，`known=FALSE`）于公开先验；配体 `colSums>0`（n=1225）。
+
+| 臂 | 三次核时间（s） | 中位（s） | 峰值 RSS（kB） | Fast | 状态 |
+|---|---|---:|---|---|---|
+| 官方 | 76.24, 75.619, 73.475 | **75.619** | 1657168, 1657076, 1657252（中位 1657168） | 未运行 | `partial` |
+
+上文「效果」表为**历史**数字，与本机 paper-benchmark 分开。
 
 ## Install
 

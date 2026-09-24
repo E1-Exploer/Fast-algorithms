@@ -69,6 +69,35 @@ fallbacks. See the [complete analysis](OPTIMIZATION_REPORT.md).
 
 ---
 
+
+## This machine (paper-benchmark)
+
+**Machine:** `AMD EPYC 7543 32-Core Processor`, 16 logical CPUs, `MemTotal` 96806260 kB (from `/proc/cpuinfo` and `/proc/meminfo`).
+
+**Protocol:** three fresh processes; Fast then official within each repeat; `OPENBLAS` / `OMP` / `MKL` / algorithm threads = 1; kernel time after import and after data are in memory, before writes. Report median and the three times; peak RSS when recorded (`/usr/bin/time -v`, includes the interpreter).
+
+### Depth-1 stump centering ablation (Fast-only; **not** GENIE3)
+
+**Parameters:** synthetic 80×30 design; 20 trees; shared-plan depth-1 stumps. Official GENIE3/GRNBoost2 **not** invoked on this row.
+
+| Ablation | Fast median kernel (s) | note |
+|---|---:|---|
+| default (reuse centered target block) | 0.011788 | three times include 0.007757, 0.012414, 0.011788 |
+| recenter_each_block | 0.007860 | — |
+
+**Numeric:** max abs `0.0`. Do **not** present `backend="stumps"` as GENIE3.
+
+### Official GENIE3 / GRNBoost2 (official-only)
+
+**Subset:** `pbmc3k__c80_g40` (80 cells, seed 21; HV gene prefix). Fast raises `NotImplementedError` for `genie3` / `grnboost2` (only `backend="stumps"` is implemented).
+
+| Method | Official three kernel times (s) | Official median (s) | Official RSS (kB) | Fast |
+|---|---|---:|---|---|
+| GENIE3 | 38.013365, 38.977265, 37.634950 | **38.013365** | 370528, 369936, 369904 | not run (`NotImplementedError`) |
+| GRNBoost2 | 2.996161, 2.717224, 3.080728 | **2.996161** | 367612, 365596, 365388 | not run (`NotImplementedError`) |
+
+Status: `partial`. GSE131907 stump tables elsewhere are **historical**.
+
 ## Installation
 
 Python ≥ 3.10. From this folder:

@@ -46,6 +46,22 @@ AUC = Σ_g w_g · max(cutoff − rank, 0) / ((cutoff+1) · Σ w)
 
 ---
 
+
+## 本机 paper-benchmark 实测
+
+**机器：** `AMD EPYC 7543 32-Core Processor`，16 个逻辑 CPU，`MemTotal` 96806260 kB（读自 `/proc/cpuinfo` 与 `/proc/meminfo`）。
+
+**协议：** 三个新进程；每个重复内先 Fast 再官方；`OPENBLAS` / `OMP` / `MKL` / 算法线程 = 1；核时间在 import 完成、数据已在内存之后、写盘之前。报告中位数与三次取值；有记录时给出进程峰值 RSS（`/usr/bin/time -v`，含解释器）。
+
+**参数：** 冻结子集；Hallmark 7.5；AUC 在**共享**的 R `AUCell_buildRankings`（seed 21）排名矩阵上计时；对比 `AUCell_calcAUC`。排名并列策略在作者侧，不计入本核。
+
+| 子集 | Fast 三次核时间（s） | Fast 中位 | 官方三次（s） | 官方中位 | Fast 峰值 RSS 中位 | max abs | 结果 |
+|---|---|---:|---|---:|---:|---:|---|
+| pbmc3k `c800_g2000` | 0.014122, 0.013652, 0.014266 | 0.014122 | 2.730, 3.196, 3.504 | 3.196 | 130.0 MB | 0.0 | pass |
+| luad `c800_g2000` | 0.017029, 0.017209, 0.016658 | 0.017029 | 3.240, 2.750, 2.861 | 2.861 | 129.6 MB | 0.0 | pass |
+
+来源：`benchmarks/paper_benchmark/RESULTS.md` 与 `/root/data/outputs/paper-benchmark/runs/`。
+
 ## Installation
 
 ```bash

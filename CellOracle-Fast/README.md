@@ -36,6 +36,39 @@ Exact-equivalent CPU/GPU turbo for CellOracle `bagging_ridge`. Coefficients stay
 
 ---
 
+
+## This machine (paper-benchmark)
+
+**Machine:** `AMD EPYC 7543 32-Core Processor`, 16 logical CPUs, `MemTotal` 96806260 kB (from `/proc/cpuinfo` and `/proc/meminfo`).
+
+**Protocol:** three fresh processes; Fast then official within each repeat; `OPENBLAS` / `OMP` / `MKL` / algorithm threads = 1; kernel time after import and after data are in memory, before writes. Report median and the three times; peak RSS when recorded (`/usr/bin/time -v`, includes the interpreter).
+
+Two separately labeled kernels below. Do not average them.
+
+### A. Bagging ridge kernel (paper primary / extra table)
+
+**Parameters:** frozen `pbmc3k__c800_g2000`; DoRothEA A/B/C edges; **8 targets**; 20 bags; `alpha=1`; sklearn `BaggingRegressor` as the author kernel.
+
+| Arm | Three kernel times (s) | Median (s) | Peak RSS |
+|---|---|---:|---|
+| Fast | 0.074252, 0.090545, 0.071338 | 0.074252 | not recorded in these runs |
+| Official | 0.285257, 0.204959, 0.196821 | 0.204959 | not recorded in these runs |
+
+**Numeric:** max abs `3.83026943495679e-15`, **pass**.
+
+### B. Full CellOracle `Net` (`fit_genes` / bagging_ridge, author-matched)
+
+**Parameters:** frozen `pbmc3k__c800_g2000`; DoRothEA A/B/C → **491 targets**, **848** TF→target edges; `bagging_number=200`; `scaling=True`; `alpha=1`; `n_jobs=1`; `save_coefs=False`. Official: `Net.fit_genes(...)`. Fast: `celloraclefast.fit_genes_fast(...)`.
+
+| Arm | Three kernel times (s) | Median (s) | Peak RSS (kB) |
+|---|---|---:|---|
+| Fast | 2.339591, 2.513198, 2.412923 | **2.412923** | 297716, 296636, 297284 |
+| Official | 147.622578, 149.432639, 141.002130 | **147.622578** | 297156, 296876, 297260 |
+
+**Numeric:** `coef_mean` max abs `2.384185791015625e-07` (pass under 1e-6); all shared stats cols (`coef_mean` / `coef_abs` / `p` / `-logp`) max abs `9.941366454313538e-05` (within package test `atol=2e-4` for stats).
+
+Round-2 / round-3 GSE tables elsewhere in this README are **historical** and are not this machine's paper-benchmark Net timing.
+
 ## Installation
 
 Python ≥ 3.10. From this folder:

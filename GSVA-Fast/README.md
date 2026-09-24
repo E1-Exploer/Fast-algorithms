@@ -70,6 +70,40 @@ vs R: `< 10⁻¹²` (align PLAGE signs first). ssGSEA v1→v2: **bit-identical**
 
 ---
 
+
+## This machine (paper-benchmark)
+
+**Machine:** `AMD EPYC 7543 32-Core Processor`, 16 logical CPUs, `MemTotal` 96806260 kB (from `/proc/cpuinfo` and `/proc/meminfo`).
+
+**Protocol:** three fresh processes; Fast then official within each repeat; `OPENBLAS` / `OMP` / `MKL` / algorithm threads = 1; kernel time after import and after data are in memory, before writes. Report median and the three times; peak RSS when recorded (`/usr/bin/time -v`, includes the interpreter).
+
+**Parameters:** frozen subsets; Hallmark 7.5; official GSVA 2.4.4 param API; PLAGE rows sign-aligned before max abs. Primary table uses threads = 1.
+
+### GSVA z-score (threads = 1)
+
+| Subset | Fast median (s) | Fast three (s) | Official median (s) | Official three (s) | Fast RSS median | max abs | numeric |
+|---|---:|---|---:|---|---:|---:|---|
+| pbmc3k `c800_g2000` | 0.021306 | 0.022201, 0.015839, 0.021306 | 0.959 | 0.903, 1.163, 0.959 | 67.9 MB | 7.11e-15 | pass |
+| pbmc3k `c800_g10000` | 0.052925 | 0.052925, 0.056567, 0.043478 | 2.996 | 2.715, 4.231, 2.996 | 214.6 MB | 7.11e-15 | pass |
+| pbmc3k `c2700_g2000` | 0.048727 | 0.048727, 0.048798, 0.040870 | 2.543 | 2.559, 2.381, 2.543 | 155.0 MB | 5.33e-15 | pass |
+| pbmc3k `c2700_g10000` | 0.128834 | 0.128834, 0.133311, 0.119589 | 5.054 | 5.554, 5.054, 4.994 | 649.5 MB | 1.24e-14 | pass |
+| kang `c800_g2000` | 0.016212 | 0.016212, 0.019827, 0.015027 | 0.914 | 0.914, 0.867, 1.137 | 67.9 MB | 8.88e-15 | pass |
+| luad `c800_g2000` | 0.018383 | 0.018383, 0.014869, 0.018470 | 1.190 | 1.190, 1.210, 0.992 | 67.8 MB | 5.33e-15 | pass |
+| ov_cd4 `c788_g2000` | 0.016707 | 0.017080, 0.016704, 0.016707 | 1.176 | 1.176, 1.159, 1.420 | 67.4 MB | 4.44e-15 | pass |
+| gse39582 `n585_g2000` | 0.015069 | 0.017028, 0.015069, 0.014431 | 1.969 | 1.969, 1.972, 1.865 | 58.1 MB | 1.07e-14 | pass |
+| gse17536 `n177_g2000` | 0.010399 | 0.011608, 0.009416, 0.010399 | 0.142 | 0.142, 0.147, 0.129 | 39.4 MB | 8.88e-15 | pass |
+
+### GSVA PLAGE / ssGSEA on pbmc3k `c800_g2000` (threads = 1)
+
+| Task | Fast median (s) | Fast three (s) | Official median (s) | Official three (s) | Fast RSS median | max abs | numeric |
+|---|---:|---|---:|---|---:|---:|---|
+| plage | 0.041345 | 0.033179, 0.041605, 0.041345 | 1.337 | 1.527, 1.337, 1.067 | 67.9 MB | 4.96e-15 | pass |
+| ssgsea | 0.159752 | 0.157491, 0.159752, 0.172628 | 2.925 | 2.925, 2.876, 3.844 | 70.0 MB | 3.30e-15 | pass |
+
+Thread-scan rows (4 / 16) for z-score on pbmc3k and ov_cd4 are in `RESULTS.md` and are **not** averaged with the 1-thread table.
+
+GSE131907 tables above remain **historical** (different machine / protocol).
+
 ## Installation
 
 Python ≥ 3.10. From this folder:

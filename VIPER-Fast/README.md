@@ -11,6 +11,24 @@
 
 这些是执行和内存安排的改变，没有发明新的调控活性统计量。当前 [pyVIPER](https://github.com/alevax/pyviper) 已有批处理、矩阵运算和 GPU 实现；因此本包必须同时与它及 R aREA 比较。实测和限制见 [OPTIMIZATION_REPORT.md](OPTIMIZATION_REPORT.md)。
 
+
+## 本机 paper-benchmark 实测
+
+**机器：** `AMD EPYC 7543 32-Core Processor`，16 个逻辑 CPU，`MemTotal` 96806260 kB（读自 `/proc/cpuinfo` 与 `/proc/meminfo`）。
+
+**协议：** 三个新进程；每个重复内先 Fast 再官方；`OPENBLAS` / `OMP` / `MKL` / 算法线程 = 1；核时间在 import 完成、数据已在内存之后、写盘之前。报告中位数与三次取值；有记录时给出进程峰值 RSS（`/usr/bin/time -v`，含解释器）。
+
+**参数：** 冻结 `pbmc3k__c800_g2000`；DoRothEA A/B/C；官方为默认 `viper()`（`method="none"`，`eset.filter=TRUE`，`minsize=25`，`nes=TRUE`；pleiotropy / bootstrap 保持函数默认关闭）。与 VIPER-Fast 在过滤后的基因宇宙上比较。
+
+| 臂 | 三次核时间（s） | 中位（s） | 峰值 RSS |
+|---|---|---:|---|
+| Fast | 0.070272, 0.069592, 0.118114 | 0.070272 | 199652, 200008, 199728 kB（中位约 195 MB） |
+| 官方 | 0.889, 0.846, 0.934 | 0.889 | 422332, 422116, 421828 kB |
+
+**数值：** max abs `1.4876988529977098e-14`，**pass**。
+
+这不是完整 VIPER（无 bootstrap / pleiotropy）；也不是早先全 2000 基因背景上的裸 `aREA` 行。
+
 ## 使用
 
 ```bash

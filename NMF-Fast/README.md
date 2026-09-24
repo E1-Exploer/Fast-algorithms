@@ -14,7 +14,7 @@ Exact-equivalent turbo for the R [NMF](https://cran.r-project.org/package=NMF) 0
 
 **0.2.1**: Gram via BLAS `dsyrk` + `eigh(..., overwrite_a=True)`; BLAS threads follow `os.cpu_count()`.
 
-### Numbers (`pytest` 13 passed)
+### Numbers (historical; `pytest` 13 passed)
 
 | Scale | full | exact | R | full→exact | R→exact |
 |---|---:|---:|---:|---:|---:|
@@ -34,6 +34,34 @@ RSS: 138.4→83.7 MiB. exact vs R: `<9.7×10⁻¹³`.
 | API | S4 / formula | `nndsvd(A, k)` NumPy/CSR |
 
 ---
+
+
+## This machine (paper-benchmark)
+
+**Machine:** `AMD EPYC 7543 32-Core Processor`, 16 logical CPUs, `MemTotal` 96806260 kB (from `/proc/cpuinfo` and `/proc/meminfo`).
+
+**Protocol:** three fresh processes; Fast then official within each repeat; `OPENBLAS` / `OMP` / `MKL` / algorithm threads = 1; kernel time after import and after data are in memory, before writes. Report median and the three times; peak RSS when recorded (`/usr/bin/time -v`, includes the interpreter).
+
+**Scope:** Fast is **NNDSVD initialization only**. There is no Fast iterative Brunet/Lee arm to author-match.
+
+### Fast multik NNDSVD ablation (Fast-only)
+
+**Parameters:** frozen PBMC expression 2000×800; one `gram_svd(k=12)` then factors for k=4, 8, 12 vs three separate `nndsvd` calls. Official iterative NMF **not** invoked on this row.
+
+| Ablation | Three Fast kernel times (s) | Median (s) | Fast RSS median | max abs (k=4,8,12) |
+|---|---|---:|---:|---|
+| default (shared Gram) | 0.249659, 0.272817, 0.244644 | 0.249659 | 97.3 MB | 1.31e-14, 3.03e-14, 0.0 |
+| separate | (see RESULTS ablations) | 0.774237 | — | — |
+
+### Official iterative Brunet (official-only)
+
+**Parameters:** R NMF 0.28 `nmf(method='brunet', seed='nndsvd', rank=8, nrun=1)` on frozen PBMC 2000×800 ≥0.
+
+| Arm | Three kernel times (s) | Median (s) | Peak RSS (kB) | Fast | status |
+|---|---|---:|---|---|---|
+| Official | 75.184, 73.985, 73.266 | **73.985** | 340084, 340052, 340332 | not run | `blocked` / official-only |
+
+Synthetic / earlier R NNDSVD seed table above is **historical**.
 
 ## Installation
 

@@ -91,6 +91,30 @@ This bounds recovery blocks, not total process memory. Small or nearly
 disjoint sets may benefit little; combining many sets can use more memory
 than one independent set unless the block size is chosen appropriately.
 
+
+## This machine (paper-benchmark)
+
+**Machine:** `AMD EPYC 7543 32-Core Processor`, 16 logical CPUs, `MemTotal` 96806260 kB (from `/proc/cpuinfo` and `/proc/meminfo`).
+
+**Protocol:** three fresh processes; Fast then official within each repeat; `OPENBLAS` / `OMP` / `MKL` / algorithm threads = 1; kernel time after import and after data are in memory, before writes. Report median and the three times; peak RSS when recorded (`/usr/bin/time -v`, includes the interpreter).
+
+### 5-motif test feather (timed; **pass**)
+
+**Parameters:** ctxcore mc9nr **test** feather (5 motifs), **not** Hallmark and **not** full hg38; 25 frozen PBMC genes and two signatures; recovery AUC/NES vs ctxcore.
+
+| Arm | Three kernel times (s) | Median (s) | Peak RSS (kB) |
+|---|---|---:|---|
+| Fast | 0.000463, 0.000427, 0.000468 | 0.000463 | 138792, 138640, 139592 (Fast median RSS ~135.5 MB in RESULTS) |
+| Official | 4.982724, 4.599482, 4.761755 | 4.761755 | 337472, 337256, 336740 |
+
+**Numeric:** max abs `0.0`, **pass**. This is **not** a full-database benchmark.
+
+### Full hg38 mc9nr (~1.27 GB) — **censored**
+
+Download failed / incomplete (`partial_bytes=0`; connect timeout). **No full-DB kernel time is claimed.** See `MISSING_RUNS.md` / `cistarget_db/download_attempt.log`.
+
+Round-3 prepared-API numbers elsewhere remain **historical**.
+
 ## Validation and reproduction
 
 Run `PYTHONPATH=src python -m pytest tests -q` from this package directory.
