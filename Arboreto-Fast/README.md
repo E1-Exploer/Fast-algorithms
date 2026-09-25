@@ -59,13 +59,13 @@ fallbacks. See the [complete analysis](OPTIMIZATION_REPORT.md).
 
 | | arboreto / GENIE3 / GRNBoost2 / sklearn ET | This repo |
 |---|---|---|
-| Model | Full forest / GBM per target | **Depth-1 stumps on a shared candidate plan only** |
-| Exact upstream acceleration? | — | **No** — please don't cite this as GENIE3 / GRNBoost2 / full ET |
-| RNG | Independent stream per target | **Shared** plan; ≠ sklearn defaults |
-| Self-loops | arboreto `clean()` drops self-predictors | Suppressed inside the shared plan |
-| Dask / CLI | arboreto has them | **None here** |
-| Requests for `genie3` / `grnboost2` | — | Explicit `NotImplementedError` (no quiet semantic swap) |
-| Only legal backend name | — | `backend="stumps"` |
+| Model | Full forest / GBM per target | **`stumps`**: depth-1 shared plan; **`genie3`**: RF regression; **`grnboost2`**: depth-3 SGBM + early stop |
+| Exact upstream acceleration? | — | Stumps: no. GENIE3/GRNBoost2: author hyperparameters; LCG ≠ sklearn RNG |
+| RNG | Independent stream per target | Stumps: shared plan; ensembles: LCG per target |
+| Self-loops | arboreto `clean()` drops self-predictors | Dropped via `forbid` / `clean`-equivalent |
+| Dask / CLI | arboreto has them | **None here** (single-process numba) |
+| Default `n_estimators` | 1000 / 5000 | `infer_grn` default **100** (stump-oriented) — pass 1000/5000 for author match |
+| `genie3_et` | — | Still **stumps only** (historical alias) |
 
 ---
 
@@ -87,16 +87,18 @@ fallbacks. See the [complete analysis](OPTIMIZATION_REPORT.md).
 
 **Numeric:** max abs `0.0`. Do **not** present `backend="stumps"` as GENIE3.
 
-### Official GENIE3 / GRNBoost2 (official-only)
+### GENIE3 / GRNBoost2 (author-matched)
 
-**Subset:** `pbmc3k__c80_g40` (80 cells, seed 21; HV gene prefix). Fast raises `NotImplementedError` for `genie3` / `grnboost2` (only `backend="stumps"` is implemented).
+**Subset:** `pbmc3k__c80_g40` (80 cells, seed 21; HV gene prefix). Fast: numba RF / depth-3 SGBM (operators A–D); LCG RNG. Official: `arboreto.algo` + LocalCluster 1 worker. Pass `n_estimators=1000` (GENIE3) / `5000` (GRNBoost2).
 
-| Method | Official three kernel times (s) | Official median (s) | Official RSS (kB) | Fast |
-|---|---|---:|---|---|
-| GENIE3 | 38.013365, 38.977265, 37.634950 | **38.013365** | 370528, 369936, 369904 | not run (`NotImplementedError`) |
-| GRNBoost2 | 2.996161, 2.717224, 3.080728 | **2.996161** | 367612, 365596, 365388 | not run (`NotImplementedError`) |
+| Method | Fast three times (s) | Fast median | Official three times (s) | Official median | Speedup |
+|---|---|---:|---|---:|---:|
+| GENIE3 | 6.435, 6.333, 6.331 | **6.333** | 38.013, 38.977, 37.635 | **38.013** | **6.00×** |
+| GRNBoost2 | 1.685, 1.637, 1.620 | **1.637** | 2.996, 2.717, 3.081 | **2.996** | **1.83×** |
 
-Status: `partial`. GSE131907 stump tables elsewhere are **historical**.
+**RSS (kB):** GENIE3 Fast `[168252, 168384, 168044]` / official `[370528, 369936, 369904]`; GRNBoost2 Fast `[169276, 168920, 169340]` / official `[367612, 365596, 365388]`.
+
+**Numeric:** GENIE3 flat Spearman `0.985` (mean per-target `0.974`); GRNBoost2 flat Spearman `0.618` (mean per-target `0.708`). Self-links zero. Not 1e-6 / not bit-identical. GRNBoost2 Fast mean trees used ≈195 vs official ≈27 (same early-stop window of 25; LCG path delays stopping). GSE131907 stump tables elsewhere are **historical**.
 
 ## Installation
 
@@ -114,7 +116,10 @@ python -m pytest
 ```python
 from arboretofast import infer_grn, make_stump_plan, batched_stump_importance
 links = infer_grn(expression, gene_names, tf_names, backend="stumps", n_estimators=100, seed=666)
+# Author-matched ensembles (pass n_estimators explicitly):
+genie = infer_grn(expression, gene_names, tf_names, backend="genie3", n_estimators=1000, seed=666)
+boost = infer_grn(expression, gene_names, tf_names, backend="grnboost2", n_estimators=5000, seed=666)
 ```
 
-Cite Huynh-Thu (GENIE3) / Moerman (arboreto) for the science — and say out loud that this build is shared-plan depth-1 stumps.  
+Cite Huynh-Thu (GENIE3) / Moerman (arboreto). Say which backend you used: stumps vs genie3 vs grnboost2.
 Details: [optimization report](OPTIMIZATION_REPORT.md).

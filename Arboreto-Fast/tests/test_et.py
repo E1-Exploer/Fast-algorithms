@@ -150,13 +150,22 @@ def test_explicit_backend_locks_scientific_scope():
     rng = np.random.default_rng(13)
     expression = rng.normal(size=(30, 7))
     names = np.array([f"g{i}" for i in range(7)])
-    links = infer_grn(
+    stump = infer_grn(
         expression, names, names[:3], backend="stumps", n_estimators=12, seed=2
     )
-    assert links.backend == "stumps"
-    for misleading in ("genie3", "extra_trees", "grnboost2"):
-        with pytest.raises(NotImplementedError, match="outside"):
-            infer_grn(expression, names, names[:3], backend=misleading)
+    assert stump.backend == "stumps"
+    assert "depth-1" in stump.estimator_scope
+    genie = infer_grn(
+        expression, names, names[:3], backend="genie3", n_estimators=5, seed=2
+    )
+    assert genie.backend == "genie3"
+    boost = infer_grn(
+        expression, names, names[:3], backend="grnboost2", n_estimators=10, seed=2
+    )
+    assert boost.backend == "grnboost2"
+    for unknown in ("extra_trees", "xgboost", "mystery"):
+        with pytest.raises(NotImplementedError):
+            infer_grn(expression, names, names[:3], backend=unknown)
 
 
 def test_default_uses_target_pool_and_environment_limit(monkeypatch):

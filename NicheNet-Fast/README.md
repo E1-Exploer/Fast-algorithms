@@ -33,7 +33,7 @@
 | 项目 | 原 nichenetr | 本仓库 |
 |---|---|---|
 | 配体活性估计量 | AUROC / AUPR / Pearson | **相同**（默认精确 tie-collapse） |
-| `single=FALSE` 多配体随机森林 | 有 | **未实现**，请用 nichenetr |
+| `single=FALSE` 多配体随机森林 | 有 | **已实现**（numba 分类森林；LCG≠R RNG） |
 | iRegulon 等其它输出列 | 有 | 只保留常用活性列 |
 | API | R nichenetr | R 包 `nichenetfast` + Python 后端 |
 | `aupr_ties=FALSE` | — | **显式近似**：稳定破并列而非 ROCR collapse；GPU 可更快 |
@@ -60,13 +60,16 @@
 
 **数值：** max abs `2.1094237467877974e-15`，**pass**。
 
-### `single=FALSE`（官方-only；Fast 未实现）
+### `single=FALSE`（多配体 RF）
 
-NicheNet-Fast **不实现** `single=FALSE`。仅计时官方 `get_multi_ligand_rf_importances`（`ntrees=1000`，`mtry=2`，`known=FALSE`）于公开先验；配体 `colSums>0`（n=1225）。
+**参数：** 公开配体–靶标矩阵；Hallmark ∩ 冻结 PBMC ∩ LTM（1868 基因，1225 配体）；`ntrees=1000`，`mtry` 指数 2，`known=FALSE`。Fast：`multi_ligand_importances`（算子 A 候选配体同节点、B 类别计数 Gini、C 节点下标区间、D 复用 bootstrap/OOB 缓冲；MDA 仅置换本树用到的配体）。树 RNG 为 LCG，非 R `randomForest`。
 
-| 臂 | 三次核时间（s） | 中位（s） | 峰值 RSS（kB） | Fast | 状态 |
-|---|---|---:|---|---|---|
-| 官方 | 76.24, 75.619, 73.475 | **75.619** | 1657168, 1657076, 1657252（中位 1657168） | 未运行 | `partial` |
+| 臂 | 三次核时间（s） | 中位（s） | 峰值 RSS（kB） |
+|---|---|---:|---|
+| Fast | 59.300, 56.808, 61.295 | **59.300** | 247092, 246852, 246676 |
+| 官方 | 76.24, 75.619, 73.475 | **75.619** | 1657168, 1657076, 1657252 |
+
+**加速：** **1.27×**（中位）。**数值：** Spearman(MeanDecreaseGini) `0.646`；top-20 重叠 16/20；顶配体 Gini 尺度 Fast/官方 `1.21×`。主加速统计量为 Gini；仍计算 MDA。不宣称 1e-6 / bit-identity。
 
 上文「效果」表为**历史**数字，与本机 paper-benchmark 分开。
 

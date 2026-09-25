@@ -1,6 +1,6 @@
 # NMF-Fast
 
-Exact-equivalent turbo for the R [NMF](https://cran.r-project.org/package=NMF) 0.28 **NNDSVD** seed. Not the whole `nmf()` circus — just the part that waits on SVD.
+Exact-equivalent turbo for the R [NMF](https://cran.r-project.org/package=NMF) 0.28 **NNDSVD** seed and **Brunet (KL)** updates. Not the whole `nmf()` circus.
 
 ## How we go faster
 
@@ -26,12 +26,13 @@ RSS: 138.4→83.7 MiB. exact vs R: `<9.7×10⁻¹³`.
 
 | | Original R NMF | This repo |
 |---|---|---|
-| Scope | Full `nmf()` S4 (many algs / seeds) | **NNDSVD initialization only** |
-| Lee / Brunet updates | C `.Call` | **Not replaced** — keep using NMF |
+| Scope | Full `nmf()` S4 (many algs / seeds) | **NNDSVD init** + **Brunet KL updates** |
+| Lee updates | C `.Call` | **Not replaced** — keep using NMF |
+| Brunet updates | C `.Call` / `brunet_R` | NumPy GEMM path (`brunet`) matched to `nmf_update.brunet_R` |
 | `svd(A,k,k)` | Full LAPACK | exact is a math-equivalent subspace path; use `backend="full"` or share U,S,V to match R |
 | Random densify | R `runif` | NumPy RNG — **same distribution, different sequence** |
 | `backend="approx"` | — | **Different estimator** (randomized range finder) — never call it "exact" |
-| API | S4 / formula | `nndsvd(A, k)` NumPy/CSR |
+| API | S4 / formula | `nndsvd(A, k)` / `brunet(V, rank)` NumPy/CSR |
 
 ---
 
@@ -42,7 +43,7 @@ RSS: 138.4→83.7 MiB. exact vs R: `<9.7×10⁻¹³`.
 
 **Protocol:** three fresh processes; Fast then official within each repeat; `OPENBLAS` / `OMP` / `MKL` / algorithm threads = 1; kernel time after import and after data are in memory, before writes. Report median and the three times; peak RSS when recorded (`/usr/bin/time -v`, includes the interpreter).
 
-**Scope:** Fast is **NNDSVD initialization only**. There is no Fast iterative Brunet/Lee arm to author-match.
+**Scope:** Fast provides **NNDSVD initialization** and **Brunet (KL) iterative updates** (`brunet` / `brunet_update`). Lee updates are not replaced.
 
 ### Fast multik NNDSVD ablation (Fast-only)
 
@@ -53,13 +54,16 @@ RSS: 138.4→83.7 MiB. exact vs R: `<9.7×10⁻¹³`.
 | default (shared Gram) | 0.249659, 0.272817, 0.244644 | 0.249659 | 97.3 MB | 1.31e-14, 3.03e-14, 0.0 |
 | separate | (see RESULTS ablations) | 0.774237 | — | — |
 
-### Official iterative Brunet (official-only)
+### Brunet iterative (author-matched)
 
-**Parameters:** R NMF 0.28 `nmf(method='brunet', seed='nndsvd', rank=8, nrun=1)` on frozen PBMC 2000×800 ≥0.
+**Parameters:** same `A.f64` as the official harness (2000×800, R column-major layout); `rank=8`, `n_iter=2000`, `seed='nndsvd'`, threads=1. Fast operators: A GEMM, B colSums(W)/rowSums(H), C optional row tiles, D reuse W during H update then recompute WH.
 
-| Arm | Three kernel times (s) | Median (s) | Peak RSS (kB) | Fast | status |
-|---|---|---:|---|---|---|
-| Official | 75.184, 73.985, 73.266 | **73.985** | 340084, 340052, 340332 | not run | `blocked` / official-only |
+| Arm | Three kernel times (s) | Median (s) | Peak RSS (kB) | niter |
+|---|---|---:|---|---:|
+| Fast | 20.361, 19.566, 20.609 | **20.361** | 143604, 143728, 142936 | 2000 |
+| Official | 75.184, 73.985, 73.266 | **73.985** | 340084, 340052, 340332 | 2000 |
+
+**Speedup:** **3.63×** (median). **Numeric:** with shared R NNDSVD init, max abs WH vs official C brunet `1.70e-13` (pass ≪ 1e-6). Timed Fast arm includes Python `nndsvd(backend='full', densify='average')`; R nndsvd init differs when densify/zeros differ.
 
 Synthetic / earlier R NNDSVD seed table above is **historical**.
 
@@ -77,10 +81,10 @@ Optional R goldens: R + NMF, `Rscript` on `PATH` or `RSCRIPT`.
 ## Usage
 
 ```python
-from nmffast import nndsvd
+from nmffast import nndsvd, brunet
 W, H = nndsvd(A, k)                   # exact
 W, H = nndsvd(A, k, backend="full")   # closest to R
-W, H = nndsvd(A, k, backend="approx") # randomized, explicit
+W, H, n_iter = brunet(A, rank=8, n_iter=2000, seed="nndsvd")
 ```
 
 Cite Boutsidis & Gallopoulos; Gaujoux & Seoighe. Deep dive: `OPTIMIZATION_REPORT.md`.

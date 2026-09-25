@@ -2,15 +2,16 @@
 #'
 #' Computes Wilcoxon AUROC, trapezoidal AUPR, AUPR-corrected and Pearson
 #' for every ligand column. Only the default \code{single = TRUE} path is
-#' accelerated. \code{single = FALSE} (multi-ligand random forest) is not
-#' reimplemented.
+#' accelerated. \code{single = FALSE} fits one classification forest on the
+#' ligand columns and returns MeanDecreaseGini and MeanDecreaseAccuracy.
 #'
 #' @param geneset Character vector of receiver genes of interest.
 #' @param background_expressed_genes Background gene universe.
 #' @param ligand_target_matrix Dense matrix, targets x ligands
 #'   (nichenetr layout: rownames are targets, colnames are ligands).
 #' @param potential_ligands Ligand column names to score.
-#' @param single Must be \code{TRUE}.
+#' @param single \code{TRUE} scores each ligand separately. \code{FALSE} fits
+#'   the multi-ligand random forest (\code{ntrees}, \code{mtry} exponent, \code{seed}).
 #' @param backend \code{"auto"}, \code{"cpu"}, or \code{"gpu"}.
 #' @param ... Ignored (nichenetr compatibility).
 #'
@@ -39,9 +40,25 @@ predict_ligand_activities <- function(
     potential_ligands,
     single = TRUE,
     backend = c("auto", "cpu", "gpu"),
+    ntrees = 1000,
+    mtry = 2,
+    seed = 1,
     ...) {
   if (!isTRUE(single)) {
-    stop("nichenetfast only accelerates single=TRUE. Use nichenetr for multi-ligand RF.")
+    prepared <- .prepare_ltm(geneset, background_expressed_genes,
+                             ligand_target_matrix, potential_ligands)
+    scored <- .py()$rf$multi_ligand_importances(
+      prepared$X, prepared$y,
+      n_trees = as.integer(ntrees),
+      mtry = as.integer(mtry),
+      seed = as.integer(seed)
+    )
+    return(data.frame(
+      test_ligand = prepared$ligands,
+      MeanDecreaseGini = as.numeric(scored[[1]]),
+      MeanDecreaseAccuracy = as.numeric(scored[[2]]),
+      stringsAsFactors = FALSE
+    ))
   }
   prepared <- .prepare_ltm(geneset, background_expressed_genes,
                            ligand_target_matrix, potential_ligands)

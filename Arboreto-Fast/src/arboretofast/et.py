@@ -215,11 +215,17 @@ def _stump_accumulate_block(
     scalar_parent: np.ndarray | None = None,
     centering_mean: np.ndarray | None = None,
     scalar_weight_error: np.ndarray | None = None,
+    y_centered: np.ndarray | None = None,
 ) -> None:
     """Accumulate a shared tree block directly into disjoint target rows."""
     n_t = y.shape[1]
     n_trees, mtry = features.shape
-    if centering_mean is None:
+    if y_centered is not None:
+        # Operator D: one centered copy is reused by every tree batch.
+        # Refinement below still reads the original responses.
+        sum_l_all = stacked @ y_centered
+        sum_l2_all = None
+    elif centering_mean is None:
         sum_l_all = stacked @ y
         sum_l2_all = stacked @ y2
     else:
@@ -320,6 +326,7 @@ def batched_stump_importance(
     forbid: np.ndarray | None = None,
     plan: StumpPlan | None = None,
     n_jobs: int | None = None,
+    reuse_centered: bool = True,
 ) -> np.ndarray:
     """Depth-1 ExtraTrees-style importances for many targets.
 
@@ -404,6 +411,7 @@ def batched_stump_importance(
     n_f = float(n)
     precision_error = scalar_parent = None
     centering_mean = scalar_weight_error = None
+    centered_by_span: dict[tuple[int, int], np.ndarray] | None = None
     if _PRECISION_FALLBACK:
         centering_mean = np.mean(y, axis=0)
         sum_y, sum_y2, imp_parent = (np.empty(n_t) for _ in range(3))
@@ -431,6 +439,13 @@ def batched_stump_importance(
         # Cache original strided per-target parents only when replay is
         # needed; the usual between-mean path has no parent variance term.
         scalar_parent = np.full(n_t, np.nan)
+        if reuse_centered:
+            centered_by_span = {
+                (start, stop): np.ascontiguousarray(
+                    y[:, start:stop] - centering_mean[start:stop]
+                )
+                for start, stop in spans
+            }
     else:
         y2 = y * y
         sum_y, sum_y2, imp_parent = _mse_parent(y)
@@ -454,6 +469,7 @@ def batched_stump_importance(
             None if scalar_parent is None else scalar_parent[start:stop],
             None if centering_mean is None else centering_mean[start:stop],
             None if scalar_weight_error is None else scalar_weight_error[start:stop],
+            None if centered_by_span is None else centered_by_span[(start, stop)],
         )
 
     np.dot(np.ones(2, dtype=np.float64), np.ones(2, dtype=np.float64))
@@ -521,6 +537,16 @@ class GRNLinks:
         return self.tf, self.target, self.importance
 
 
+def _links_from_importance(names, tf_labels, importance) -> GRNLinks:
+    target_i, tf_i = np.nonzero(importance > 0)
+    return GRNLinks(
+        tf=tf_labels[tf_i],
+        target=names[target_i],
+        importance=importance[target_i, tf_i],
+        backend="ensemble",
+    )
+
+
 def infer_grn(
     expression: np.ndarray,
     gene_names: np.ndarray,
@@ -533,14 +559,14 @@ def infer_grn(
 ) -> GRNLinks:
     """Infer links with an explicitly named estimator backend.
 
-    Only ``backend="stumps"`` is implemented. Requests for ``"genie3"``,
-    ``"extra_trees"``, or ``"grnboost2"`` fail instead of silently
-    presenting the depth-1 estimator as full arboreto.
+    ``stumps`` is the depth-1 shared plan. ``genie3`` is a random-forest
+    regression per target. ``grnboost2`` is subsampled gradient boosting
+    with the 25-round early-stop window. Other names still raise.
     """
-    if str(backend).lower() != "stumps":
+    requested = str(backend).lower()
+    if requested not in {"stumps", "genie3", "grnboost2"}:
         raise NotImplementedError(
-            "only backend='stumps' is implemented; full GENIE3/ExtraTrees "
-            "and GRNBoost2 are outside Arboreto-Fast's scientific scope"
+            "backend must be 'stumps', 'genie3', or 'grnboost2'"
         )
     expr = np.asarray(expression, dtype=np.float64)
     names = np.asarray(gene_names)
@@ -560,16 +586,42 @@ def infer_grn(
     tf_pos = {int(j): k for k, j in enumerate(tf_idx)}
     for g, col in tf_pos.items():
         forbid[g] = col
-    imp = batched_stump_importance(
-        x, y, n_estimators=n_estimators, max_features=max_features, seed=seed, forbid=forbid
-    )
     tf_labels = np.array([name_list[j] for j in tf_idx])
-    target_i, tf_i = np.nonzero(imp > 0)
+    if requested == "stumps":
+        imp = batched_stump_importance(
+            x, y, n_estimators=n_estimators, max_features=max_features, seed=seed, forbid=forbid
+        )
+        links = _links_from_importance(names, tf_labels, imp)
+        return GRNLinks(
+            tf=links.tf, target=links.target, importance=links.importance, backend="stumps",
+            estimator_scope="depth-1 ExtraTrees-style shared-candidate estimator",
+        )
+    from .ensembles import genie3_importance, grnboost2_importance
+    if requested == "genie3":
+        imp = genie3_importance(
+            expr, n_estimators=n_estimators, max_features=max_features, seed=seed,
+            tf_idx=tf_idx, forbid=forbid,
+        )
+        links = _links_from_importance(names, tf_labels, imp)
+        return GRNLinks(
+            tf=links.tf, target=links.target, importance=links.importance, backend="genie3",
+            estimator_scope="random-forest regression, sqrt features, normalized impurity",
+        )
+    # Author GRNBoost2 uses SGBM_KWARGS max_features=0.1. When callers leave
+    # infer_grn's stump-oriented default max_features='sqrt', map to 0.1.
+    gbm_max_features: int | float | str = 0.1 if max_features == "sqrt" else max_features
+    imp, _used = grnboost2_importance(
+        expr,
+        n_estimators=max(int(n_estimators), 1),
+        max_features=gbm_max_features,
+        seed=seed,
+        tf_idx=tf_idx,
+        forbid=forbid,
+    )
+    links = _links_from_importance(names, tf_labels, imp)
     return GRNLinks(
-        tf=tf_labels[tf_i],
-        target=names[target_i],
-        importance=imp[target_i, tf_i],
-        backend="stumps",
+        tf=links.tf, target=links.target, importance=links.importance, backend="grnboost2",
+        estimator_scope="depth-3 subsampled GBM, Friedman MSE, early stop window 25",
     )
 
 

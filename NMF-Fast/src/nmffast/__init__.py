@@ -1,5 +1,6 @@
 """NMF-Fast: exact and explicit approximate NNDSVD backends."""
 
+from .brunet import brunet, brunet_update
 from .nndsvd import (
     gram_svd,
     nndsvd,
@@ -9,6 +10,8 @@ from .nndsvd import (
 )
 
 __all__ = [
+    "brunet",
+    "brunet_update",
     "gram_svd",
     "nndsvd",
     "nndsvd_blas_threads",
