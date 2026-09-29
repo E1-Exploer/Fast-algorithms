@@ -1,0 +1,31 @@
+WGCNA-Fast iteration-v2 benchmark
+Date: 2026-08-30
+Python: /root/data/conda_envs/NMU_Doctor_F_py312/bin/python
+Threads: OMP=8, OPENBLAS=8, MKL=1
+Seed: 21
+
+n=4000 unsigned/min, paired warm runs:
+v1: 0.435587 0.433078 0.435796 0.434233 0.417869 s
+median: 0.434233 s
+v2: 0.337903 0.339160 0.355093 0.379603 0.371902 s
+median: 0.355093 s
+speedup: 1.223x
+max absolute error: 0
+array identical: true
+
+Separate cold processes, n=4000:
+v1 wall: 1.01 1.07 1.14 s; median 1.07 s
+v1 peak RSS: 941980 941944 942056 KiB; median 941980 KiB
+v2 wall: 0.85 1.04 0.95 s; median 0.95 s
+v2 peak RSS: 442176 442540 442368 KiB; median 442368 KiB
+peak RSS reduction: 53.0%
+
+n=6000 paired warm runs:
+v1: 1.013214 1.000111 1.030515 s; median 1.013214 s
+v2: 0.899339 0.890576 0.824148 s; median 0.890576 s
+speedup: 1.138x
+max absolute error: 0
+
+Tests: 19 passed.
+Frozen-v1 equality covers six TOM types, min/mean denominators,
+suppression flags, signed/zero/NaN inputs, and isolated nodes.

@@ -4,7 +4,7 @@ Monorepo of exact-equivalent acceleration packages under [`E1-Exploer`](https://
 
 ## Packages
 
-The repository currently contains 11 standalone packages.
+The repository currently contains 13 standalone packages in the table below.
 
 | Directory | Language | Role |
 |---|---|---|
@@ -17,6 +17,8 @@ The repository currently contains 11 standalone packages.
 | [GSVA-Fast](GSVA-Fast) | Python | Gene-set variation analysis |
 | [NMF-Fast](NMF-Fast) | Python | Non-negative matrix factorization |
 | [NicheNet-Fast](NicheNet-Fast) | R + Python | Ligand activity / PPR (`nichenetfast`) |
+| [CellChat-Fast](CellChat-Fast) | Python | Cell–cell communication probability |
+| [WGCNA-Fast](WGCNA-Fast) | Python | Weighted topological overlap |
 | [scTenifoldKnk-Fast](scTenifoldKnk-Fast) | Python | Virtual knockout |
 | [scTenifoldNet-Fast](scTenifoldNet-Fast) | Python | Tensor-based GRN |
 
@@ -24,7 +26,7 @@ Each package has `README.md` and `OPTIMIZATION_REPORT.md` for methods, numbers, 
 
 ## Experimental additions, 2026-09-21
 
-The 11 retained packages above are joined by three **experimental numerical
+The retained packages above are joined by three **experimental numerical
 kernels**, selected along the same cell–gene analysis workflow:
 
 | Directory | Added analysis | Implemented scope |
@@ -39,7 +41,9 @@ See the [candidate review](候选方法调研.md),
 The entry point reads one saved cell–gene object and connects AddModuleScore,
 VAM, aREA and a shared neighborhood graph. It does not imply every method uses
 the same normalization or tie handling, or that partial kernels replace the
-complete upstream software. The five removed packages remain excluded.
+complete upstream software. CellChat-Fast and WGCNA-Fast are in the repository
+again because the manuscript reports them. UCell-Fast, ULM-Fast, and
+CellPhoneDB-Fast remain excluded.
 
 ## Shared computations across methods
 
