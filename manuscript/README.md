@@ -18,12 +18,12 @@
 
 ## 正文图号与文件
 
-正文引用的文件名与下表一致。图 3–图 8 由原图 2–图 7 改名拷入，没有重绘时间、消融或阶梯图，因此 singscore / GSVA 的 1/4/16 线程行和图 3 对 GRNBoost2、scTenifold 的排除规则保持原样。图 1 与图 2 按图注用 Okabe–Ito 与 DejaVu Sans 新绘。图 9 与补充图 S1 来自投稿包。
+正文引用的文件名与下表一致。图 3–图 8 由原图 2–图 7 改名拷入，没有重绘时间、消融或阶梯图，因此 singscore / GSVA 的 1/4/16 线程行和图 3 对 GRNBoost2、scTenifold 的排除规则保持原样。图 1 按图注用 Okabe–Ito 与 DejaVu Sans 新绘。图 2 使用作者提供的四页 PowerPoint：PNG 将四页按 A、B / C、D 排成一版，PDF 保持一页对应一个面板。图 9 与补充图 S1 来自投稿包。
 
 | 正文编号 | 内容 | 图片 | 数据 |
 |---|---|---|---|
 | 图 1 | 跨方法共享与四类优化的位置 | [fig1_workflow.png](figures/fig1_workflow.png) | 示意图；可编辑源 [fig1_workflow.pptx](figures/fig1_workflow.pptx) |
-| 图 2 | 四个求值优化 | [fig2_operators.png](figures/fig2_operators.png) | 图中数字为已有测量的示意 |
+| 图 2 | 四个求值优化 | [fig2_operators.png](figures/fig2_operators.png) | 可编辑源 [fig2_operators.pptx](figures/fig2_operators.pptx)；四页为面板 A–D 的算子示意，不含实测时间或内存。逐页导出为 [A](figures/fig2_operators_A.png)、[B](figures/fig2_operators_B.png)、[C](figures/fig2_operators_C.png)、[D](figures/fig2_operators_D.png)，四页 PDF 为 [fig2_operators.pdf](figures/fig2_operators.pdf) |
 | 图 3 | 时间比与内存比 | [fig3_time_memory.png](figures/fig3_time_memory.png) | [fig2_time_memory.xlsx](data/fig2_time_memory.xlsx) |
 | 图 4 | 四类优化对应关系 | [fig4_operator_occupancy.png](figures/fig4_operator_occupancy.png) | [fig3_operator_occupancy.xlsx](data/fig3_operator_occupancy.xlsx) |
 | 图 5 | 消融 | [fig5_ablation.png](figures/fig5_ablation.png) | [fig4_ablation.xlsx](data/fig4_ablation.xlsx) |
