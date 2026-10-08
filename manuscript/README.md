@@ -1,6 +1,6 @@
 # Manuscript 文件与结果来源
 
-主稿为 [draft_zh.md](draft_zh.md)。2026-10-08 起稿件结构对齐投稿包《单细胞计算优化_成稿_中文》：摘要、引言、材料与方法、结果 11 节、讨论、数据与代码可用性、图注、参考文献。图号整体后移一位（工作流为图 1，四个算子为图 2，时间与内存为图 3）。此次没有重跑算法实验，也没有启动已停止的 10^6 细胞剖面。与实测不符的投稿包表述已按工作簿改写，见文稿中的 PAGODA2 `irlba`、E3 细胞轴与 E9 的 C/A、C/B。
+主稿为 [draft_zh.md](draft_zh.md)，正文与《单细胞计算优化_成稿_中英对照》逐段一致。图号、摘要、结果与讨论的措辞未改；只重写了数据与代码可用性，并把下表对齐到本机已有文件。图件没有重绘，`fig2_operators.pptx`、`fig2_operators.png` 与 `fig2_operators.pdf` 保持原文件。
 
 ## 正文结构与比较基线
 
@@ -18,24 +18,26 @@
 
 ## 正文图号与文件
 
-正文引用的文件名与下表一致。图 3–图 8 由原图 2–图 7 改名拷入，没有重绘时间、消融或阶梯图，因此 singscore / GSVA 的 1/4/16 线程行和图 3 对 GRNBoost2、scTenifold 的排除规则保持原样。图 1 按图注用 Okabe–Ito 与 DejaVu Sans 新绘。图 2 使用作者提供的四页 PowerPoint：PNG 将四页按 A、B / C、D 排成一版，PDF 保持一页对应一个面板。图 9 与补充图 S1 来自投稿包。
+正文图片链接已经指向下列文件，没有改链接。工作簿沿用目录里的原文件名：图 3 至图 6 的表分别是 `fig2` 至 `fig5` 号工作簿，图 8 的表是 `fig7_tenifold_readme.xlsx`。
 
 | 正文编号 | 内容 | 图片 | 数据 |
 |---|---|---|---|
 | 图 1 | 跨方法共享与四类优化的位置 | [fig1_workflow.png](figures/fig1_workflow.png) | 示意图；可编辑源 [fig1_workflow.pptx](figures/fig1_workflow.pptx) |
-| 图 2 | 四个求值优化 | [fig2_operators.png](figures/fig2_operators.png) | 可编辑源 [fig2_operators.pptx](figures/fig2_operators.pptx)；四页为面板 A–D 的算子示意，不含实测时间或内存。逐页导出为 [A](figures/fig2_operators_A.png)、[B](figures/fig2_operators_B.png)、[C](figures/fig2_operators_C.png)、[D](figures/fig2_operators_D.png)，四页 PDF 为 [fig2_operators.pdf](figures/fig2_operators.pdf) |
+| 图 2 | 四个求值优化 | [fig2_operators.png](figures/fig2_operators.png) | 四页源文件 [fig2_operators.pptx](figures/fig2_operators.pptx)；同目录 [fig2_operators.pdf](figures/fig2_operators.pdf)，逐页 [A](figures/fig2_operators_A.png)、[B](figures/fig2_operators_B.png)、[C](figures/fig2_operators_C.png)、[D](figures/fig2_operators_D.png) |
 | 图 3 | 时间比与内存比 | [fig3_time_memory.png](figures/fig3_time_memory.png) | [fig2_time_memory.xlsx](data/fig2_time_memory.xlsx) |
 | 图 4 | 四类优化对应关系 | [fig4_operator_occupancy.png](figures/fig4_operator_occupancy.png) | [fig3_operator_occupancy.xlsx](data/fig3_operator_occupancy.xlsx) |
 | 图 5 | 消融 | [fig5_ablation.png](figures/fig5_ablation.png) | [fig4_ablation.xlsx](data/fig4_ablation.xlsx) |
+| 补充图 S1 | 官方核窗口六类时间构成 | [figS1_e3_profile.png](figures/figS1_e3_profile.png) | [table_S1_S3_e3_profile.xlsx](data/table_S1_S3_e3_profile.xlsx)；无同名 PDF |
 | 图 6 | 输出差异与排序相关 | [fig6_error.png](figures/fig6_error.png) | [fig5_error.xlsx](data/fig5_error.xlsx) |
 | 图 7 | 规模阶梯 | [fig7_scale.png](figures/fig7_scale.png) | [fig7_scale.xlsx](data/fig7_scale.xlsx) |
 | 图 8 | scTenifold README 历史阶梯 | [fig8_tenifold_readme.png](figures/fig8_tenifold_readme.png) | [fig7_tenifold_readme.xlsx](data/fig7_tenifold_readme.xlsx) |
-| 图 9 | 智能体端到端核时间与峰值内存 | [fig9_agent_e2e.png](figures/fig9_agent_e2e.png) | 投稿包图件 |
-| 补充图 S1 | 官方核窗口六类时间构成 | [figS1_e3_profile.png](figures/figS1_e3_profile.png) | [table_S1_S3_e3_profile.xlsx](data/table_S1_S3_e3_profile.xlsx) |
+| 图 9 | 智能体端到端核时间与峰值内存 | [fig9_agent_e2e.png](figures/fig9_agent_e2e.png) | 无单独工作簿；数值在正文表 10。同目录另有 [fig9_agent_e2e.pdf](figures/fig9_agent_e2e.pdf) |
 
-补充表 S4 为 [table_S4_cross_machine.xlsx](data/table_S4_cross_machine.xlsx)。singscore 与 GSVA z-score 的线程上限 1/4/16 为 [supplement_threads_singscore_gsva.xlsx](data/supplement_threads_singscore_gsva.xlsx)，不并入图 3。`fig6_scale.xlsx` 仍保留，内容与 `fig7_scale.xlsx` 相同。
+补充表 S4 为 [table_S4_cross_machine.xlsx](data/table_S4_cross_machine.xlsx)。singscore 与 GSVA z-score 的线程上限 1/4/16 为 [supplement_threads_singscore_gsva.xlsx](data/supplement_threads_singscore_gsva.xlsx)，不并入图 3。`fig6_scale.xlsx` 仍保留。`data/fig1_schematic.xlsx` 只有一句旧说明，不是图 1 的表达矩阵。
 
-## 本次修正的解释
+## 仓库备注
+
+下列条目是数据来源说明，不是对当前中英对照正文的改写。
 
 - 作者主对照的肺腺癌数据为自测、未发表材料，与公开 GSE131907 的共享实验分开。
 - 作者规模阶梯的核时间阈值为 180 秒，Fast 为 900 秒；完成规模差不能解释为相同预算下的能力提升。部分作者运行已写出时间，只因超过阈值记为删失。
