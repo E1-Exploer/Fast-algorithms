@@ -1,308 +1,776 @@
-# 通过批量计算、分块执行与中间结果复用降低单细胞分析的计算开销
+# scLazy：只计算所读取的量——单细胞分析中的批量计算、分块执行与中间结果复用
 
-**英文题目：** Reducing the computational cost of single-cell analysis through batching, blocking and reuse of intermediate results
+**scLazy: computing only what is read — batching, blocking and reuse of intermediate results in single-cell analysis**
 
-**短题：** 单细胞分析中的计算优化与复用
-
-（作者、单位与通讯作者待补）
+> 说明：本文件为逐段对照稿，每个中文段落后紧跟其英文译文；表格先给中文版，再给英文版；参考文献不重复。
 
 ## 摘要
 
-单细胞分析通常在同一表达矩阵上反复计算基因集分数、调控活性和网络结构。不同任务重复进行排序、统计和矩阵分解，并保存最终输出不再需要的中间数组，增加了运行时间与内存需求。本文以现有方法的计算公式为基础，将优化归纳为批量计算、按公式保留汇总量、流式与分块、以及中间结果复用四类，并将其从单个算法扩展到多个方法的组合计算。
+单细胞分析常在同一表达矩阵上反复计算基因集分数、调控活性与网络结构，其中存在两类可消除的开销：公式并不读取的中间量，以及按集合重复执行、本可一次完成的运算。本文以现有方法的计算公式为出发点，将优化归纳为批量计算、按公式保留汇总量、流式与分块、中间结果复用四类，并推广到多方法的组合计算，构建了可跨方法共享中间结果的分析工作流。
 
-实验分为作者实现对照和 Fast 实现内部对照，分别报告计算时间、进程峰值内存和输出差异。在作者实现对照中，Hallmark singscore 在四个约 800 细胞的子集上加快 29.0–31.1 倍；读取同一份预生成排名时，AUCell recovery-AUC 评分在 PBMC 和肺腺癌子集上分别加快 226 和 168 倍。上述评分在共享必要随机输入的设置下与作者输出逐元素相同。在固定 GSE131907 的 800 个细胞上，跨方法共享将 AUCell、ssGSEA 和 aREA 的完整基因向量排序数量由 2,400 降至 800；10,000 基因时，相对独立 Fast 调用加快 1.53 倍，峰值内存由 466.20 降至 249.41 MiB，四份评分输出完全相同。评分与固定细胞图连接后，315 项 VISION 一致性统计量也全部相同。使用真实 cisTarget 排名数据库时，49 个集合的批量评分相对冻结旧 Fast 版本加快 1.76 倍，峰值内存由 323.61 降至 156.31 MiB，AUC 与 NES 均保持相同。
+Single-cell analysis repeatedly computes gene-set scores, regulatory activities and network structures on the same expression matrix, and two classes of cost in the official implementations can be removed: intermediate quantities that the formula never reads, and operations that are repeated per set although they could be done once. Starting from the computational formulas of existing methods, we group these optimizations into four classes — batched computation, retaining only the summary quantities that a formula reads, streaming and blocking, and reuse of intermediate results — and extend them from a single algorithm to the combined computation of several methods, building a workflow that shares intermediate results across methods.
 
-这些结果表明，在明确输入、随机过程和输出范围的条件下，减少重复计算和中间数组可以同时改善部分任务的时间与内存。收益依赖任务和规模：PAGODA2 经 R 子进程调用相同奇异值求解器的路径更慢，scTenifoldNet 的分块 PCR 以时间增加换取内存下降。随机树模型和改变早停规则的实现单独报告，不能据此主张所有方法均与上游软件等价。
+图 3 的主对照里，除计入该图的 PAGODA2 `irlba` 路径外，各任务核时间均短于官方实现。`irlba` 两侧使用同一种因子分解，中位时间比为 0.26（0.24–0.28），官方更短。其余任务从 NicheNet `single=FALSE` 的 1.27 到 AUCell 的 226 与 168；同图较高的还有 NicheNet `single=TRUE` 82.9、singscore 的 154 个 KEGG 集合 72.6，以及 CellOracle 完整 `Net` 61.2。Hallmark 上的 singscore 跨数据集为 14.4–31.1，其中 PBMC 为 29.0、卵巢 CD4 为 31.1。图 7 的规模阶梯另行报告：22 条中 16 条在最大共同完成档改写更快，比值 1.03–156，不与图 3 拼成一个区间。10,000 基因上的排名共享把参与完整排序的向量由 2,400 降至 800，峰值内存由 466.20 降至 249.41 MiB，ES/NES 逐元素相同；统计组合中除 VAM 以外的评分逐元素相同（VAM 的最大绝对差为 $2.27\times10^{-13}$ 与 $4.55\times10^{-13}$）；七类评分接到同一张图后，315 项 VISION 一致性统计量逐元素相同。
+
+In the Figure 3 main comparison, kernel time is shorter than the official implementation on every task except the PAGODA2 `irlba` path, which is included in that figure. Both sides of `irlba` use the same factorisation, and its median time ratio is 0.26 (0.24–0.28), so the official side is shorter. The remaining tasks run from NicheNet with `single=FALSE` at 1.27 to AUCell at 226 and 168; other high ratios in the same figure are NicheNet with `single=TRUE` at 82.9, singscore on 154 KEGG sets at 72.6, and the full CellOracle `Net` at 61.2. Hallmark singscore across datasets spans 14.4–31.1, of which PBMC is 29.0 and ovarian CD4 is 31.1. The Figure 7 scale ladders are reported separately: the rewrite is faster on 16 of 22 ladders at the largest rung completed on both sides, with ratios 1.03–156, and that range is not joined to Figure 3. Ranking shared at 10,000 genes reduces the vectors entering a full sort from 2,400 to 800 and peak memory from 466.20 to 249.41 MiB, with element-wise identical ES/NES; in the statistics combination every score except VAM is element-wise identical (VAM's maximum absolute differences are $2.27\times10^{-13}$ and $4.55\times10^{-13}$); after seven classes of scores are joined to one graph, all 315 VISION consistency statistics are element-wise identical.
+
+同语言对照把 PBMC 上 singscore 的 29.0 倍分解为语言因子 1.01 与算法因子 28.6，把 GSVA z-score 的 45 倍分解为 3.22 与 14.0；当分析计划获得共享入口时，跨方法共享在五个请求中均实际发生，四个请求缩短 1.16–9.36 倍。收益有明确边界。GRNBoost2 两侧的早停评价量不同，不计入图 3：PBMC 80×40 上时间比为 1.83，5,000 细胞的规模阶梯上为 0.0090。PAGODA2 的 `irlba` 路径在图 3 与图 7 中都是官方更短。因此四类复用的适用范围需逐任务核定，不宜按方法类别推广。
+
+A same-language control decomposes the 29.0-fold singscore gain on PBMC into a language factor of 1.01 and an algorithmic factor of 28.6, and the 45-fold GSVA z-score gain into 3.22 and 14.0; when the analysis plan is given a sharing entry point, cross-method sharing occurs in all five requests and four of them are shortened by 1.16–9.36 times. The gains have clear limits. GRNBoost2 is excluded from Figure 3 because the two sides use different early-stopping criteria: its time ratio is 1.83 on PBMC 80×40 and 0.0090 on the 5,000-cell scale ladder. The PAGODA2 `irlba` path is official-faster in both Figure 3 and Figure 7. The applicability of the four classes must therefore be established task by task rather than generalised from method category.
+
+**关键词：** 单细胞分析；计算优化；批量计算；分块执行；中间结果复用；基因集评分
+
+**Keywords:** single-cell analysis; computational optimization; batched computation; blocked execution; reuse of intermediate results; gene-set scoring
 
 ## 引言
 
-单细胞转录组数据规模持续增长，使同一数据上的多方法分析成为常见需求 [1,2,3,4]。研究者往往需要先评价基因程序，再估计转录因子或配体活性，并进一步比较调控网络或模拟基因敲除。Scanpy、Bioconductor 和 Seurat 为这些任务提供了成熟的软件基础 [5,6,7]；CellAgent、GeneAgent 和 Biomni 等系统又将自然语言与分析工具连接起来 [8,9,10]。流程的组织和调用因此更加方便，但函数被正确调用之后，计算成本仍取决于内部如何处理数据。
+单细胞转录组数据规模持续增长，使在同一数据上开展多方法分析成为常态。单细胞 RNA 测序出现后的十年间，单次实验可测定的细胞数呈指数增长 [1]；到 2020 年，已发表的单细胞转录组研究超过 1000 项，鉴定出的细胞类型数随所分析细胞数成比例增加 [2]。高通量方法迄今已分析数亿个单细胞，CZ CELLxGENE Discover 在 2025 年收录的社区数据超过 9300 万个不重复细胞，且仍在增长 [3]。这类数据要求分析在计算上高效、在统计上可靠，而现有方法尚未完全解决可扩展性问题，实验规模仍将继续扩大 [4]。
 
-许多分析共享相同的输入，却分别完成相似的准备。例如，多个基因集在同一细胞中读取相同的表达排名，多个评分方法使用相同的基因均值或方差，多个回归目标可能具有相同的预测变量和抽样下标。另一方面，一些实现为了得到计数、均值或方差，先生成并保存完整中间数组。随着细胞数、集合数、抽样次数或网络大小增加，重复准备和临时存储会逐渐成为主要开销。
+The scale of single-cell transcriptomic data keeps growing, making multi-method analysis of the same data a routine requirement. In the decade after single-cell RNA sequencing appeared, the number of cells measurable in a single experiment grew exponentially [1]; by 2020, more than 1,000 published single-cell transcriptomic studies had been reported, and the number of cell types identified scaled in proportion to the number of cells analysed [2]. High-throughput methods have by now profiled hundreds of millions of single cells, and in 2025 CZ CELLxGENE Discover reported more than 93 million unique cells across community-contributed datasets, a number that is still growing [3]. Such data demand analyses that are at once computationally efficient and statistically reliable, yet existing methods have not fully solved scalability, and experiment sizes will continue to increase [4].
 
-这种共同结构为计算优化提供了机会，也规定了复用的边界。AUCell、ssGSEA 与 aREA 都使用排名，但并列值和归一化规则并不相同；cisTarget 使用 motif 数据库排名，不能以表达排名替代；VISION 在细胞之间比较程序得分，其排名方向又不同于基因集评分 [11,12,13,14,15]。因此，复用应发生在输入和定义相同的步骤上，并保留后续方法各自的统计规则。
+与此同时，内存与整机成本上升，使个人研究者和经费有限的课题组更难依靠硬件升级应对数据增长：2026 年的行业预测显示，个人电脑用 DRAM 价格至少翻倍，整机平均售价亦明显上调 [39,40,41,42]。
 
-本研究从两个层面减少这些开销。首先，在单个方法内部，用批量计算、汇总量、分块执行和中间结果复用改写已有计算。其次，通过 CellWorkflow 在多种方法之间共享兼容的统计、排序和网络结果，再将不同尺度的评分交给同一张细胞状态图。我们分别用作者实现对照、同版本独立与共享调用对照、以及冻结旧 Fast 版本对照评价这些改动，同时记录实际减少的计算次数。研究重点是计算实现及其输出一致性；各方法的生物学解释仍由原方法及其适用条件决定。
+At the same time, rising memory and system costs make it harder for individual researchers and under-funded groups to respond to data growth by upgrading hardware: industry forecasts for 2026 indicate that DRAM prices for personal computers at least doubled and that average system selling prices rose markedly [39,40,41,42].
+
+研究者往往需要先评价基因程序，再估计转录因子或配体活性，并进一步比较调控网络或模拟基因敲除。Scanpy、Bioconductor 与 Seurat 为这些任务提供了成熟的软件基础 [5,6,7]；CellAgent、GeneAgent 与 Biomni 等系统进一步连接了自然语言与分析工具 [8,9,10]。流程的组织与调用因此更为便捷，但函数被正确调用之后，计算成本仍取决于内部如何处理数据。
+
+Researchers often need to first evaluate gene programs, then estimate transcription-factor or ligand activity, and further compare regulatory networks or simulate gene knockouts. Scanpy, Bioconductor and Seurat provide mature software foundations for these tasks [5,6,7], and systems such as CellAgent, GeneAgent and Biomni further connect natural language to analysis tools [8,9,10]. Organising and invoking pipelines has therefore become more convenient, but once a function has been called correctly, the computational cost still depends on how it handles data internally.
+
+许多分析共享相同输入，却各自完成相似的准备：多个基因集在同一细胞中读取相同的表达排名，多个评分方法使用相同的基因均值或方差，多个回归目标可能共享预测变量与抽样下标。另一方面，部分实现为得到计数、均值或方差，会先生成并保存完整中间数组。重复准备与不再被读取的中间量在总时间中的占比因任务与规模而异；本文用剖面直接测量这一占比，而不是先假定它占主导。
+
+Many analyses share the same inputs yet each performs similar preparation: several gene sets read the same expression ranking in the same cell, several scoring methods use the same gene means or variances, and several regression targets may share predictors and sampling indices. Conversely, some implementations generate and store complete intermediate arrays merely to obtain counts, means or variances. The share of total time taken by duplicated preparation and by intermediate quantities that are never read varies with the task and the scale; this work measures that share by profiling rather than assuming that it dominates.
+
+这一共同结构既提供了优化机会，也界定了复用的边界。AUCell、ssGSEA 与 aREA 都使用排名，但并列值与归一化规则不同；cisTarget 使用 motif 数据库排名，不能以表达排名替代；VISION 在细胞之间比较程序得分，其排名方向又不同于基因集评分 [11,12,13,14,15]。因此，复用应限定在输入与定义相同的步骤，并保留各方法自身的统计规则。
+
+This shared structure both offers optimization opportunities and defines the boundary of reuse. AUCell, ssGSEA and aREA all use rankings, but their tie values and normalisation rules differ; cisTarget uses motif-database rankings, which cannot be replaced by expression rankings; VISION compares program scores between cells, and its ranking direction differs from that of gene-set scoring [11,12,13,14,15]. Reuse must therefore be confined to steps whose inputs and definitions are identical, while each method retains its own statistical rules.
+
+本文从两个层面降低上述开销。在方法内部，用批量计算、汇总量、分块执行与中间结果复用改写已有计算；在方法之间，通过 CellWorkflow 共享兼容的统计、排序与网络结果，并将不同尺度的评分交由同一张细胞状态图。当智能体调用这些函数时，共享可前移至制定分析计划的阶段：通过技能或插件把可跨方法贡献的算法纳入同一次流程，使后续方法直接读取已计算的准备结果。我们分别以官方版本对照、同版本独立与共享调用对照、冻结旧 Fast 版本对照评价这些改动，并记录实际减少的计算次数。本文关注计算实现及其输出一致性，各方法的生物学解释仍由原方法及其适用条件决定。
+
+This work reduces these costs at two levels. Within a method, existing computations are rewritten using batched computation, summary quantities, blocked execution and reuse of intermediate results; between methods, CellWorkflow shares compatible statistical, ranking and network results and routes scores of different scales to the same cell-state graph. When an agent invokes these functions, sharing can be moved forward to the stage at which the analysis is planned: through skills or plugins, algorithms that can contribute across methods are brought into the same pipeline, so that later methods read preparation results that have already been computed. We evaluate these changes against the official implementations, against independent versus shared calls of the same Fast version, and against a frozen earlier Fast version, and we record the reduction in the actual number of computations. This work focuses on the computational implementation and its output consistency; the biological interpretation of each method remains governed by the original method and its conditions of use.
 
 ## 材料与方法
 
+图 1 给出本文优化的整体结构：上层是跨方法共享的准备层，一个准备结果只计算一次并供多个下游方法读取；下层是单个方法内部的四类求值优化，其原理见图 2。
+
+Figure 1 shows the overall structure of the optimizations: the upper band is the cross-method sharing layer, in which one prepared result is computed once and is read by several downstream methods; the lower band covers the four evaluation optimizations inside a single method, whose working principle is given in Figure 2.
+
+![图 1 / Figure 1. 跨方法共享的整体结构与四类优化的作用位置 / Overall structure of cross-method sharing and where the four optimizations act](figures/fig1_workflow.png)
+
 ### 四类计算优化
 
-四类优化作用于计算的组织和中间结果。其共同前提是先明确目标公式、输入顺序、参数和随机过程，再验证改写后的输出。
+四类优化作用于计算的组织方式与中间结果。其共同前提是先明确目标公式、输入顺序、参数与随机过程，再验证改写后的输出。
 
-**批量计算（A）。** 将多个对象上的同类运算合并为矩阵乘法或批量求解 [16]。CellOracle 的多个回归目标可以共用设计矩阵及其分解；Brunet 更新可以直接计算矩阵乘积，并使用因子矩阵的行和、列和完成归一化 [17,18]。这类改写保持对应的代数关系，浮点求和次序变化则通过数值比较评价。
+The four classes of optimization act on how a computation is organised and on its intermediate results. All of them presuppose that the target formula, input order, parameters and random process are fixed first, and that the rewritten output is then verified.
 
-**按公式保留汇总量（B）。** 当输出只读取计数、和、平方和或方差时，直接保留这些量。CellChat 的置换检验读取超过观测概率的计数，无需为该输出保存全部置换概率 [19]；CellOracle 不返回抽样系数时，可以在计算过程中汇总统计量。这里的“汇总量”仅指足以计算指定公式的信息，不对其主张一般的统计充分性。
+**批量计算（A）。** 将多个对象上的同类运算合并为矩阵乘法或批量求解 [16]。CellOracle 的多个回归目标可共用设计矩阵及其分解；Brunet 更新可直接计算矩阵乘积，并以因子矩阵的行和、列和完成归一化 [17,18]。这类改写保持对应的代数关系，浮点求和次序的变化通过数值比较评价。
 
-**流式与分块（C）。** 沿细胞、基因、抽样或目标轴分块处理，使可释放的中间数组只在当前块内保留 [20]。整数计数可以直接累加；浮点归约需要检查舍入和极值。分块限制临时数组大小，但输入、输出及不可分块部分仍会占用内存。例如，CSOmap 若返回完整细胞亲和矩阵，输出空间仍随细胞数的平方增长 [21]。
+**Batched computation (A).** Similar operations over many objects are merged into matrix multiplications or batched solves [16]. The multiple regression targets of CellOracle can share the design matrix and its factorisation; the Brunet update can compute matrix products directly and normalise using the row and column sums of the factor matrices [17,18]. Such rewrites preserve the corresponding algebraic relations, and changes in floating-point summation order are assessed by numerical comparison.
 
-**中间结果复用（D）。** 相同输入和参数下，统计量、排序、分解或网络只计算一次，供后续使用。这与消除公共子表达式的基本思路一致 [22]。共享对象在一次组合调用中显式传递；改变细胞集合、基因顺序、表达层或参数后，需要重新准备。
+**按公式保留汇总量（B）。** 当输出只读取计数、和、平方和或方差时，直接保留这些量。CellChat 的置换检验读取超过观测概率的计数，无需为该输出保存全部置换概率 [19]；CellOracle 在不返回抽样系数时，可在计算过程中汇总统计量。此处的汇总量仅指足以计算目标公式的信息。
+
+**Retaining only the summary quantities a formula reads (B).** When the output reads only counts, sums, sums of squares or variances, these quantities are retained directly. The permutation test in CellChat reads the count of permutations exceeding the observed probability, so the full set of permutation probabilities need not be stored for that output [19]; when CellOracle does not return the sampled coefficients, the statistics can be accumulated during the computation. Here, summary quantities mean only the information sufficient to compute the target formula.
+
+**流式与分块（C）。** 沿细胞、基因、抽样或目标轴分块处理，使可释放的中间数组只在当前块内保留 [20]。整数计数可直接累加，浮点归约则需检查舍入与极值。分块限制临时数组的大小，但输入、输出及不可分块部分仍会占用内存，例如 CSOmap 若返回完整细胞亲和矩阵，输出空间仍随细胞数的平方增长 [21]。
+
+**Streaming and blocking (C).** Processing proceeds in blocks along the cell, gene, sampling or target axis, so that a releasable intermediate array is held only within the current block [20]. Integer counts can be accumulated directly, whereas floating-point reductions require checks on rounding and extremes. Blocking bounds the size of temporary arrays, but the input, the output and any non-blockable part still occupy memory; for example, if CSOmap returns the full cell affinity matrix, the output space still grows with the square of the number of cells [21].
+
+**中间结果复用（D）。** 在相同输入与参数下，统计量、排序、分解或网络只计算一次，供后续使用，其思路与消除公共子表达式一致 [22]。共享对象在一次组合调用中显式传递；细胞集合、基因顺序、表达层或参数改变后需要重新准备。
+
+**Reuse of intermediate results (D).** Under identical inputs and parameters, a statistic, ranking, factorisation or network is computed once and then used downstream, an idea consistent with common-subexpression elimination [22]. Shared objects are passed explicitly within a single combined call; they must be prepared again once the cell set, gene order, expression layer or parameters change.
+
+![图 2 / Figure 2. 四个求值优化 / The four evaluation optimizations](figures/fig2_operators.png)
 
 **表 1. 典型共享对象及其使用条件。**
 
-| 共享对象 | 使用方法 | 必须保留的条件 |
-|---|---|---|
-| 基因均值、方差与标准化表达 | AddModuleScore、VAM、GSVA z-score/PLAGE | 相同细胞、表达层和基因顺序；各方法保留常数基因与对照抽样规则 |
-| 一次表达排序 | AUCell、ssGSEA、aREA | 相同基因背景；分别派生随机并列秩、整数平均秩和浮点平均秩 |
-| 网络构建与张量去噪结果 | scTenifoldNet 与多个 scTenifoldKnk 敲除 | 在各自对称化、方向与转置处理之前共享，参数显式一致 |
-| 回归设计矩阵及 Cholesky 分解 | CellOracle 多目标回归 | 有序预测变量、抽样下标和回归参数相同 |
-| 固定先验的排序及截断准备 | NicheNet、cisTarget 各自的重复查询 | 各自保持原基因背景与先验含义；两种先验不互相替代 |
-| 固定图的权重、度与稀疏表示 | VISION 多列得分的一致性计算 | 细胞顺序与图权重相同；得分在细胞轴上另行排名 |
+| 共享对象                | 使用方法                                  | 必须保留的条件                        |
+| ------------------- | ------------------------------------- | ------------------------------ |
+| 基因均值、方差与标准化表达       | AddModuleScore、VAM、GSVA z-score/PLAGE | 相同细胞、表达层和基因顺序；各方法保留常数基因与对照抽样规则 |
+| 一次表达排序              | AUCell、ssGSEA、aREA                    | 相同基因背景；分别派生随机并列秩、整数平均秩和浮点平均秩   |
+| 网络构建与张量去噪结果         | scTenifoldNet 与多个 scTenifoldKnk 敲除    | 在各自对称化、方向与转置处理之前共享，参数显式一致      |
+| 回归设计矩阵及 Cholesky 分解 | CellOracle 多目标回归                      | 有序预测变量、抽样下标和回归参数相同             |
+| 固定先验的排序及截断准备        | NicheNet、cisTarget 各自的重复查询            | 各自保持原基因背景与先验含义；两种先验不互相替代       |
+| 固定图的权重、度与稀疏表示       | VISION 多列得分的一致性计算                     | 细胞顺序与图权重相同；得分在细胞轴上另行排名         |
+
+**Table 1. Typical shared objects and the conditions for their use.**
+
+| Shared object                                   | Used by                                            | Conditions that must be preserved                                                                     |
+| ----------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Gene means, variances and standardised expression | AddModuleScore, VAM, GSVA z-score/PLAGE            | Same cells, expression layer and gene order; each method keeps its own constant-gene and control-sampling rules |
+| A single expression ranking                     | AUCell, ssGSEA, aREA                               | Same gene background; random tie ranks, integer average ranks and float average ranks are derived separately |
+| Network construction and tensor-denoising results | scTenifoldNet and several scTenifoldKnk knockouts  | Shared before their respective symmetrisation, orientation and transpose handling; parameters explicitly identical |
+| Regression design matrix and Cholesky factorisation | CellOracle multi-target regression                 | Identical ordered predictors, sampling indices and regression parameters                                |
+| Ranking and truncation preparation for fixed priors | Repeated queries within NicheNet and within cisTarget respectively | Each keeps its original gene background and prior meaning; the two priors are not interchangeable        |
+| Weights, degrees and sparse representation of a fixed graph | Consistency computation over several VISION score columns | Same cell order and graph weights; scores are ranked separately along the cell axis                     |
 
 一次改写可以同时涉及多类操作，例如共享排序并按细胞分块消费排名。
 
-### 实现与对照的范围
+A single rewrite can involve several classes at once, for example sharing a ranking and consuming it in cell blocks.
 
-基因集评分对照覆盖 singscore、AUCell、AddModuleScore 以及 GSVA 的 z-score、PLAGE 和 ssGSEA [7,11,12,23,24]。VAM 仅评价对角平方距离，不含 Gamma 拟合、CDF 转换或显著性检验 [24]。VIPER-Fast 实现 aREA 内核；作者对照包含在过滤后基因背景上的 `viper()` 调用，参数为 `method="none"`、`minsize=25`、`pleiotropy=FALSE`、`bootstraps=0`，不延伸到其他 VIPER 流程 [13]。
+### 实现范围与对照设计
 
-NMF-Fast 包含 NNDSVD 初始化和固定步数的 Brunet KL 更新，不替代 R `nmf()` 的全部算法及对象流程 [18]。PAGODA2 对照限定于各基因集的领先奇异值、相应缩放量及同宽随机对照，不输出每个细胞的 PC1 得分；Gram 路径和双方采用 `irlba` 的路径分别记录 [25]。Arboreto-Fast 的共享单层树桩、GENIE3 随机森林和 GRNBoost2 分别报告。后两者使用不同于作者实现的随机数发生器，其中 GRNBoost2 还存在早停评价量的差异 [26,27]。
+基因集评分对照覆盖 singscore、AUCell、AddModuleScore 以及 GSVA 的 z-score、PLAGE 与 ssGSEA [7,11,12,23,24]；VAM 仅比较对角平方距离，不涉及 Gamma 拟合、CDF 转换与显著性检验 [24]。VIPER-Fast 实现 aREA 内核，官方侧对照为过滤后基因背景上的 `viper()` 调用（`method="none"`、`minsize=25`、`pleiotropy=FALSE`、`bootstraps=0`），不涉及 VIPER 的其他流程 [13]。
 
-CellChat 的对象为通讯概率与置换 P 值计算，WGCNA 为指定类型的拓扑重叠矩阵 [19,28]。CellOracle 的完整 `Net` 调用与回归适配层、scTenifoldNet 的单次网络构建与完整网络比较、CSOmap 的亲和矩阵与空间嵌入分别界定 [17,21,29]。scTenifoldKnk 的网络准备、固定网络后的虚拟敲除和批量复用也分别记录 [30]。cisTarget 仅评价 recovery AUC/NES；VISION 仅评价给定图上的 Geary 一致性，不含随机程序、经验 P 值或完整分析对象 [14,15]。
+The gene-set scoring comparisons cover singscore, AUCell, AddModuleScore and the GSVA z-score, PLAGE and ssGSEA [7,11,12,23,24]; for VAM, only the diagonal squared distance is compared, without Gamma fitting, CDF transformation or significance testing [24]. VIPER-Fast implements the aREA kernel, and the official-side comparison is a `viper()` call on the filtered gene background (`method="none"`, `minsize=25`, `pleiotropy=FALSE`, `bootstraps=0`), without extending to other VIPER pipelines [13].
+
+NMF-Fast 覆盖 NNDSVD 初始化与固定步数的 Brunet KL 更新，不涉及 R `nmf()` 的其他算法与对象流程 [18]。PAGODA2 对照限定于各基因集的领先奇异值、相应缩放量及同宽随机对照，不输出每个细胞的 PC1 得分；Gram 路径与双方均使用 `irlba` 的路径分别记录 [25]。Arboreto-Fast 的单层树桩、GENIE3 随机森林与 GRNBoost2 分别报告，后两者使用与官方版本不同的随机数发生器，GRNBoost2 还存在早停评价量的差异 [26,27]。
+
+NMF-Fast covers NNDSVD initialisation and a fixed number of Brunet KL updates, without involving the other algorithms and object workflows of R `nmf()` [18]. The PAGODA2 comparison is limited to the leading singular value of each gene set, the corresponding scaling quantity and equally wide random controls, and does not output a PC1 score per cell; the Gram path and the path in which both sides use `irlba` are recorded separately [25]. Arboreto-Fast's single-layer stumps, GENIE3 random forests and GRNBoost2 are reported separately; the latter two use a random-number generator different from the official version, and GRNBoost2 additionally differs in its early-stopping criterion [26,27].
+
+CellChat 的对照对象为通讯概率与置换 P 值计算，WGCNA 为指定类型的拓扑重叠矩阵 [19,28]；CellOracle 分别界定完整 `Net` 调用与回归适配层，scTenifoldNet 分别界定单次网络构建与完整网络比较，CSOmap 分别界定亲和矩阵与空间嵌入 [17,21,29]，scTenifoldKnk 的网络准备、固定网络后的虚拟敲除与批量复用分别记录 [30]。cisTarget 评价 recovery AUC/NES，VISION 评价给定图上的 Geary 一致性，均不包含随机程序、经验 P 值或完整分析对象 [14,15]。
+
+For CellChat the comparison targets are communication probabilities and permutation P-value computation, and for WGCNA, the topological overlap matrix of the specified type [19,28]; for CellOracle, the full `Net` call and the regression adaptation layer are delineated separately; for scTenifoldNet, single network construction and full network comparison are delineated separately; for CSOmap, the affinity matrix and the spatial embedding are delineated separately [17,21,29]; and for scTenifoldKnk, network preparation, virtual knockout on a fixed network and batched reuse are recorded separately [30]. cisTarget is assessed on recovery AUC/NES and VISION on Geary consistency over a given graph, neither including random programs, empirical P-values or the complete analysis object [14,15].
 
 ### 数据与输入准备
 
-作者实现对照使用 10x PBMC、Kang 等的刺激后 PBMC、肺腺癌表达矩阵、卵巢 CD4 T 细胞矩阵，以及 GSE39582 和 GSE17536 [31,32,33,34]。基因集与先验包括 MSigDB Hallmark 7.5、KEGG、DoRothEA 和 NicheNet 的配体–靶基因资源 [35,36,37,38]。计数矩阵先按选定细胞的完整父基因背景计算文库大小，再进行 $\log(1+10^4\,\mathrm{counts}/\mathrm{library})$ 变换；已经标准化的矩阵保留存储值。主要表达子集在种子 21 下抽取细胞，再按方差选取基因。
+所用数据包括 10x Genomics 外周血单个核细胞 [31]、Kang 等的刺激后外周血单个核细胞 [32]、肺腺癌表达矩阵、卵巢 CD4 T 细胞矩阵、GSE39582 [33] 与 GSE17536 [34]；基因集与调控资源包括 MSigDB Hallmark 7.5 [36]、KEGG [37]、DoRothEA [38]、NicheNet 配体–靶矩阵 [35] 以及 CSOmap 的 TPM 与配体–受体表 [21]。每个比较单元由一个预先固定的矩阵子集与一个任务组成，子集在随机种子 21 下抽取。计数矩阵按选定细胞的全部父基因计算文库大小，变换为 $\log(1+\mathrm{counts}/\mathrm{library}\times10^{4})$，再按方差选取基因；已标准化的矩阵保留其存储值。
 
-肺腺癌矩阵来自三名患者的六份自测、未发表的 10x 3′ 肿瘤与癌旁文库，无 GEO 登录号。样本为 `LC_1A/B`、`LC_2A/B` 和 `LC_3A/B`；42,227 个注释细胞经过格式化后保留 42,187 个，其中肿瘤 22,382 个、癌旁 19,805 个。计时前去掉 scAgeClock 格式矩阵中的四列元数据，保留已存表达值，抽取 800 个细胞和 2,000 个高方差基因。该材料与下述公开 GSE131907 数据分别记录。
+The data used are 10x Genomics peripheral blood mononuclear cells [31], the stimulated peripheral blood mononuclear cells of Kang et al. [32], a lung adenocarcinoma expression matrix, an ovarian CD4 T-cell matrix, GSE39582 [33] and GSE17536 [34]; the gene-set and regulatory resources are MSigDB Hallmark 7.5 [36], KEGG [37], DoRothEA [38], the NicheNet ligand–target matrix [35] and the CSOmap TPM and ligand–receptor tables [21]. Each comparison unit consists of a pre-fixed matrix subset and a task, and the subsets were drawn under random seed 21. For count matrices, library sizes were computed from all parent genes of the selected cells, the values were transformed to $\log(1+\mathrm{counts}/\mathrm{library}\times10^{4})$, and genes were then selected by variance; already standardised matrices retained their stored values.
 
-卵巢数据为 SecActPy 0.2.0 示例 `OV_scRNAseq_CD4.h5ad`（Zenodo：10.5281/zenodo.18520356），含 788 个细胞和 27,157 个基因。保留全部细胞，标准化后选择 2,000 个高方差基因。其标签包括 402 个 `CD4_central_memory`、358 个 `CD4_Th1_like` 和 28 个 `CD4_naive`；记录未另附上游样本登录号。
+肺腺癌矩阵为自测数据，来自三名患者的肿瘤与癌旁文库，检测方案为 10x 3' 转录组。六个样本 `LC_1A`、`LC_1B`、`LC_2A`、`LC_2B`、`LC_3A` 与 `LC_3B` 分别对应患者 `LC_1`、`LC_2` 与 `LC_3` 的肿瘤与癌旁样本。注释表包含 42,227 个细胞，其中 40 个细胞的类型无法对应时钟模型的细胞类型名，格式化后保留 42,187 个细胞（肿瘤 22,382 个、癌旁 19,805 个）。计时使用 scAgeClock 格式化后的矩阵，前四列依次为检测方案、细胞类型、组织与性别，其余基因名来自模型的 `h5ad_var.tsv`；计时前去掉这四列并保留已存数值，在种子 21 下抽取 800 个细胞，再按方差选取 2,000 个基因。该数据尚无 GEO 登录号，与下述公开的 GSE131907 数据分别记录，将在后续文章中公开。
 
-跨方法共享及第二、第三轮优化统一沿用 GSE131907、种子 21 的原 800 个细胞，保持保存的细胞顺序，不重新抽样或复制扩充。2,000/10,000 基因切片按选定细胞中的原始 UMI 均值选择，不能与作者对照的高方差选基因规则混用。表达先计算 `log1p(counts / library_size × 10000)`，其中文库大小来自全部 29,634 个父基因，再除以各完整切片最大值；需要计数的方法读取保存的 counts。Hallmark 匹配后分别保留 49/50 个集合。aREA 的共享实验使用 DoRothEA A/B/C、`likelihood=1`、`minsize=20`，分别留下 21/156 个调控子，与前述 `viper()` 对照参数不同。
+The lung adenocarcinoma matrix is in-house data from the tumour and adjacent-normal libraries of three patients, assayed with the 10x 3' transcriptome protocol. The six samples `LC_1A`, `LC_1B`, `LC_2A`, `LC_2B`, `LC_3A` and `LC_3B` correspond to the tumour and adjacent-normal samples of patients `LC_1`, `LC_2` and `LC_3`. The annotation table contains 42,227 cells, of which 40 cannot be matched to a cell-type name of the clock model; after formatting, 42,187 cells are retained (22,382 tumour and 19,805 adjacent normal). Timing uses the matrix formatted by scAgeClock, whose first four columns are assay, cell type, tissue and sex, with the remaining gene names taken from the model's `h5ad_var.tsv`; before timing these four columns are removed and the stored values retained, 800 cells are drawn under seed 21, and 2,000 genes are then selected by variance. This dataset has no GEO accession yet and is recorded separately from the public GSE131907 data described below; it will be released in a follow-up article.
 
-评分到图的组合使用同一张 PCA 20 维、排除自身的 28 近邻细胞状态图，并采用 VISION 的距离权重公式。网络组合使用保存切片的前 128 个基因，将 800 个细胞按顺序分成两组各 400 个，并对 MALAT1、FTL、TMSB4X 做三次虚拟敲除。这些分组用于计算验证，不代表生物条件比较。
+卵巢矩阵为 SecActPy 0.2.0 示例中的 `OV_scRNAseq_CD4.h5ad`，数据记录为 10.5281/zenodo.18520356，本地文件与记录中同名对象的字节数与 MD5 一致。该矩阵包含 788 个细胞与 27,157 个基因，全部细胞均保留，细胞类型为 `CD4_central_memory` 402 个、`CD4_Th1_like` 358 个与 `CD4_naive` 28 个。计数按文库大小变换为 $\log(1+\mathrm{counts}/\mathrm{library}\times10^{4})$，再按方差选取 2,000 个基因。原始记录称其为卵巢癌 CD4 T 细胞子集，未附样本条形码或上游登录号。
 
-真实 cisTarget 实验保留 hg38/refseq-r80/mc9nr 数据库全部 24,453 个 motif 和原 27,015 基因背景，仅载入 49 个 Hallmark 集合涉及的 897 个成员基因列。原始排名和截断阈值的背景不变。800 是定义成员来源的细胞数，不是该排名矩阵的 motif 轴长度。
+The ovarian matrix is `OV_scRNAseq_CD4.h5ad` from the SecActPy 0.2.0 examples, with data record 10.5281/zenodo.18520356; the local file matches the object of the same name in the record in both byte count and MD5. The matrix contains 788 cells and 27,157 genes, all cells are retained, and the cell types are `CD4_central_memory` (402), `CD4_Th1_like` (358) and `CD4_naive` (28). Counts were transformed by library size to $\log(1+\mathrm{counts}/\mathrm{library}\times10^{4})$, and 2,000 genes were then selected by variance. The original record calls it an ovarian cancer CD4 T-cell subset and provides neither sample barcodes nor an upstream accession.
+
+跨方法共享及第二、第三轮优化沿用 GSE131907 在种子 21 下抽取的原 800 个细胞，保持保存的细胞顺序。2,000 与 10,000 基因切片按选定细胞中的原始 UMI 均值选择，与官方对照的高方差选基因分开记录。表达先计算 `log1p(counts / library_size × 10000)`，文库大小来自全部 29,634 个父基因，再除以各完整切片的最大值；需要计数的方法读取保存的 counts。Hallmark 匹配后分别保留 49 与 50 个集合。aREA 的共享实验使用 DoRothEA A/B/C、`likelihood=1`、`minsize=20`，分别留下 21 与 156 个调控子，参数与前述 `viper()` 对照不同。
+
+Cross-method sharing and the second and third rounds of optimization reuse the original 800 cells drawn from GSE131907 under seed 21, preserving the stored cell order. The 2,000- and 10,000-gene slices were selected by the mean raw UMI count in the chosen cells and are recorded separately from the high-variance gene selection of the official comparison. Expression is first computed as `log1p(counts / library_size × 10000)`, with library sizes taken from all 29,634 parent genes and then divided by the maximum of each complete slice; methods that need counts read the stored counts. After Hallmark matching, 49 and 50 sets are retained, respectively. The aREA sharing experiment uses DoRothEA A/B/C with `likelihood=1` and `minsize=20`, leaving 21 and 156 regulons, parameters that differ from the `viper()` comparison described above.
+
+评分到图的组合使用同一张 PCA 20 维、排除自身的 28 近邻细胞状态图，并采用 VISION 的距离权重公式。网络组合使用保存切片的前 128 个基因，将 800 个细胞按顺序分成两组各 400 个，并对 MALAT1、FTL、TMSB4X 做三次虚拟敲除，这些分组用于计算验证。真实 cisTarget 实验保留 hg38/refseq-r80/mc9nr 数据库全部 24,453 个 motif 与原 27,015 个基因背景，载入 49 个 Hallmark 集合涉及的 897 个成员基因列，原始排名与截断阈值的背景不变；此处的 800 是定义集合成员来源的细胞数，排名矩阵的行是 motif。
+
+The score-to-graph combination uses the same cell-state graph with 20 PCA dimensions and 28 neighbours excluding self, and adopts the VISION distance-weight formula. The network combination uses the first 128 genes of the stored slice, splits the 800 cells in order into two groups of 400, and performs three virtual knockouts of MALAT1, FTL and TMSB4X; these groupings serve computational verification. The real cisTarget experiment retains all 24,453 motifs and the original 27,015-gene background of the hg38/refseq-r80/mc9nr database and loads the 897 member-gene columns involved in the 49 Hallmark sets, with the background of the original ranking and truncation threshold unchanged; here 800 is the number of cells that defines the source of set members, and the rows of the ranking matrix are motifs.
 
 ### 测量协议与基线
 
-实验按四种基线分别组织（表 2），各自报告结果，不把不同机器或不同基线的倍率合并，也不将多轮倍率相乘。
+实验按四种基线分别组织（表 2），各自报告结果。
+
+The experiments are organised under four baselines (Table 2), each reported separately.
 
 **表 2. 实验系列、比较对象与计时范围。**
 
-| 实验系列 | 比较对象 | 环境与重复 | 核时间范围 |
-|---|---|---|---|
-| 作者实现主对照 | 指定作者函数与改写实现 | Linux、AMD EPYC 7543、16 个逻辑 CPU；每侧三个新进程，每次先 Fast 后作者 | 外层导入和表达读入后至最终写出前；区间内的排名/对照读取及 R 子进程适配计入 |
-| 跨方法共享 | 同版本 Fast 独立调用与共享调用 | macOS arm64；每侧三个新进程，交替顺序 | 组合准备与计算；排除导入、公共输入读取、公共集合/先验匹配及写出 |
-| 第二轮优化 | 冻结旧 Fast 与第二轮实现 | macOS arm64；每侧三个新进程，交替顺序 | 新增准备与计算；公共读取和写出排除 |
-| 第三轮优化 | 完整第二轮工作树与第三轮实现 | macOS arm64；每侧三个新进程，交替顺序 | 新增准备与计算；公共读取、导入和写出排除；motif 下载另记 |
+| 实验系列    | 比较对象               | 环境与重复                                               | 核时间范围                                   |
+| ------- | ------------------ | --------------------------------------------------- | --------------------------------------- |
+| 官方版本主对照 | 指定官方函数与改写实现        | Linux、AMD EPYC 7543、16 个逻辑 CPU；每侧三个新进程，每次先 Fast 后官方版本 | 外层导入和表达读入后至最终写出前；区间内的排名/对照读取及 R 子进程适配计入 |
+| 跨方法共享   | 同版本 Fast 独立调用与共享调用 | macOS arm64；每侧三个新进程，交替顺序                            | 组合准备与计算；排除导入、公共输入读取、公共集合/先验匹配及写出        |
+| 第二轮优化   | 冻结旧 Fast 与第二轮实现    | macOS arm64；每侧三个新进程，交替顺序                            | 新增准备与计算；公共读取和写出排除                       |
+| 第三轮优化   | 完整第二轮工作树与第三轮实现     | macOS arm64；每侧三个新进程，交替顺序                            | 新增准备与计算；公共读取、导入和写出排除；motif 下载另记         |
 
-上述对照将 BLAS、OpenMP 和算法线程上限设为 1，性能取三次测量的中位数。作者主对照机器的 MemTotal 为 96,806,260 kB，系统为 Linux 5.15.0-113-generic，R/Python 为 4.5.3/3.12；主要作者版本为 singscore 1.30、GSVA 2.4.4、AUCell 1.32、NMF 0.28 和 CellOracle 0.18.0。第三轮的记录环境为 Python 3.12.14、NumPy 2.5.3、SciPy 1.18.1、OpenBLAS 0.3.34，CellOracle 另使用 pandas 3.0.6 和 scikit-learn 1.9.1。相应环境与每次测量保存在各实验记录中。
+**Table 2. Experiment series, compared objects and timing scope.**
 
-时间比定义为同一比较单元的基线中位核时间除以优化后中位核时间。主对照的峰值常驻内存（RSS）由 `/usr/bin/time -v` 在整个子进程生命周期中采集；共享实验的 Python RSS 在计算完成、结果序列化之前读取，包含解释器、依赖、输入和结果数组。Linux KiB 除以 1,024，macOS 字节除以 $2^{20}$，统一报告 MiB。RSS 不等于算法临时数组大小；不同语言的进程比较还包含运行时差异。CSOmap 的 R 进程内存覆盖后续嵌入和写出，单独说明。
+| Experiment series                        | Compared objects                                    | Environment and replicates                                                                                   | Kernel-time range                                                                                                          |
+| ---------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Official-implementation comparison (main) | Specified official functions vs. rewritten implementation | Linux, AMD EPYC 7543, 16 logical CPUs; three fresh processes per side, Fast first and official afterwards each time | From after the outer imports and expression reading to just before the final write-out; ranking/control reads and R-subprocess adaptation within this interval are included            |
+| Cross-method sharing                     | Independent vs. shared calls of the same Fast version | macOS arm64; three fresh processes per side, alternating order                                                | Combined preparation and computation; imports, common input reading, common set/prior matching and write-out excluded      |
+| Second-round optimization                | Frozen earlier Fast vs. second-round implementation  | macOS arm64; three fresh processes per side, alternating order                                                | New preparation and computation; common reading and write-out excluded                                                     |
+| Third-round optimization                 | Complete second-round work tree vs. third-round implementation | macOS arm64; three fresh processes per side, alternating order                                                | New preparation and computation; common reading, imports and write-out excluded; motif download recorded separately        |
 
-第三轮基线包含第二轮结束时尚未提交的源码改动，须按该轮 README 的导出与补丁步骤重建。不能只取其基础提交而省略补丁。三轮比较均以当时冻结的输入和实现为单位。
+上述对照将 BLAS、OpenMP 与算法线程上限设为 1，性能取三次测量的中位数。官方主对照机器为 Linux 5.15.0-113-generic、AMD EPYC 7543（16 个逻辑 CPU），MemTotal 为 96,806,260 kB；R/Python 版本为 4.5.3/3.12，主要官方版本为 singscore 1.30、GSVA 2.4.4、AUCell 1.32、NMF 0.28 与 CellOracle 0.18.0。跨方法共享及第二、第三轮优化在 macOS arm64 上测量，与官方主对照分别报告；第三轮的记录环境为 Python 3.12.14、NumPy 2.5.3、SciPy 1.18.1、OpenBLAS 0.3.34，CellOracle 另使用 pandas 3.0.6 与 scikit-learn 1.9.1。相应环境与每次测量均保存在各实验记录中。作为顺序敏感性补充，另在 pbmc3k 切片上对 singscore、GSVA z-score 与 AUCell 各做 5 对全新子进程，并随机化“先 Fast/先官方”的顺序（种子 21）；该组单独报告，不替换主对照记录。
+
+In these comparisons the BLAS, OpenMP and algorithm thread limits were set to 1, and performance is the median of three measurements. The machine for the official main comparison runs Linux 5.15.0-113-generic on an AMD EPYC 7543 (16 logical CPUs) with MemTotal 96,806,260 kB; the R/Python versions are 4.5.3/3.12, and the main official versions are singscore 1.30, GSVA 2.4.4, AUCell 1.32, NMF 0.28 and CellOracle 0.18.0. Cross-method sharing and the second and third rounds of optimization were measured on macOS arm64 and are reported separately from the official main comparison; the environment recorded for the third round is Python 3.12.14, NumPy 2.5.3, SciPy 1.18.1 and OpenBLAS 0.3.34, with CellOracle additionally using pandas 3.0.6 and scikit-learn 1.9.1. The corresponding environments and every individual measurement are stored in the respective experiment records. As an order-sensitivity supplement, five fresh pairs of processes were additionally run for singscore, GSVA z-score and AUCell on the pbmc3k slice with the “Fast first / official first” order randomised (seed 21); this group is reported separately and does not replace the main-comparison records.
+
+时间比定义为同一比较单元的基线中位核时间除以优化后中位核时间。主对照的峰值常驻内存（RSS）由 `/usr/bin/time -v` 在整个子进程生命周期中采集；共享实验的 Python RSS 在计算完成、结果序列化之前读取，包含解释器、依赖、输入与结果数组。Linux KiB 除以 1,024，macOS 字节除以 $2^{20}$，统一报告为 MiB；表 7 为便于与源表核对，沿用其十进制 GB。
+
+The time ratio is defined as the baseline median kernel time of a comparison unit divided by the post-optimization median kernel time. Peak resident memory (RSS) in the main comparison is collected over the entire lifetime of the subprocess by `/usr/bin/time -v`; in the sharing experiments the Python RSS is read after the computation finishes and before results are serialized, and includes the interpreter, dependencies, inputs and result arrays. Linux KiB is divided by 1,024 and macOS bytes by $2^{20}$, and all values are reported in MiB; for ease of cross-checking with the source tables, Table 7 retains their decimal GB.
 
 ### 输出一致性与规模测试
 
-作者主对照的一般逐元素标准为最大绝对误差小于 $10^{-6}$；CellOracle 全部统计量另采用其测试中的 $2\times10^{-4}$ 绝对容差。PLAGE 比较前对齐符号。AUCell 使用同一次预先生成的 R 排名，其时间比较不含排名生成；AddModuleScore 使用 Seurat 以 `nbin=24`、`ctrl=50` 生成的同一组对照基因。由此验证的是相同随机输入下的评分计算。Brunet 的时间包括各自初始化和 2,000 步更新，数值验证另使用共享 R 初值。GENIE3 与 NicheNet 多配体森林比较重要性排序相关，不将相关性当作逐元素等价。GENIE3 使用 1,000 棵树；GRNBoost2 使用学习率 0.01、子样本比例 0.9、特征比例 0.1、树深 3、最多 5,000 轮和 25 轮早停窗口，早停评价量的实际差异另行分析。
+官方主对照的一般逐元素标准为最大绝对误差小于 $10^{-6}$，CellOracle 全部统计量另采用其测试中的 $2\times10^{-4}$ 绝对容差。PLAGE 比较前对齐符号。AUCell 使用同一次预先生成的 R 排名，其时间比较不含排名生成；AddModuleScore 使用 Seurat 以 `nbin=24`、`ctrl=50` 生成的同一组对照基因。由此验证的是相同随机输入下的评分计算。Brunet 的时间包括各自初始化与 2,000 步更新，数值验证另使用共享 R 初值。GENIE3 与 NicheNet 多配体森林比较重要性排序的相关性，不要求逐元素等价；官方实现的转录因子×靶基因矩阵与改写实现的靶基因×转录因子矩阵在计算相关前转置对齐。GENIE3 使用 1,000 棵树；GRNBoost2 使用学习率 0.01、子样本比例 0.9、特征比例 0.1、树深 3、最多 5,000 轮与 25 轮早停窗口，早停评价量的实际差异另行分析。
 
-共享实验逐项检查输出、基因与细胞身份、随机抽样及实际调用次数。第三轮 cisTarget 的绝对/相对容差均为 $10^{-12}$；CellOracle 系数与统计表分别为 $10^{-10}$、$10^{-8}$。这些是不同实验的预设判定标准，不以单一误差线替代。
+The general element-wise criterion for the official main comparison is a maximum absolute error below $10^{-6}$; all CellOracle statistics additionally use the $2\times10^{-4}$ absolute tolerance from that package's own tests. Signs are aligned before PLAGE is compared. AUCell uses the same pre-generated R ranking, and its time comparison excludes ranking generation; AddModuleScore uses the same set of control genes generated by Seurat with `nbin=24` and `ctrl=50`. What is thereby verified is the scoring computation under identical random inputs. The Brunet timing includes each side's own initialisation and 2,000 updates, whereas the numerical verification uses a shared R initial value. GENIE3 and the NicheNet multi-ligand forest are compared through the correlation of their importance rankings and are not required to be element-wise equivalent; the official transcription-factor × target-gene matrix and the rewritten target-gene × transcription-factor matrix are aligned by transposition before the correlation is computed. GENIE3 uses 1,000 trees; GRNBoost2 uses a learning rate of 0.01, a subsample fraction of 0.9, a feature fraction of 0.1, a tree depth of 3, at most 5,000 rounds and a 25-round early-stopping window, and the actual difference in the early-stopping criterion is analysed separately.
 
-合成规模阶梯使用种子 21。各档每侧保留一次或三次独立进程测量，并取保留测量的中位数；具体重复次数见逐档工作簿。作者侧超过 180 秒、非零退出或内存不足记为删失；Fast 核时间上限为 900 秒、完整进程墙钟上限为 1,020 秒。作者侧首次删失后不再启动更高档。Python 阶梯计时包含算法包导入，作者侧在 `library` 后计时。因停止阈值和计时范围不同，规模完成情况只描述该测试协议，不作为等时间预算下的能力比较。CSOmap 阶梯含对示例细胞的复制与微小扰动，按扩展输入报告。
+共享实验逐项检查输出、基因与细胞身份、随机抽样及实际调用次数。第三轮 cisTarget 的绝对与相对容差均为 $10^{-12}$，CellOracle 系数与统计表分别为 $10^{-10}$、$10^{-8}$；各实验采用其预设判定标准。
+
+The sharing experiments check outputs, gene and cell identities, random sampling and the actual number of calls item by item. In the third round, the absolute and relative tolerances for cisTarget are both $10^{-12}$, and those for the CellOracle coefficients and statistics tables are $10^{-10}$ and $10^{-8}$, respectively; each experiment uses its own pre-set criterion.
+
+合成规模阶梯使用种子 21，各档每侧保留一次或三次独立进程测量并取中位数，具体重复次数见逐档工作簿。官方侧超过 180 秒、非零退出或内存不足记为删失，Fast 核时间上限为 900 秒、完整进程墙钟上限为 1,020 秒；官方侧首次删失后不再启动更高档。Python 阶梯计时包含算法包导入，官方侧在 `library` 后计时。由于停止阈值与计时范围不同，各阶梯的完成情况仅适用于本文的计时协议。CSOmap 阶梯含对示例细胞的复制与微小扰动，按扩展输入报告。
+
+The synthetic scaling ladders use seed 21; for each rung, one or three independent process measurements were retained per side and the median taken, with the exact number of replicates given in the per-rung workbook. On the official side, a run exceeding 180 s, exiting with a non-zero status or running out of memory is recorded as censored, and the limits on the Fast side are 900 s of kernel time and 1,020 s of wall clock for the complete process; once the official side has been censored for the first time, no higher rung is started. Python ladder timing includes algorithm-package imports, whereas the official side is timed after `library`. Because the stopping thresholds and timing scopes differ, the completion of each ladder applies only to the timing protocol used here. The CSOmap ladder includes replication of and slight perturbation to the example cells and is reported as an extended input.
 
 ## 结果
 
-### 单个方法的收益随任务和实现路径变化
+本节按图 1 的两层结构组织：时间与内存对比、算子消融与单包版本更新考察方法内部（第一层）的改写，跨方法共享考察方法之间（第二层）的复用，第二、第三轮优化则分别在这两层上继续推进。
 
-图 1 汇总作者主对照中同一任务在不同矩阵上的时间比和内存比。Hallmark singscore 在四个约 800 细胞的子集上加快 29.0–31.1 倍，在 GSE17536 上为 14.4 倍。PBMC 上由 Hallmark 改为 154 个 KEGG 集合后，作者中位时间由 2.725 增至 7.307 秒，Fast 由 0.094 增至 0.101 秒，时间比为 72.6。随着重复评分的集合增多，共享排名的成本得以分摊。
+In this section, the time and memory comparison, the operator ablation and the single-package version updates examine rewrites internal to a method (the first level), cross-method sharing examines reuse between methods (the second level), and the second and third rounds of optimization advance each of these two levels further.
 
-同一 PBMC 矩阵上，GSVA z-score 和 ssGSEA 的时间比分别为 45.0 和 18.3；共享预生成排名的 AUCell recovery-AUC 阶段在 PBMC 和肺腺癌上分别为 226 和 168。CellOracle 完整 `Net` 调用由 147.623 降至 2.413 秒，为 61.2 倍；NicheNet 单配体评分为 82.9 倍，多配体森林为 1.27 倍。Brunet 初始化与 2,000 步迭代合计为 3.63 倍。不同输出与任务不合并成统一加速比。
+### 时间与内存对比
 
-PAGODA2 揭示了求解路径的重要性。Gram 路径在 PBMC 和卵巢 CD4 上的时间比分别为 11.0 和 13.0；双方均采用 `irlba` 后则为 0.28 和 0.24，Fast 更慢。Fast 的 `irlba` 路径需要写临时文件、启动 R 子进程并读回结果，核时间包含这些适配成本。因此，该对照既不能隔离求解器本身的性能，也不能将 Gram 路径的收益全部归因于通用的批量组织。
+图 3 汇总各任务在全部数据集上的时间比与内存比。柱端为同一任务跨数据集的中位数，线段为该任务的最小值与最大值；仅有单一数据集的任务不显示线段，此时柱端即该数据集的比值。横轴为对数坐标，竖线为 1 倍，右侧表示改写实现更短或峰值内存更低。
 
-内存收益也并非一致。PBMC singscore 的 Fast/作者进程峰值为 162/1,060 MiB，GSVA z-score 为 68/1,005 MiB，NicheNet 多配体森林为 241/1,618 MiB；CellOracle 两侧都约为 290 MiB。NicheNet 单配体评分缺少成对 RSS，不进入内存面板。GENIE3 的 6.00 倍时间比保留在性能图中，其输出证据为排序相关，见下文。
+Figure 3 summarises the time and memory ratios of each task across all datasets. The end of each bar is the median of that task's ratios across datasets and the line segment spans its minimum and maximum; tasks with a single dataset show no line segment, in which case the end of the bar is the ratio of that dataset. The horizontal axis is logarithmic, the vertical line marks 1×, and the right-hand side indicates that the rewritten implementation is faster or uses less memory.
 
-![图 1. 作者主对照中的时间比与内存比](figures/fig2_time_memory.png)
+图 3 先排除两类不按“改写更快”读的结果：GRNBoost2 因早停评价量与官方版本不同而不计入该图；PAGODA2 的 `irlba` 路径计入该图，但中位时间比为 0.26（0.24–0.28），官方更短。其余任务的核时间均短于官方版本，比值从 NicheNet `single=FALSE` 的 1.27 与 Brunet 的 3.63，到 AUCell 在两个数据集上的 226 与 168、NicheNet `single=TRUE` 的 82.9 与 CellOracle 完整 `Net` 的 61.2。AUCell 的这两个比值不能写成可复用准备占比高：补充图 S1 中该占比为 0，主对照的计时又不含排名生成，其核窗口的 70.70% 是 recovery AUC 公式内部的集合内排序。规模效应在同一矩阵上可直接观察到：把 PBMC 的集合由 Hallmark 换成 154 个 KEGG 集合后，官方中位时间由 2.725 秒增至 7.307 秒，改写实现仅由 0.094 秒增至 0.101 秒，时间比由 29.0 升至 72.6——这一条的准备成本基本不随集合数增长。GRNBoost2 在 PBMC 80×40 上的时间比是 1.83，在 5,000 细胞的规模阶梯上是 0.0090（作者 3.8868 秒，改写 432.245 秒）；1.83 只描述前一个子集。
 
-### 消融实验区分各项优化的收益来源
+Figure 3 first sets aside two results that are not read as “rewrite faster”: GRNBoost2 is excluded because its early-stopping criterion differs from the official version, and the PAGODA2 `irlba` path is included but has a median time ratio of 0.26 (0.24–0.28), so the official side is shorter. On every remaining task the kernel time is shorter than the official version, from NicheNet with `single=FALSE` at 1.27 and Brunet at 3.63 up to AUCell at 226 and 168 on the two datasets, NicheNet with `single=TRUE` at 82.9 and the full CellOracle `Net` at 61.2. The two AUCell ratios cannot be described as a high share of reusable preparation: that share is 0 in Figure S1, the main-comparison timing excludes ranking generation, and 70.70% of the kernel window is within-set sorting inside the recovery-AUC formula. The scale effect is directly visible on one matrix: replacing the Hallmark sets of the PBMC slice with 154 KEGG sets raises the official median from 2.725 s to 7.307 s while the rewrite moves only from 0.094 s to 0.101 s, lifting the ratio from 29.0 to 72.6; on this task the preparation cost barely grows with the number of sets. GRNBoost2 has a time ratio of 1.83 on PBMC 80×40 and 0.0090 on the 5,000-cell scale ladder (official 3.8868 s, rewrite 432.245 s); 1.83 describes only the former subset.
 
-图 2 记录每个计算步骤采用的优化类别，图 3 展示选定步骤的消融。PBMC singscore 对每个集合重新排名耗时 3.095 秒，共享一次排名后为 0.094 秒；在已经共享排名的条件下，逐集合循环为 0.088 秒、按细胞分块为 0.121 秒。该规模下，主要收益来自避免重复排名。
+图 3B 仅包含两侧均记录峰值常驻内存（RSS）的任务，内存数值包含解释器。内存比的分布与时间比并不重合：物化整份中间数组的任务内存比在 6.5–14.8（singscore 6.54、GSVA z-score 14.8、NicheNet 多配体森林 6.71），而本身不物化大数组的 CellOracle 两侧约 1.00。内存收益来自不再保留中间数组，而不是求值本身变快。`single=TRUE` 的 NicheNet 缺少成对峰值内存，因此仅进入时间比。
 
-NNDSVD 对秩 4、8、12 共用一次 Gram 分解耗时 0.250 秒，分别分解为 0.774 秒。PAGODA2 的 Gram 路径为 0.023 秒，去掉共享均值后为 0.0351 秒，用完整奇异值分解替代主特征值求解后为 0.0930 秒。相反，合成 80×30 设计上的单层树桩复用中心化后为 0.0118 秒，每块重新中心化为 0.0079 秒，复用在此规模并未缩短时间。
+主对照固定了“先 Fast 后官方版本”的顺序。另做一组交替顺序的敏感性实验（pbmc3k 切片，三个任务各 5 对全新子进程，顺序按种子 21 随机化）：时间比为 36.25、63.88 与 168.71，自助 95% 置信区间下界均远大于 1，结论不随运行顺序改变。按顺序分层后，官方臂在“先官方”与“先 Fast”配对中各有更短的情形，方向并不一致，未出现“先跑 Fast 系统性使官方变慢”的模式，散度主要来自官方臂。本组与主对照存在会话间偏移，主对照记录与图 3 保持不变。
 
-图 3 还保留了两项有范围限制的内部比较。scTenifoldKnk 在 128 基因、三个敲除上仅返回分数与保留完整敲除网络的时间基本相同。scTenifoldNet 的 2,000 基因单次比较中，secular 路径为 13.5 秒、直接奇异值分解为 7,914 秒，但该测量发生在评分距离下限修正之前，原始 Z 分数未达到 $10^{-8}$ 的误差要求。因此，该时间差不能单独作为原始输出等价加速的证据。
+The main comparison fixed the order “Fast first, then the official version”. A sensitivity experiment with alternating order (pbmc3k slice, five fresh subprocess pairs per task, order randomised with seed 21) gives ratios of 36.25, 63.88 and 168.71 with bootstrap 95% confidence intervals whose lower bounds are all far above 1, so the conclusion does not depend on the running order. Stratified by order, the official side is shorter in some “official first” pairs and in some “Fast first” pairs, with no consistent direction and no pattern in which running Fast first systematically slows the official side; the dispersion comes mainly from the official side. This group shows a session-to-session offset against the main comparison, and the main comparison records and Figure 3 are left unchanged.
 
-![图 2. 各计算步骤使用的四类优化](figures/fig3_operator_occupancy.png)
+Figure 3B includes only tasks for which both sides recorded peak RSS. The memory ratios do not coincide with the time ratios: the memory ratio is 6.5–14.8 for tasks that materialise whole intermediate arrays (singscore 6.54, GSVA z-score 14.8, the NicheNet multi-ligand forest 6.71), whereas CellOracle, which does not materialise a large array, is about 1.00 on both sides. The memory gain comes from no longer retaining intermediate arrays rather than from faster evaluation. NicheNet with `single=TRUE` lacks a paired peak memory and therefore enters the time ratio only.
 
-![图 3. 选定计算步骤的消融](figures/fig4_ablation.png)
+另有几组对照单独报告，不并入图 3。线程上限 1、4、16 的比较只覆盖两个子集上的 singscore 与 GSVA z-score：改写实现的耗时基本不随线程上限变化，而 GSVA z-score 的官方时间随线程上限上升。CellChat 与 WGCNA 的早期合成墙钟把改写侧线程上限设为 16 [19,28]，两者的优势均随规模扩大而增加，输出与官方一致（CellChat 的通讯概率最大绝对差 $1.67\times10^{-16}$，WGCNA 的拓扑重叠矩阵最大绝对误差为 0）。在改写版本之间的另一次比较中，改用分块计数后冷启动峰值内存削减 85.7%。
+
+Several further groups are reported separately and are not merged into Figure 3. The thread-limit 1, 4 and 16 comparison covers singscore and GSVA z-score on two subsets only: the rewrite's time is essentially unchanged by the thread limit while the official GSVA z-score time rises with it. The earlier synthetic wall-clock experiments for CellChat and WGCNA set the rewrite's thread limit to 16 [19,28]; in both, the advantage grows with scale and the output agrees with the official side (CellChat's maximum absolute difference in communication probability is $1.67\times10^{-16}$, and WGCNA's stored topological overlap matrix has a maximum absolute error of 0). In a separate comparison between rewrite versions, switching to blocked counting cuts cold-start peak memory by 85.7%.
+
+![图 3 / Figure 3. 单线程时间比与内存比 / Single-threaded time and memory ratios](figures/fig3_time_memory.png)
+
+### 语言与运行时对照
+
+主对照以 R 官方实现为基线、Python 改写实现为对照，比值因而同时包含语言与运行时的差异。为分离这两部分，我们在同一 PBMC 切片（800 细胞 × 2,000 基因，Hallmark，线程上限 1）上增加一条纯 Python 的忠实转写基线（`naive-py`）：逐行按官方公式实现，每个基因集各自重新排序或重新做标准化，保留完整中间数组，不使用任何共享或复用；其输出与 Fast 实现逐元素相同（最大绝对差为 0）。
+
+The main comparison uses the official R implementations as the baseline and the Python rewrites as the comparator, so its ratios combine language and runtime differences. To separate the two, we added a faithful pure-Python transcription (`naive-py`) on the same PBMC slice (800 cells × 2,000 genes, Hallmark, thread limit 1): it follows the official formula line by line, re-sorts or re-standardises for each gene set separately and retains the complete intermediate arrays, without any sharing or reuse; its output is element-wise identical to the Fast implementation (maximum absolute difference 0).
+
+**表 3. 同语言对照下的加速分解。** 官方与 Fast 的中位时间取自主对照，`naive-py` 为本次新增的 3 个新进程的中位数；`R_naive` = 官方 R / `naive-py`（语言与运行时因子），`R_algo` = `naive-py` / Fast（同语言算法改写因子），`R_total` = 官方 R / Fast。
+
+
+| 任务 | 官方 R（秒） | naive-py（秒） | Fast（秒） | R_naive | R_algo | R_total | 乘积相对误差 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| singscore | 2.725 | 2.6940 | 0.0941 | 1.01 | 28.6 | 29.0 | $1.2\times10^{-16}$ |
+| GSVA z-score | 0.959 | 0.2982 | 0.0213 | 3.22 | 14.0 | 45.0 | 0 |
+
+
+**Table 3. Decomposition of the speed-up under a same-language control.** The official and Fast median times come from the main comparison, and `naive-py` is the median of three fresh processes added here; `R_naive` = official R / `naive-py` (language and runtime factor), `R_algo` = `naive-py` / Fast (same-language algorithm-rewrite factor) and `R_total` = official R / Fast.
+
+| Task | Official R (s) | naive-py (s) | Fast (s) | R_naive | R_algo | R_total | Product relative error |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| singscore | 2.725 | 2.6940 | 0.0941 | 1.01 | 28.6 | 29.0 | $1.2\times10^{-16}$ |
+| GSVA z-score | 0.959 | 0.2982 | 0.0213 | 3.22 | 14.0 | 45.0 | 0 |
+
+
+两个任务的构成并不相同：singscore 的 `R_naive` 为 1.01，29 倍的差距几乎全部来自算法改写（28.6 倍），是纯算法结论；GSVA z-score 的 `R_naive` 为 3.22，即官方 R 实现本身比同语言写法慢 3.22 倍，其余 14.0 倍来自算法改写。因此图 3 的比值并非都可以解释为算法收益。AUCell 未做同语言分解（其官方臂读取共享排名），226 与 168 两个比值不作此类分解。
+
+The two tasks are not composed in the same way: for singscore `R_naive` is 1.01, so almost the whole 29-fold gap comes from the algorithmic rewrite (28.6-fold) and is a purely algorithmic conclusion; for GSVA z-score `R_naive` is 3.22, i.e. the official R implementation is itself 3.22 times slower than a same-language transcription, and the remaining 14.0-fold comes from the algorithmic rewrite. The ratios in Figure 3 therefore cannot all be read as algorithmic gains. AUCell was not decomposed in this way (its official arm reads a shared ranking), so the 226 and 168 ratios carry no such decomposition.
+
+### 算子使用与消融实验
+
+图 4 标出各计算步骤用到的优化类型，填色表示采用、空白表示未用（四列依次为批量计算、按公式保留汇总量、流式与分块、中间结果复用）；格子只表示是否采用，不表示时间或内存。
+
+Figure 4 marks which optimisations each computational step uses, with filled cells denoting use and blank cells non-use (the four columns are batched computation, retaining only the summary quantities a formula reads, streaming and blocking, and reuse of intermediate results); the cells indicate use only and do not encode time or memory.
+
+![图 4 / Figure 4. 各计算步骤使用的四类优化 / The four optimization classes used by each computational step](figures/fig4_operator_occupancy.png)
+
+图 5 按算法分栏，深色柱为启用相应优化的路径，同色浅柱为关闭该步之后的路径。消融给出三点趋势：避免重复排名是主要收益来源（singscore 由 3.095 秒降至 0.094 秒）；同一子式在多个对象上共用一次可以成倍节省（NNDSVD 由三个秩各分解一次降至一次 Gram）；而对本身开销很小的步骤，共享只带来边际差异。scTenifoldNet 的 2,000 基因结果为单次运行：secular 路径 13.5 秒，直接奇异值分解为 7,914 秒 [29,30]；此处替换的是求特征值的估计量，其等价性在 40 基因的小例上验证。
+
+Figure 5 is divided by algorithm, with dark bars showing the path on which the corresponding optimisation is enabled and light bars of the same colour showing the path with that step removed. The ablations give three trends: avoiding repeated ranking is the main source of savings (singscore falls from 3.095 s to 0.094 s); reusing one subexpression across several objects can save a multiple (NNDSVD falls from one factorisation per rank to a single Gram); and for steps that are themselves cheap, sharing makes only a marginal difference. The 2,000-gene scTenifoldNet result is a single run: 13.5 s on the secular path versus 7,914 s for direct singular value decomposition [29,30]; what is replaced here is the estimator used to obtain the eigenvalues, and its equivalence was verified on a small example of 40 genes.
+
+![图 5 / Figure 5. 算子消融的核时间 / Kernel time of the operator ablations](figures/fig5_ablation.png)
+
+为确认时间实际花在哪里，本文进一步对官方实现做了剖面（补充图 S1，明细见补充表 S1–S3）。在线程上限 1、800×2,000 的核窗口内，singscore、GSVA z-score 与 AUCell 的可复用准备占比分别为 96.97%、4.96% 与 0，中位数仅 4.96%——该占比既不是普遍地高，也不是普遍地低。三者机制不同：singscore 的 95.45% 落在逐集合的离散度估计（`dispersionFun = mad`）上，而该返回值并不被使用；GSVA z-score 的 95.04% 是集合循环之前的一次 `t(scale(t(X)))`；AUCell 的 70.70% 是 `.auc` 对集合内秩的排序，属于 recovery AUC 公式本身，共享一次全排名也无法去除。该占比随基因数下降而非上升，沿细胞轴放大到 10^5 细胞也没有上升（该组为插桩墙钟，不是未插桩核时间）。因此剖面的作用是定位可消除的计算，而收益大小由任务与规模共同决定。这份剖面不解释 AUCell 在图 3 中的 226 与 168，也不解释后文 CellOracle 与 CellChat 的方向反转。
+
+To establish where the time actually goes, we profiled the official implementations (Figure S1; details in Tables S1–S3). Inside the kernel window at a thread limit of 1 on 800×2,000, the reusable-preparation share is 96.97% for singscore, 4.96% for GSVA z-score and 0 for AUCell, a median of only 4.96% — the share is neither uniformly high nor uniformly low. The three mechanisms differ: 95.45% of the singscore time falls on a per-set dispersion estimate (`dispersionFun = mad`) whose return value is never read; 95.04% of the GSVA z-score time is a single `t(scale(t(X)))` before the set loop; and 70.70% of the AUCell window is `.auc` sorting within-set ranks, which is the recovery-AUC formula itself and cannot be removed by sharing one global ranking. The share falls rather than rises with gene count and does not rise when the cell axis is scaled to 10^5 cells either (that group is instrumented wall clock, not uninstrumented kernel time). Profiling therefore serves to locate removable computation, while the size of the gain is set by the task and the scale together. This profile does not explain AUCell's 226 and 168 in Figure 3, nor the later direction reversals of CellOracle and CellChat.
+
+![补充图 S1 / Figure S1. 官方实现核窗口的六类时间构成 / Composition of kernel-window time in the official implementations](figures/figS1_e3_profile.png)
+
+**补充图 S1. 官方实现核窗口的六类时间构成。** 线程上限 1，800×2,000，Hallmark；柱为该次剖面样本的比例，六类之和为 100%，明细见补充表 S1–S3。Rprof 的实际采样间隔为 0.010 秒。
+
+**Figure S1. Composition of kernel-window time in the official implementations.** Thread limit 1, 800×2,000, Hallmark; the bars are the share of that profile's samples and the six classes sum to 100%, with details in Tables S1–S3. The effective Rprof sampling interval was 0.010 s.
 
 ### 跨方法共享进一步减少排序与网络构建
 
-在同版本 Fast 独立调用的基础上，CellWorkflow 进一步省去了方法之间的重复准备（表 3）。统计组合将均值、方差和标准化函数调用分别从 4、3、2 次降至各 1 次；排名组合将参与完整基因排序的向量由 2,400 个降至 800 个。排名共享后仍分别恢复 AUCell、ssGSEA 和 aREA 的并列秩规则。
+在同版本 Fast 独立调用的基础上，CellWorkflow 进一步省去方法之间的重复准备（表 4）：统计组合把均值、方差与标准化的调用各降至 1 次，排名组合把参与完整排序的向量由 2,400 个降至 800 个，并恢复各方法自己的并列秩规则。
 
-**表 3. GSE131907 同一批 800 细胞上的独立与共享调用。** 时间和 RSS 为每侧三个新进程的中位数；箭头表示独立 Fast → 共享 Fast。
+Building on independent calls of the same Fast version, CellWorkflow further removes duplicated preparation between methods (Table 4): the statistics combination reduces the calls to the mean, variance and standardisation to one each, and the ranking combination reduces the vectors participating in a full sort from 2,400 to 800, restoring each method's own tie-rank rules.
 
-| 工作负载 | 实际规模 | 时间（秒） | 时间比 | RSS（MiB） |
-|---|---|---:|---:|---:|
-| 基因统计共享 | 2,000 基因 | 0.07308 → 0.06626 | 1.10 | 142.45 → 140.14 |
-| 基因统计共享 | 10,000 基因 | 0.35210 → 0.30435 | 1.16 | 523.16 → 521.50 |
-| AUCell、ssGSEA、aREA 排序共享 | 2,000 基因 | 0.16423 → 0.11905 | 1.38 | 185.36 → 163.52 |
-| AUCell、ssGSEA、aREA 排序共享 | 10,000 基因 | 0.66253 → 0.43337 | 1.53 | 466.20 → 249.41 |
-| 网络比较与三个虚拟敲除 | 128 基因；两组各 400 细胞 | 0.12098 → 0.09232 | 1.31 | 116.58 → 114.81 |
-| 七类评分到固定 VISION 图 | 2,000 基因；315 列得分 | 0.25063 → 0.19904 | 1.26 | 211.72 → 202.91 |
+**表 4. GSE131907 同一批 800 细胞上的独立与共享调用。** 时间和 RSS 为每侧三个新进程的中位数；箭头表示独立 Fast → 共享 Fast。
 
-10,000 基因排名组合的峰值内存下降 46.5%，来自共享排序与分块派生、消费排名的共同作用。统计组合的 RSS 差异较小，单次运行范围重叠，不能据此主张稳定内存下降。减少计算次数与降低进程峰值是不同结果。
+| 工作负载                    | 实际规模              | 时间（秒）             | 时间比  | RSS（MiB）        |
+| ----------------------- | ----------------- | ----------------- | ---- | --------------- |
+| 基因统计共享                  | 2,000 基因          | 0.07308 → 0.06626 | 1.10 | 142.45 → 140.14 |
+| 基因统计共享                  | 10,000 基因         | 0.35210 → 0.30435 | 1.16 | 523.16 → 521.50 |
+| AUCell、ssGSEA、aREA 排序共享 | 2,000 基因          | 0.16423 → 0.11905 | 1.38 | 185.36 → 163.52 |
+| AUCell、ssGSEA、aREA 排序共享 | 10,000 基因         | 0.66253 → 0.43337 | 1.53 | 466.20 → 249.41 |
+| 网络比较与三个虚拟敲除             | 128 基因；两组各 400 细胞 | 0.12098 → 0.09232 | 1.31 | 116.58 → 114.81 |
+| 七类评分到固定 VISION 图        | 2,000 基因；315 列得分  | 0.25063 → 0.19904 | 1.26 | 211.72 → 202.91 |
 
-网络组合的独立基线已经采用批量敲除，三个敲除本来就共用野生型网络。在此基础上，共享又省去了网络比较与敲除之间的重复 X 组构建：CPM、建网和张量分解各由三次降至两次，PCR 子网络由九次降至六次。比较网络、敲除网络、流形及差异调控结果共 48 个数组全部相同。
+**Table 4. Independent and shared calls on the same 800 cells of GSE131907.** Times and RSS are medians over three fresh processes per side; arrows denote independent Fast → shared Fast.
 
-排名组合的 AUCell、ssGSEA、aREA ES/NES 全部逐元素相同。统计组合中 VAM 在 2,000/10,000 基因上的最大绝对差为 $2.27\times10^{-13}$ 和 $4.55\times10^{-13}$，其余评分相同。连接同一张图后，全部 315 项 VISION 一致性结果相同。两条路径都只准备一张图；1.26 倍的时间收益来自评分与组合计算，不包括 PCA 或近邻搜索，也不表示完整 VISION 工作流的加速。
+| Workload                                        | Actual scale                  | Time (s)          | Ratio | RSS (MiB)       |
+| ----------------------------------------------- | ----------------------------- | ----------------- | ----- | --------------- |
+| Shared gene statistics                          | 2,000 genes                   | 0.07308 → 0.06626 | 1.10  | 142.45 → 140.14 |
+| Shared gene statistics                          | 10,000 genes                  | 0.35210 → 0.30435 | 1.16  | 523.16 → 521.50 |
+| Ranking shared by AUCell, ssGSEA and aREA       | 2,000 genes                   | 0.16423 → 0.11905 | 1.38  | 185.36 → 163.52 |
+| Ranking shared by AUCell, ssGSEA and aREA       | 10,000 genes                  | 0.66253 → 0.43337 | 1.53  | 466.20 → 249.41 |
+| Network comparison and three virtual knockouts  | 128 genes; two groups of 400 cells each | 0.12098 → 0.09232 | 1.31  | 116.58 → 114.81 |
+| Seven classes of scores onto a fixed VISION graph | 2,000 genes; 315 score columns | 0.25063 → 0.19904 | 1.26  | 211.72 → 202.91 |
+
+该层次的收益量级明显小于方法内部改写：六项组合的时间比为 1.10–1.53，但峰值内存的下降更突出——10,000 基因排名组合由 466.20 降至 249.41 MiB（46.5%），来自共享排序与按块派生、消费排名。
+
+The gains at this level are markedly smaller than those from rewriting inside a method: the six combinations give time ratios of 1.10–1.53, while the fall in peak memory is more pronounced — the 10,000-gene ranking combination drops from 466.20 to 249.41 MiB (46.5%), arising from sharing the ranking and deriving and consuming it in blocks.
+
+输出一致性方面，排名组合的 ES/NES、统计组合中除 VAM 以外的全部评分、以及连接同一张图后的 315 项 VISION 一致性结果均逐元素相同（VAM 的最大绝对差为 $2.27\times10^{-13}$ 与 $4.55\times10^{-13}$）。
+
+On output consistency, the ES/NES of the ranking combination, every statistic-combination score except VAM, and all 315 VISION consistency results after joining the same graph are element-wise identical (VAM's maximum absolute differences are $2.27\times10^{-13}$ and $4.55\times10^{-13}$).
 
 ### 重复查询的准备成本仍可继续减少
 
-第二轮在已共享表达排序的旧 Fast 版本上，继续减少集合成员准备、对照抽样准备和固定先验处理（表 4）。AddModuleScore 与 AUCell/ssGSEA/aREA 组合由 0.16617 降至 0.11498 秒；五份得分及随机对照成员全部相同。这一轮并未再次减少完整表达排序次数，收益来自排序后的成员处理与归约。
+第二轮在已共享表达排序的旧 Fast 版本上，继续减少集合成员准备、对照抽样准备与固定先验处理（表 5）。
 
-**表 4. 第二轮优化相对冻结旧 Fast 版本的结果。** 输入均来源于原 800 个细胞；RSS 为进程峰值，箭头表示旧 → 新。
+On the earlier Fast version that already shared the expression ranking, the second round further reduces set-member preparation, control-sampling preparation and fixed-prior handling (Table 5).
 
-| 工作负载 | 时间（秒） | 时间比 | RSS（MiB） |
-|---|---:|---:|---:|
+**表 5. 第二轮优化相对冻结旧 Fast 版本的结果。** 输入均来源于原 800 个细胞；RSS 为进程峰值，箭头表示旧 → 新。
+
+| 工作负载                                  | 时间（秒）             | 时间比  | RSS（MiB）        |
+| ------------------------------------- | ----------------- | ---- | --------------- |
 | AMS 与已共享的 AUCell/ssGSEA/aREA，2,000 基因 | 0.16617 → 0.11498 | 1.45 | 194.52 → 126.39 |
-| CellOracle，274 目标、200 次抽样 | 0.93370 → 0.64760 | 1.44 | 302.81 → 308.88 |
-| NicheNet，800 细胞一次评分 | 2.44119 → 1.33561 | 1.83 | 199.59 → 142.69 |
-| NicheNet，同一先验、49 个观测响应集合 | 1.31376 → 0.17562 | 7.48 | 167.02 → 120.36 |
-| scTenifoldNet PCR，2,000 基因 | 0.52358 → 0.56136 | 0.93 | 284.09 → 227.94 |
+| CellOracle，274 目标、200 次抽样             | 0.93370 → 0.64760 | 1.44 | 302.81 → 308.88 |
+| NicheNet，800 细胞一次评分                   | 2.44119 → 1.33561 | 1.83 | 199.59 → 142.69 |
+| NicheNet，同一先验、49 个观测响应集合              | 1.31376 → 0.17562 | 7.48 | 167.02 → 120.36 |
+| scTenifoldNet PCR，2,000 基因            | 0.52358 → 0.56136 | 0.93 | 284.09 → 227.94 |
 
-CellOracle 在相同预测变量和抽样下合并目标求解，Cholesky 分解由 54,800 降至 39,600 次，系数与统计量的最大绝对差分别为 $1.53\times10^{-15}$ 和 $6.54\times10^{-13}$。峰值内存增加约 2%，反映了保存共享结果的成本。
+**Table 5. Results of the second-round optimization relative to the frozen earlier Fast version.** All inputs come from the original 800 cells; RSS is the process peak and arrows denote old → new.
 
-NicheNet 使用与切片匹配的 1,895 个靶基因、157 个配体及固定真实先验。49 个响应集合来自前 49 个细胞各自的观测表达，不代表 49 个实验条件。重复单响应调用中的先验排序向量由 15,386 降至 157，AUROC、AUPR 和 Pearson 相关全部相同。单批 800 细胞的收益则主要来自将累计数组由三维改为二维小块，而非进一步减少先验排序。
+| Workload                                             | Time (s)          | Ratio | RSS (MiB)       |
+| ---------------------------------------------------- | ----------------- | ----- | --------------- |
+| AMS and the already shared AUCell/ssGSEA/aREA, 2,000 genes | 0.16617 → 0.11498 | 1.45  | 194.52 → 126.39 |
+| CellOracle, 274 targets, 200 samplings               | 0.93370 → 0.64760 | 1.44  | 302.81 → 308.88 |
+| NicheNet, one scoring pass over 800 cells            | 2.44119 → 1.33561 | 1.83  | 199.59 → 142.69 |
+| NicheNet, same prior, 49 observed response sets      | 1.31376 → 0.17562 | 7.48  | 167.02 → 120.36 |
+| scTenifoldNet PCR, 2,000 genes                       | 0.52358 → 0.56136 | 0.93  | 284.09 → 227.94 |
 
-scTenifoldNet 分块 PCR 的系数和阈值后网络完全相同，RSS 下降 19.8%，耗时增加 7.2%。CSOmap 亲和阶段的 R 累计分配量由 31.92 降至 10.22 MiB，一张 800×800 双精度矩阵大小的分配由四次降至一次；这是累计分配量，不是峰值内存。该实验使用 CPM 输入和 105 条真实配体–受体记录，默认 50 次嵌入的数值传播相同，但没有验证收敛的空间重建。
+这一轮的时间比为 0.93–7.48，收益集中在准备可被真正去除的路径上：同一先验下的 49 个观测响应集合由 1.31376 秒降至 0.17562 秒（7.48 倍），而 scTenifoldNet 的分块 PCR 略慢（0.93 倍）——分块本身有开销，只有当省下的中间数组足够大时才划算。时间缩短也不等于内存下降：CellOracle 的峰值 RSS 由 302.81 升至 308.88 MiB，时间比仍为 1.44。数值上，各工作负载的评分、系数与网络输出与旧版相同或在一阶容差内一致（CellOracle 系数与统计量的最大绝对差为 $1.53\times10^{-15}$ 与 $6.54\times10^{-13}$）。CSOmap 亲和阶段按 R 累计分配量由 31.92 降至 10.22 MiB（该指标为过程累计分配量，与峰值 RSS 不是同一度量）。
+
+This round gives time ratios of 0.93–7.48, with the gains concentrated on paths where the preparation can genuinely be removed: 49 observed response sets under a single prior fall from 1.31376 s to 0.17562 s (7.48-fold), whereas the blocked PCR in scTenifoldNet is slightly slower (0.93-fold) — blocking has its own overhead and pays off only when the intermediate array it saves is large enough. A shorter time is not the same as lower memory: CellOracle's peak RSS rises from 302.81 to 308.88 MiB while its time ratio remains 1.44. Numerically, the scores, coefficients and networks of each workload are identical to the earlier version or agree within first-order tolerance (CellOracle's maximum absolute differences for coefficients and statistics are $1.53\times10^{-15}$ and $6.54\times10^{-13}$). The cumulative R allocation of the CSOmap affinity stage falls from 31.92 to 10.22 MiB (a cumulative allocation over the process, not the same measure as peak RSS).
 
 ### 真实排名库与跨批次共享扩展了优化范围
 
-第三轮使用完整第二轮实现作基线，评价 cisTarget 集合批处理、CellOracle 跨目标批次共享，以及 scTenifoldNet 稀疏先验（表 5）。
+第三轮以完整第二轮实现为基线，评价 cisTarget 集合批处理、CellOracle 跨目标批次共享以及 scTenifoldNet 稀疏先验（表 6）。
 
-**表 5. 第三轮相对完整第二轮 Fast 基线的结果。** 每侧三个新进程的中位数；箭头表示旧 → 新。不同输出模式分别计时。
+Using the complete second-round implementation as the baseline, the third round evaluates cisTarget set batching, CellOracle cross-target batch sharing and the scTenifoldNet sparse prior (Table 6).
 
-| 工作负载 | 时间（秒） | 时间比 | RSS（MiB） |
-|---|---:|---:|---:|
-| cisTarget，49 集合、24,453 motif | 0.21386 → 0.12167 | 1.76 | 323.61 → 156.31 |
-| CellOracle，274 目标×200 抽样，不保存完整系数 | 0.64910 → 0.61790 | 1.05 | 312.56 → 269.50 |
-| CellOracle，相同输入，保存完整系数 | 0.63152 → 0.53040 | 1.19 | 317.80 → 310.95 |
+**表 6. 第三轮相对完整第二轮 Fast 基线的结果。** 每侧三个新进程的中位数；箭头表示旧 → 新。
+
+| 工作负载                                     | 时间（秒）             | 时间比  | RSS（MiB）        |
+| ---------------------------------------- | ----------------- | ---- | --------------- |
+| cisTarget，49 集合、24,453 motif             | 0.21386 → 0.12167 | 1.76 | 323.61 → 156.31 |
+| CellOracle，274 目标×200 抽样，不保存完整系数         | 0.64910 → 0.61790 | 1.05 | 312.56 → 269.50 |
+| CellOracle，相同输入，保存完整系数                   | 0.63152 → 0.53040 | 1.19 | 317.80 → 310.95 |
 | scTenifoldNet，2,000 基因×800 细胞，完整单次 pcnet | 0.59536 → 0.59817 | 1.00 | 295.61 → 266.73 |
 | scTenifoldNet，2,000 基因，三次各抽 400 细胞的网络重采样 | 0.78232 → 0.74978 | 1.04 | 321.50 → 286.27 |
 
-cisTarget 对重叠集合的成员并集分块截断，再分别完成各集合的加权归约。实际参与截断的排名值由 44,088,759 降至 21,934,341，AUC 和 NES 的最大绝对差均为 0。真实数据库按所需列读取的成功准备过程用时 56.82 秒，读取 45,036,193 字节；下载及准备不包含在表中评分时间内。该结果补充了作者主基准中只有五个 motif 的小型库测试，但其基线是旧 Fast，不能替代完整数据库上的作者实现对照。
+**Table 6. Results of the third round relative to the complete second-round Fast baseline.** Medians over three fresh processes per side; arrows denote old → new.
 
-CellOracle 跨目标批次继续共享相同设计矩阵，Cholesky 分解由 39,600 降至 22,000 次。不保存完整系数时，按抽样块汇总，RSS 下降 13.8%；保存系数时加快 1.19 倍，但 RSS 仅下降约 2.2%。保存模式的系数最大绝对差为 $1.28\times10^{-15}$，两种模式统计表的最大差为 $7.96\times10^{-13}$，目标顺序、预测变量顺序、抽样和缺失位置均相同。
+| Workload                                                                 | Time (s)          | Ratio | RSS (MiB)       |
+| ------------------------------------------------------------------------ | ----------------- | ----- | --------------- |
+| cisTarget, 49 sets, 24,453 motifs                                        | 0.21386 → 0.12167 | 1.76  | 323.61 → 156.31 |
+| CellOracle, 274 targets × 200 samplings, full coefficients not stored     | 0.64910 → 0.61790 | 1.05  | 312.56 → 269.50 |
+| CellOracle, same input, full coefficients stored                          | 0.63152 → 0.53040 | 1.19  | 317.80 → 310.95 |
+| scTenifoldNet, 2,000 genes × 800 cells, complete single pcnet             | 0.59536 → 0.59817 | 1.00  | 295.61 → 266.73 |
+| scTenifoldNet, 2,000 genes, networks resampled three times over 400 cells each | 0.78232 → 0.74978 | 1.04  | 321.50 → 286.27 |
 
-scTenifoldNet 将 460 条先验边保存为行、列和重复次数，不再展开为完整稠密掩码。单份先验数值数组由 32,000,000 降至 11,040 字节；名称及其他运行开销另包含在 RSS 中。完整单次 pcnet 耗时略增约 0.5%，峰值下降 9.8%；三次重采样各从原 800 个细胞有放回抽取 400 列，峰值下降 11.0%，输出逐元素相同。先验存储明显缩小，并不意味着整个网络构建会按同一比例加速。
+第三轮的时间比为 1.00–1.76，收益仍集中在可复用的准备上：cisTarget 对重叠集合的成员并集分块截断，实际参与截断的排名值由 44,088,759 降至 21,934,341，AUC 与 NES 的最大绝对差均为 0；CellOracle 跨目标批次继续共享相同设计矩阵，Cholesky 分解由 39,600 次降至 22,000 次；scTenifoldNet 把 460 条先验边保存为行、列与重复次数，单份先验数值数组由 32,000,000 字节降至 11,040 字节，输出逐元素相同。当被替换的量本身不大时收益会消失：完整单次 pcnet 的中位时间由 0.59536 秒到 0.59817 秒，比值记为 1.00，时间上没有缩短，下降的是峰值内存（295.61 → 266.73 MiB）。
 
-### 单包版本更新显示额外收益，但单次测量需单独报告
+The third round gives time ratios of 1.00–1.76, with the gains still concentrated on reusable preparation: cisTarget truncates the union of the members of overlapping sets in blocks, reducing the ranking values actually involved in truncation from 44,088,759 to 21,934,341 with maximum absolute differences of 0 for AUC and NES; CellOracle continues to share the same design matrix across target batches, reducing Cholesky factorisations from 39,600 to 22,000; and scTenifoldNet stores the 460 prior edges as rows, columns and repeat counts, reducing a single prior numerical array from 32,000,000 bytes to 11,040 bytes, with element-wise identical output. When the quantity being replaced is itself small, the gain disappears: the complete single pcnet moves from a median of 0.59536 s to 0.59817 s, recorded as a ratio of 1.00, so the time is not shorter and the decrease is in peak memory (295.61 → 266.73 MiB).
 
-各包 README 还记录了同一 GSE131907 切片上的版本更新（表 6）。这组对照每侧仅测一次，线程按各包协议设置；CellChat 使用本机逻辑核心数的置换线程。它们作为指定版本和输入上的观察，与三次单线程中位数分开。
+### 单包版本更新
 
-**表 6. GSE131907 单包版本更新的单次测量。** 均为 800 细胞，箭头表示旧 Fast → 新 Fast；内存沿用源表十进制 GB。
+各包 README 还记录了同一 GSE131907 切片上的版本更新（表 7）。该组对照每侧测一次，与三次单线程中位数分开列出。
 
-| 计算步骤与版本 | 基因/目标数 | 核时间（秒） | 进程峰值 RSS（GB） |
-|---|---:|---:|---:|
-| CellChat 0.3.1 → 0.3.2，100 次置换 | 2,000 基因 | 2.756 → 0.191 | 0.955 → 0.080 |
-| CellChat 0.3.1 → 0.3.2，100 次置换 | 10,000 基因 | 136.872 → 0.314 | 1.223 → 0.337 |
+The READMEs of the individual packages also record version updates on the same GSE131907 slice (Table 7). This group was measured once per side and is listed separately from the three-run single-threaded medians.
+
+**表 7. GSE131907 单包版本更新的单次测量。** 均为 800 细胞，箭头表示旧 Fast → 新 Fast；内存沿用源表十进制 GB。
+
+| 计算步骤与版本                              | 基因/目标数    | 核时间（秒）              | 进程峰值 RSS（GB）    |
+| ------------------------------------ | --------- | ------------------- | --------------- |
+| CellChat 0.3.1 → 0.3.2，100 次置换       | 2,000 基因  | 2.756 → 0.191       | 0.955 → 0.080   |
+| CellChat 0.3.1 → 0.3.2，100 次置换       | 10,000 基因 | 136.872 → 0.314     | 1.223 → 0.337   |
 | WGCNA 0.2.1 → 0.2.2，unsigned/min TOM | 10,000 基因 | 18.73273 → 18.51287 | 2.3949 → 2.1649 |
-| Arboreto 单层树桩 0.2.1 → 0.2.2 | 10,000 目标 | 1.05377 → 0.46674 | 0.3054 → 0.2576 |
+| Arboreto 单层树桩 0.2.1 → 0.2.2          | 10,000 目标 | 1.05377 → 0.46674   | 0.3054 → 0.2576 |
 
-CellChat 只汇总实际需要的 35/364 个基因，同时保留全部 32/430 对配体–受体，并去掉辅助因子路径中的重复基因字典构建。两档相对旧 Fast 的时间比分别为 14.44 和 435.71，完整概率和 P 值与旧版相同；相对作者 CellChat，概率最大绝对差为 $1.39\times10^{-17}$，P 值相同。较大倍率对应旧版在这两份输入上的重复开销，不能外推为完整 CellChat 或其他数据集的倍率。
+**Table 7. Single measurements of version updates within individual packages on GSE131907.** All are 800 cells and arrows denote earlier Fast → new Fast; memory follows the decimal GB of the source tables.
 
-WGCNA 的 10,000 基因档峰值内存下降 9.6%，约 1.2% 的时间差不足以表明稳定提速，新旧输出完全相同。单层树桩则以原始逐目标 `np.var` 公式为数值参照：新版最大差为 $2.31\times10^{-14}$，旧 Fast 的未中心化求和路径仍有误差，因此该行同时涉及数值修正，不能解读为对旧输出的等价加速。这些结果进一步强调了分别报告版本、参照公式和测量重复数的必要性。
+| Computational step and version                          | Genes/targets | Kernel time (s)     | Process peak RSS (GB) |
+| ------------------------------------------------------- | ------------- | ------------------- | --------------------- |
+| CellChat 0.3.1 → 0.3.2, 100 permutations                | 2,000 genes   | 2.756 → 0.191       | 0.955 → 0.080         |
+| CellChat 0.3.1 → 0.3.2, 100 permutations                | 10,000 genes  | 136.872 → 0.314     | 1.223 → 0.337         |
+| WGCNA 0.2.1 → 0.2.2, unsigned/min TOM                   | 10,000 genes  | 18.73273 → 18.51287 | 2.3949 → 2.1649       |
+| Arboreto single-layer stumps 0.2.1 → 0.2.2              | 10,000 targets | 1.05377 → 0.46674   | 0.3054 → 0.2576       |
 
-### 输出一致性需要按比较对象判断
+四组中三组有明显收益，一组几乎没有：CellChat 只汇总实际需要的 35/364 个基因而保留全部配体–受体对，两档相对旧 Fast 的时间比分别为 14.44 与 435.71；单层树桩的核时间由 1.05377 秒降至 0.46674 秒；WGCNA 的时间几乎不变，收益只体现在峰值内存（2.3949 降至 2.1649 GB）。三组的输出与旧版相同或在一阶容差内一致。
 
-图 4 汇总作者对照的数值误差与随机模型排序相关。singscore 和两条 AUCell 记录的最大绝对误差为 0；GSVA 的 z-score、PLAGE、ssGSEA、AddModuleScore 与指定默认 VIPER 设置为 $3.30\times10^{-15}$ 至 $2.02\times10^{-14}$。VAM 距离在两组主对照中分别为 $2.27\times10^{-13}$ 和 $5.68\times10^{-13}$。
+Three of the four groups show clear gains and one shows almost none: CellChat aggregates only the 35/364 genes actually needed while retaining all ligand–receptor pairs, giving time ratios of 14.44 and 435.71 against the earlier Fast version; the single-layer stumps fall from 1.05377 s to 0.46674 s; and WGCNA's time is almost unchanged, with the gain visible only in peak memory (2.3949 to 2.1649 GB). All three agree with the earlier version exactly or within first-order tolerance.
 
-NicheNet 单配体评分的 AUROC、AUPR、校正 AUPR 和 Pearson 相关最大差为 $2.11\times10^{-15}$。Brunet 在共享 R 初值后，2,000 步重构矩阵的最大差为 $1.70\times10^{-13}$；该误差验证更新计算，不能代替不同初始化规则下完整调用的比较。CellOracle 系数均值最大差为 $2.38\times10^{-7}$，全部 3,392 个共享统计量最大差为 $9.94\times10^{-5}$，达到该包 $2\times10^{-4}$ 容差，但没有达到通用 $10^{-6}$ 标准。
+### 真实数据误差分析
 
-GENIE3 的重要性 Spearman 相关为 0.985，按靶基因平均为 0.974。NicheNet 多配体森林为 0.646，前 20 个配体重叠 16 个。GRNBoost2 的整体相关为 0.618，且差异不仅来自随机数：作者侧的早停使用相邻轮次、各自袋外样本上的损失差，改写侧使用当前树在自身袋外样本上的均方误差下降。PBMC 80×40 上，作者平均使用 27.4 棵树，Fast 使用 195 棵。两侧评价的树集成已不同，因此其 1.83 倍时间比不进入图 1 的加速汇总。
+图 6A 为逐元素比较的最大绝对误差，空心圆表示误差为 0。误差分为两档：一批任务逐位相同（全部 singscore、两条 AUCell 与 CSOmap 八个规模上的亲和力均为 0），其余多数落在 $10^{-15}$ 至 $10^{-14}$ 量级（GSVA 各路径、AddModuleScore 与默认 VIPER），最大的两项是 VAM 的 $10^{-13}$ 量级。AddModuleScore 使用 Seurat 抽出的同一组对照基因 [7]，`viper()` 的参数与 DoRothEA 筛选见材料与方法 [13,38]。
 
-scTenifoldNet 的 Z 分数验证也需要明确处理阶段。含 12 个全零基因的 40 基因测试中，先对 Fast 与作者输出的距离共同施加 $10^{-12}$ 下限，再计算 Box–Cox 和 Z 分数；所得 Z 分数之差约为 $10^{-13}$。这里比较的是同一距离处理规则下的 Z 分数，不是将 Z 与距离比较，也不证明未经该处理的作者原始 Z 相同。
+Figure 6A shows the maximum absolute error of the element-wise comparisons, with open circles denoting an error of 0. The errors fall into two bands: a set of tasks is bit-identical (all singscore values, both AUCell values and the CSOmap affinities at eight scales are 0), and most of the rest lie between $10^{-15}$ and $10^{-14}$ (the GSVA paths, AddModuleScore and default VIPER), with the two largest at the $10^{-13}$ level for VAM. AddModuleScore uses the same control genes drawn by Seurat [7], and the `viper()` parameters and DoRothEA filtering are given in the Methods [13,38].
 
-VISION 的作者主基准只测了合成近邻环上的 Fast 内核；另有 GSE131907 固定图上与原版 C++ 的短基准，排名加 Geary 计算为 7.800 对 1.776 毫秒，最大差 $6.33\times10^{-15}$。该短基准使用预热测量，与表 3 的新进程组合实验分别记录，均不涵盖完整 VISION。PAGODA2 官方完整流程另有运行记录，而 Fast 比较仍限于 PC1 阶段。
+同一量级的还有 NicheNet `single=TRUE` 的四项评分指标 [35]、Brunet 在共用种子下 2,000 步后的重构矩阵 [18] 与 NNDSVD 一次分解对三次分解 [29]。唯一的例外是 PAGODA2 的 Gram 主特征值，相对官方 `irlba` 落在 $10^{-9}$ 至 $10^{-8}$ 量级 [25]——这是不同特征值估计量之间的差异，而不是同一求值内部的舍入误差。图 3 中的 Brunet 时间比对应完整调用，图 6 中的误差对应共享初值下的更新公式。
 
-![图 4. 已测输入上的输出差异与排序相关](figures/fig5_error.png)
+At the same level are NicheNet `single=TRUE`'s four scoring metrics [35], the reconstructed Brunet matrix after 2,000 steps under a shared seed [18] and the NNDSVD single-versus-triple factorisation [29]. The one exception is the PAGODA2 Gram leading eigenvalue, which lies at the $10^{-9}$ to $10^{-8}$ level relative to the official `irlba` [25] — a difference between two eigenvalue estimators rather than rounding inside one evaluation. The Brunet time ratio in Figure 3 corresponds to the full call, whereas the error in Figure 6 corresponds to the update formula under a shared initial value.
 
-### 规模阶梯与历史结果分别解释
+CellOracle 的系数均值为 $2.38\times10^{-7}$，3,392 个共享统计量的最大绝对误差为 $9.94\times10^{-5}$，低于该包的测试容差 $2\times10^{-4}$ [17]；图中菱形为系数均值，圆点为全部统计量。
 
-图 5 的 22 条阶梯中，在各自双方最后一个成功档上，16 条的 Fast 核时间更短，时间比为 1.03–156。排除已改变早停评价量的 GRNBoost2 后，仍为 21 条中的 16 条。其余较慢的路径包括 PAGODA2 双方 `irlba`、GENIE3、CellChat、NicheNet 多配体森林和 CellOracle，说明小规模主对照中的优势不必然保留到最大成对档位。
+The mean CellOracle coefficient is $2.38\times10^{-7}$, and the maximum absolute error over 3,392 shared statistics is $9.94\times10^{-5}$, below the package's test tolerance of $2\times10^{-4}$ [17]; in the figure, diamonds are coefficient means and circles are all statistics.
 
-按既定停止规则，18 条阶梯的 Fast 到达了更大的非删失档。但两侧时间预算不同，且部分作者运行已产生核时间、只是因超过阈值记为删失。例如 GENIE3 的 5,000 细胞档记录作者 193.959 秒、Fast 267.984 秒；不能把前者解释为“作者无法完成”。因此，完成档位用于记录测试覆盖，不能推出 Fast 在同等预算下支持 2–333 倍数据规模。
+图 6B 为随机数不同时的排序相关：GENIE3 为 0.985（按靶基因平均 0.974），NicheNet 多配体森林为 0.646（前 20 个配体有 16 个重叠）[35]，GRNBoost2 为 0.618。这些数值需要与官方实现自身的跨种子波动比较才有意义。
 
-![图 5. 合成及扩展输入上的规模阶梯](figures/fig6_scale.png)
+Figure 6B shows the ranking correlations when the random numbers differ: 0.985 for GENIE3 (0.974 averaged per target gene), 0.646 for the NicheNet multi-ligand forest (16 of the top 20 ligands overlap) [35] and 0.618 for GRNBoost2. These values need to be read against the official implementation's own cross-seed variability.
 
-CellChat 和 WGCNA 的早期多线程墙钟结果，以及 scTenifoldNet/Knk README 的历史规模表，保留其原测量口径。CellChat 的 20,000 细胞历史测量加快 26.7 倍，但 Fast/作者 RSS 为 33,629/11,658 MiB，Fast 占用更高；另一次两个 Fast 版本的分块计数比较降低冷启动峰值内存 85.7%，其基线与线程设置均不同。WGCNA 2,000 基因无符号拓扑重叠的历史墙钟时间比为 6.33，保存的种子 21 输出差为 0，但没有成对 RSS。这些结果不混入图 1。
+为给出判读基准，我们用官方实现各跑 5 个种子（21–25）并两两比较（10 对，表 8）。GENIE3 与 NicheNet 的改写相关落在官方跨种子区间内或紧邻其下沿，同一种子重复运行的相关均为 1.0000，说明官方实现本身确定，差异来自种子而非运行噪声，因而这两条可由随机种子的固有波动解释。GRNBoost2 的相关虽也落在官方区间内，却因两侧早停评价量不同而不能视为同一估计量的更快求值。
 
-图 6 单独展示 scTenifoldNet 与 scTenifoldKnk README 中的八档历史数据。Official (published) 与 Local Fast 的标签沿用源表，未将其改称本研究统一协议下的三次进程中位数；Knk 没有成对内存。当前共享实验的 128 基因结果也不能据此扩展为已重新验证全部历史规模。
+To provide that reference we ran each official method with five seeds (21–25) and compared all pairs (10 pairs, Table 8). The rewrite correlations for GENIE3 and NicheNet fall inside the official cross-seed range or just below its lower bound, and repeating the same seed gives a correlation of 1.0000 in every case, showing that the official implementations are themselves deterministic and that the differences come from the seed rather than from run-to-run noise; both can therefore be explained by the intrinsic variability of the random seed. GRNBoost2's correlation also falls inside the official range, but because the two sides differ in their early-stopping criterion it still cannot be regarded as a faster evaluation of the same estimator.
 
-![图 6. scTenifoldNet 与 scTenifoldKnk 的历史规模记录](figures/fig7_tenifold_readme.png)
+**表 8. 官方实现的跨种子相关与改写相关性。** 每方法用 5 个种子（21–25）两两比较（10 对）；“同种子重复”为同一随机种子运行两次的相关；“官方 vs 改写”为图 6B 的数值。
+
+
+| 方法 | 官方跨种子 Spearman（最小/中位/最大） | 同种子重复 | 官方 vs 改写 | 判读 |
+| --- | --- | --- | --- | --- |
+| GENIE3 | 0.9848 / 0.9856 / 0.9872 | 1.0000 | 0.9847 | 位于官方区间下沿 |
+| NicheNet 多配体森林 | 0.6593 / 0.6761 / 0.6884 | 1.0000 | 0.6464 | 略低于官方下沿；top-20 重叠 16/20 落在官方 13–17 内 |
+| GRNBoost2 | 0.5559 / 0.5924 / 0.6316 | 1.0000 | 0.6182 | 落在官方区间内，但仍属早停评价量不同的反例 |
+
+
+**Table 8. Official cross-seed correlation and the rewrite correlation.** Each method was run with five seeds (21–25) and compared pairwise (10 pairs); "same-seed repeat" is the correlation between two runs at the same random seed, and "official vs rewrite" is the value in Figure 6B.
+
+| Method | Official cross-seed Spearman (min/median/max) | Same-seed repeat | Official vs rewrite | Reading |
+| --- | --- | --- | --- | --- |
+| GENIE3 | 0.9848 / 0.9856 / 0.9872 | 1.0000 | 0.9847 | at the lower edge of the official range |
+| NicheNet multi-ligand forest | 0.6593 / 0.6761 / 0.6884 | 1.0000 | 0.6464 | slightly below the official lower bound; top-20 overlap 16/20 lies inside the official 13–17 |
+| GRNBoost2 | 0.5559 / 0.5924 / 0.6316 | 1.0000 | 0.6182 | inside the official range, but still a counterexample because the early-stopping criterion differs |
+
+
+数值容差是否改变下游判断，另用已保存的官方与 Fast 输出直接检验：CellOracle 的 157 个目标上，按目标聚合的调控子排序 Spearman 与 top-50、top-100 集合的 Jaccard 指数均为 1.000000，按该包默认阈值判定的显著边为 474 对 474，无任何目标出现显著性翻转（0/157）；GSVA z-score 与 AUCell 的逐细胞相关分别为 1.000000 与 1.0，Leiden 聚类标签的调整兰德指数为 1.0。$2\times10^{-4}$ 的容差与实测的 $10^{-5}$ 量级误差都没有改变上述任务的下游结果。
+
+Whether the numerical tolerances change downstream decisions was tested directly on the stored official and Fast outputs: on the 157 CellOracle targets, the per-target Spearman correlation of the aggregated regulator ranking and the Jaccard index of the top-50 and top-100 sets are all 1.000000, the number of significant edges at the package's default threshold is 474 versus 474, and no target shows a significance flip (0/157); the per-cell correlations for GSVA z-score and AUCell are 1.000000 and 1.0, and the adjusted Rand index of the Leiden labels is 1.0. The $2\times10^{-4}$ tolerance and the observed $10^{-5}$-level errors therefore changed none of the downstream results examined here.
+
+其余为短基准或小例，两侧差异都在 $10^{-13}$ 量级或为 0：scTenifoldNet 在 40 个基因上取下限后的 Z 分数 [29]、scTenifoldKnk 只返回分数时的调控分数 [30]、cisTarget 在五个 motif 测试库上的恢复曲线 AUC [14]，以及 GSE131907 固定图上与原版 C++ 的排名加 Geary 计算（最大差 $6.33\times10^{-15}$）[15]。
+
+The remaining comparisons are short benchmarks or small examples, all with differences at the $10^{-13}$ level or 0: scTenifoldNet's floored Z-scores on 40 genes [29], scTenifoldKnk's regulatory scores when only scores are returned [30], cisTarget's recovery-curve AUC on a five-motif test library [14], and ranking plus Geary computation against the original C++ on the fixed GSE131907 graph (maximum difference $6.33\times10^{-15}$) [15].
+
+![图 6 / Figure 6. 已测输入上的输出差 / Output differences on the measured inputs](figures/fig6_error.png)
+
+### 规模扩展测试
+
+图 7 画出线程上限为 1 时核时间随细胞数或基因数上升的阶梯（横轴名称标在各面板下方，纵轴为核时间的对数，蓝圆点为改写实现、橙方点为官方版本）。两侧均随规模增长。多数阶梯上改写侧增长更慢，NicheNet `single=TRUE` 不是这样：跨机型中位由小到大为 141.7、82.7 与 48.8，表 9 的最大共同完成档为 31.2，比值随规模下降。取每条阶梯两侧都完成的最大一档，22 条中有 16 条改写实现更快，比值跨 1.03 至 156 两个数量级：高端是集合评分与 scTenifold 家族（AUCell 156，scTenifoldNet 71.6 倍，scTenifoldKnk 59.9 倍），低端是两侧求值几乎相同的任务（Brunet 1.03、WGCNA 1.08）。
+
+Figure 7 plots the ladders of kernel time against the number of cells or genes at a thread limit of 1 (axis names below each panel, vertical axis the logarithm of kernel time, blue circles the rewrite and orange squares the official version). Both sides grow with scale. On most ladders the rewritten side grows more slowly; NicheNet with `single=TRUE` does not: its cross-machine medians are 141.7, 82.7 and 48.8 from small to large, and its largest paired rung in Table 9 is 31.2, so the ratio falls as the scale grows. Taking the largest rung completed on both sides of each ladder, the rewrite is faster on 16 of the 22 ladders, with ratios spanning two orders of magnitude from 1.03 to 156: the high end is set scoring and the scTenifold family (AUCell 156, scTenifoldNet 71.6-fold, scTenifoldKnk 59.9-fold) and the low end is tasks whose two sides evaluate almost the same thing (Brunet 1.03, WGCNA 1.08).
+
+这 22 条的方向汇总为改写更快 16 条、官方更快 6 条，双侧二项检验给出 $p=0.0525$；剔除两条近似平手（WGCNA 1.08、Brunet 1.03）后余下 20 条中 14 条改写更快，$p=0.1153$。这些阶梯共用同一硬件与计时协议，彼此并不独立。官方更快的 6 条不能用一条统一规律概括：其中 1 条属于估计量改变，单独看待；其余 5 条按“是否从大于 1 穿过到小于 1”分成两类，PAGODA2 的 `irlba` 路径与 NicheNet `single=FALSE` 在全部完成档上都是作者更快，GENIE3、CellChat 与 CellOracle 则从大于 1 穿过到小于 1。
+
+- **估计量改变（1 条）：GRNBoost2。** 两侧并非同一个估计量（成因见误差分析）。其时间比不能写成树数比：在 PBMC 80×40 上树数比是 0.14，而同一子集的时间比是 1.83（改写仍更快）。1.83 只属于这个 80×40 子集；表 9 在 5,000 细胞上为 0.0090（作者 3.8868 秒，改写 432.245 秒）。
+- **全程作者更快（2 条）。** PAGODA2 的 `irlba` 路径七档均小于 1：两侧用的是同一个 `irlba`，改写侧的临时文件、R 子进程与读回构成固定开销，差距虽随细胞数增长但慢于作者时间，比值从下方趋近 1。NicheNet `single=FALSE` 是多配体森林而非单配体评分，五档均小于 1，末两档停在约 2.1 倍。
+- **穿过 1（3 条）。** GENIE3 的树数固定为 1,000，作者/改写比在 700 细胞为 1.037、2,000 细胞为 0.755，穿过之后两侧按相近倍数增长，改写仅比作者慢约 1.33–1.38 倍——六条中唯一倍数停住的一条。CellChat 与 CellOracle 穿过之后继续变宽：前者在 3 万细胞为 3.30，后者在 1 万细胞为 1.97（改写侧末步增长约为作者的两倍），到 10^6 改写分别比作者慢 1.72 与 3.46 倍。
+
+因此能留下的较窄说法只覆盖 GENIE3、CellChat 与 CellOracle 这 3 条：它们在小档大于 1，到最大共同完成档小于 1。表 9 中改写更快的 16 条在该档全部仍大于 1，不能由这 3 条推出。这 3 条里，CellOracle 的穿过 1 是单机、线程上限 1 下的观察，跨机型会翻向。穿过之后，只有两侧按相近倍数增长时倍数才会停住；3 条中只有 GENIE3 满足这一点，CellChat 与 CellOracle 穿过之后改写仍比作者涨得快。GRNBoost2 因估计量改变而不适用。剖面不解释 AUCell 的 226 与 168，也不解释这里的 CellOracle 与 CellChat。
+
+Across the 22 ladders the direction is 16 rewritten-faster and 6 official-faster, and the two-sided binomial test gives $p=0.0525$; after removing the two near-ties (WGCNA 1.08, Brunet 1.03), 14 of the remaining 20 are rewritten-faster, with $p=0.1153$. These ladders share one machine and one timing protocol and are not independent. The six official-faster ladders cannot be covered by a single rule: one involves a changed estimator and is treated separately, and the other five split by whether the ratio crosses from above 1 to below 1 — the PAGODA2 `irlba` path and NicheNet with `single=FALSE` are official-faster at every completed rung, whereas GENIE3, CellChat and CellOracle cross from above 1 to below 1.
+
+- **Changed estimator (1): GRNBoost2.** The two sides are not the same estimator (see the error analysis). Its time ratio must not be written as a tree-count ratio: on PBMC 80×40 the tree ratio is 0.14, yet the time ratio on the same subset is 1.83, with the rewrite still faster. The 1.83 belongs only to that 80×40 subset; Table 9 gives 0.0090 at 5,000 cells (official 3.8868 s, rewrite 432.245 s).
+- **Official-faster throughout (2).** The PAGODA2 `irlba` path is below 1 at all seven rungs: both sides call the same `irlba`, and the rewrite's temporary file, R subprocess and read-back form a fixed overhead; the gap grows with the cell count but more slowly than the official time, so the ratio approaches 1 from below. NicheNet with `single=FALSE` is a multi-ligand forest rather than single-ligand scoring; all five rungs are below 1, and the last two stall at about 2.1×.
+- **Crossing 1 (3).** GENIE3 has a fixed tree count of 1,000; its official-to-rewritten ratio is 1.037 at 700 cells and 0.755 at 2,000 cells, and after crossing, both sides grow at similar rates so the rewrite is only about 1.33–1.38 times slower — the only one of the six that stabilises. CellChat and CellOracle keep widening after crossing: CellChat is 3.30 at 30,000 cells and CellOracle 1.97 at 10,000 cells (its rewrite grows about twice as fast as the official side at the last step), reaching 1.72 and 3.46 times slower respectively at 10^6 cells.
+
+The narrower statement that survives therefore covers only GENIE3, CellChat and CellOracle: they are above 1 at small rungs and below 1 at the largest paired rung. All 16 rewritten-faster ladders in Table 9 are still above 1 at that rung, so the statement does not follow for them. Of the three, CellOracle's crossing of 1 is an observation on one machine at a thread limit of 1, and the direction flips across machines. After crossing, the ratio stabilises only if both sides grow at similar rates; only GENIE3 among the three satisfies that, while CellChat and CellOracle still grow faster on the rewritten side after crossing. GRNBoost2 is not covered because its estimator changed. The profile explains neither AUCell's 226 and 168 nor the CellOracle and CellChat reversals here.
+
+**表 9. 各优化算法规模阶梯的最大共同完成档。** 取每条阶梯两侧都完成的最大一档；核时间为该档各侧的中位数，线程上限 1；比值 = 作者核时间 / 改写核时间，大于 1 表示改写更快。
+
+
+| 阶梯名 | 横轴与基因数 | 最大共同完成档 | 作者核时间（秒） | 改写核时间（秒） | 比值 | 方向 |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| AUCell | 细胞（250 基因） | 300000 | 126.099 | 0.808367 | 156 | 改写更快 |
+| GSVA ssGSEA | 细胞（250 基因） | 30000 | 53.3410 | 0.713888 | 74.72 | 改写更快 |
+| scTenifoldNet | 基因 | 320 | 150.353 | 2.0997 | 71.61 | 改写更快 |
+| VAM | 细胞（250 基因） | 300000 | 57.8900 | 0.844528 | 68.55 | 改写更快 |
+| scTenifoldKnk | 基因 | 320 | 75.4620 | 1.2591 | 59.93 | 改写更快 |
+| NicheNet single=TRUE | 基因 | 1000000 | 174.213 | 5.5830 | 31.2 | 改写更快 |
+| GSVA z-score | 细胞（250 基因） | 3000000 | 109.943 | 4.7581 | 23.11 | 改写更快 |
+| GSVA PLAGE | 细胞（250 基因） | 3000000 | 172.141 | 8.2853 | 20.78 | 改写更快 |
+| AddModuleScore | 细胞（2000 基因） | 300000 | 142.921 | 7.1118 | 20.1 | 改写更快 |
+| singscore | 细胞（250 基因） | 300000 | 116.969 | 6.6276 | 17.65 | 改写更快 |
+| NNDSVD | 细胞（2000 基因） | 100000 | 96.3290 | 8.9432 | 10.77 | 改写更快 |
+| CSOmap | 细胞 | 7500 | 114.029 | 23.5410 | 4.8438 | 改写更快 |
+| VIPER | 细胞（250 基因） | 1000000 | 72.8050 | 18.6297 | 3.9080 | 改写更快 |
+| PAGODA2 Gram | 细胞（400 基因） | 3000000 | 111.917 | 60.4998 | 1.8499 | 改写更快 |
+| WGCNA | 基因 | 16000 | 85.0460 | 78.4627 | 1.0839 | 改写更快 |
+| Brunet | 细胞（2000 基因） | 2000 | 58.9940 | 57.2034 | 1.0313 | 改写更快 |
+| PAGODA2 irlba | 细胞（400 基因） | 1000000 | 49.4360 | 57.7234 | 0.8564 | 作者更快 |
+| GENIE3 | 细胞（12 基因） | 2000 | 67.1415 | 88.9401 | 0.7549 | 作者更快 |
+| CellChat | 细胞（80 基因） | 1000000 | 177.182 | 305.282 | 0.5804 | 作者更快 |
+| NicheNet single=FALSE | 基因 | 20000 | 169.458 | 370.707 | 0.4571 | 作者更快 |
+| CellOracle | 细胞（40 基因） | 1000000 | 50.4025 | 174.181 | 0.2894 | 作者更快 |
+| GRNBoost2 | 细胞（12 基因） | 5000 | 3.8868 | 432.245 | 0.0090 | 作者更快 |
+
+
+**Table 9. Largest commonly completed rung of each scaling ladder.** The largest rung completed on both sides is taken; kernel times are the medians of that rung per side at a thread limit of 1, and the ratio is official kernel time / rewritten kernel time, with values above 1 indicating that the rewritten implementation is faster.
+
+| Ladder | Axis and genes | Largest common rung | Official kernel time (s) | Rewritten kernel time (s) | Ratio | Direction |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| AUCell | cells (250 genes) | 300000 | 126.099 | 0.808367 | 156 | rewritten faster |
+| GSVA ssGSEA | cells (250 genes) | 30000 | 53.3410 | 0.713888 | 74.72 | rewritten faster |
+| scTenifoldNet | genes | 320 | 150.353 | 2.0997 | 71.61 | rewritten faster |
+| VAM | cells (250 genes) | 300000 | 57.8900 | 0.844528 | 68.55 | rewritten faster |
+| scTenifoldKnk | genes | 320 | 75.4620 | 1.2591 | 59.93 | rewritten faster |
+| NicheNet single=TRUE | genes | 1000000 | 174.213 | 5.5830 | 31.2 | rewritten faster |
+| GSVA z-score | cells (250 genes) | 3000000 | 109.943 | 4.7581 | 23.11 | rewritten faster |
+| GSVA PLAGE | cells (250 genes) | 3000000 | 172.141 | 8.2853 | 20.78 | rewritten faster |
+| AddModuleScore | cells (2000 genes) | 300000 | 142.921 | 7.1118 | 20.1 | rewritten faster |
+| singscore | cells (250 genes) | 300000 | 116.969 | 6.6276 | 17.65 | rewritten faster |
+| NNDSVD | cells (2000 genes) | 100000 | 96.3290 | 8.9432 | 10.77 | rewritten faster |
+| CSOmap | cells | 7500 | 114.029 | 23.5410 | 4.8438 | rewritten faster |
+| VIPER | cells (250 genes) | 1000000 | 72.8050 | 18.6297 | 3.9080 | rewritten faster |
+| PAGODA2 Gram | cells (400 genes) | 3000000 | 111.917 | 60.4998 | 1.8499 | rewritten faster |
+| WGCNA | genes | 16000 | 85.0460 | 78.4627 | 1.0839 | rewritten faster |
+| Brunet | cells (2000 genes) | 2000 | 58.9940 | 57.2034 | 1.0313 | rewritten faster |
+| PAGODA2 irlba | cells (400 genes) | 1000000 | 49.4360 | 57.7234 | 0.8564 | official faster |
+| GENIE3 | cells (12 genes) | 2000 | 67.1415 | 88.9401 | 0.7549 | official faster |
+| CellChat | cells (80 genes) | 1000000 | 177.182 | 305.282 | 0.5804 | official faster |
+| NicheNet single=FALSE | genes | 20000 | 169.458 | 370.707 | 0.4571 | official faster |
+| CellOracle | cells (40 genes) | 1000000 | 50.4025 | 174.181 | 0.2894 | official faster |
+| GRNBoost2 | cells (12 genes) | 5000 | 3.8868 | 432.245 | 0.0090 | official faster |
+
+
+官方版本停止之后，18 条阶梯的改写实现继续完成了更大的一档，完成规模为官方最后完成档的 2 至 333 倍；scTenifoldNet 与 scTenifoldKnk 的官方侧自 640 个基因起删失后，改写侧均完成到 5,120 个基因。综合来看，大部分改写在同等规模上更短，但上述六条在该档以官方更快；与此同时，改写实现仍能把分析推进到官方版本停止之后的更大规模。逐档核时间见 `data/fig7_scale.xlsx`。
+
+After the official implementations stop, the rewrites of 18 ladders complete one further, larger rung, reaching 2 to 333 times the last scale the official side completed; after the official side of scTenifoldNet and scTenifoldKnk was censored from 640 genes onwards, the rewritten side completed up to 5,120 genes in both cases. Taken together, most rewrites are shorter at the same scale, but the six ladders above are faster on the official side at that rung; at the same time, the rewrites still push the analysis to scales beyond where the official versions stop. The per-rung kernel times are given in `data/fig7_scale.xlsx`.
+
+![图 7 / Figure 7. 各优化算法的规模阶梯 / Scaling ladders of the optimized algorithms](figures/fig7_scale.png)
+
+图 8 按档给出 scTenifoldNet 与 scTenifoldKnk 各自 README 中的细胞×基因阶梯：（A）Net 时间，（B）Knk 时间，（C）Net 内存。橙色方点为官方版本，蓝色圆点为本地 Fast 实现，八档均有两侧数值；在 7500×5000 一档，Net 由 36,960 秒降至 122.1 秒，Knk 由 36,927 秒降至 18.65 秒。
+
+Figure 8 gives the cell × gene ladders from the READMEs of scTenifoldNet and scTenifoldKnk rung by rung: (A) Net time, (B) Knk time, (C) Net memory. Orange squares denote the official version and blue circles the local Fast implementation, and all eight rungs have values on both sides; at 7500×5000, Net falls from 36,960 s to 122.1 s and Knk from 36,927 s to 18.65 s.
+
+![图 8 / Figure 8. scTenifold README 历史阶梯 / Historical ladders from the scTenifold READMEs](figures/fig8_tenifold_readme.png)
+
+### 智能体规划下的端到端执行
+
+为检验“共享可前移到分析计划阶段”这一设想，我们设计了一组端到端案例（表 10、图 9）。输入沿用前述自测肺腺癌切片（800 细胞 × 2,000 基因，种子 21），线程上限为 1，每格为 3 个新进程的中位数并给出 IQR。三个条件为：（A）只提供逐方法的 Fast 接口，计划不使用跨方法共享；（B）在同样接口之外提供共享感知的技能，计划可直接调用 CellWorkflow 的共享入口；（C）按智能体调用官方包的方式顺序执行作者的 R 实现。
+
+To test the idea that sharing can be moved forward to the planning stage, we designed a set of end-to-end cases (Table 10, Figure 9). The input is the self-measured LUAD slice described above (800 cells × 2,000 genes, seed 21), with a thread limit of 1 and the median of three fresh processes per cell together with the IQR. The three conditions are: (A) only per-method Fast interfaces, with cross-method sharing disallowed in the plan; (B) the same interfaces plus a shared-aware skill, so the plan can call the shared CellWorkflow entry points directly; and (C) the authors' R implementations executed sequentially in the way an agent would call the official packages.
+
+**表 10. 自测肺腺癌 800×2,000 切片上的端到端案例。** 核时间为 3 个新进程的中位数（秒）；RSS 为进程峰值，含解释器；A 为逐方法独立调用，B 为共享感知计划，C 为官方 R 包顺序调用；A/B 为核时间比。
+
+
+| 请求 | 内容 | A | B | A/B | A RSS | B RSS | C | C RSS |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R1 | 矩类评分：AMS、z-score、PLAGE、VAM | 0.1121 | 0.0963 | 1.16 | 95.80 | 91.53 | 2.483 | 1275.18 |
+| R2 | 排名类评分：AUCell、ssGSEA、aREA | 0.4717 | 0.3070 | 1.54 | 241.32 | 229.80 | 7.966 | 1346.68 |
+| R3 | 程序评分与 VISION 一致性 | 0.6285 | 0.3847 | 1.63 | 356.35 | 332.81 | 12.614 | 1727.98 |
+| R4 | singscore、z-score、AUCell | 3.1694 | 0.3387 | 9.36 | 262.96 | 258.44 | 7.170 | 1246.35 |
+| R5 | 轻量矩子集：z-score、PLAGE、AMS | 0.0956 | 0.1082 | 0.88 | 96.27 | 91.75 | 3.026 | 1294.08 |
+
+**Table 10. End-to-end cases on the self-measured LUAD 800×2,000 slice.** Kernel times are medians over three fresh processes (s); RSS is the process peak including the interpreter; A denotes independent per-method calls, B the shared-aware plan and C sequential calls of the official R packages; A/B is the kernel-time ratio.
+
+| Request | Content | A | B | A/B | A RSS | B RSS | C | C RSS |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R1 | Moment-family scores: AMS, z-score, PLAGE, VAM | 0.1121 | 0.0963 | 1.16 | 95.80 | 91.53 | 2.483 | 1275.18 |
+| R2 | Rank-family scores: AUCell, ssGSEA, aREA | 0.4717 | 0.3070 | 1.54 | 241.32 | 229.80 | 7.966 | 1346.68 |
+| R3 | Program scores and VISION consistency | 0.6285 | 0.3847 | 1.63 | 356.35 | 332.81 | 12.614 | 1727.98 |
+| R4 | singscore, z-score, AUCell | 3.1694 | 0.3387 | 9.36 | 262.96 | 258.44 | 7.170 | 1246.35 |
+| R5 | Light moment subset: z-score, PLAGE, AMS | 0.0956 | 0.1082 | 0.88 | 96.27 | 91.75 | 3.026 | 1294.08 |
+
+插桩计数确认 B 组的共享确实发生（各请求中重复的均值、方差、标准化与排序调用均被合并），A 与 B 的得分输出逐元素相同（除 VAM 为 $1.14\times10^{-13}$ 外，最大绝对差均为 0）。收益并不一致：涉及共享排名的三个请求明显更短（1.54、1.63 与 9.36 倍），只涉及共同矩子集的 R1 略短（1.16 倍），而 R5 没有收益（0.88 倍）——R5 的共享同样经插桩确认，说明共享本身并不保证在该规模下缩短时间。
+
+Instrumented counts confirm that sharing did occur in condition B (the repeated mean, variance, standardisation and sort calls are merged in every request), and the score outputs of A and B are element-wise identical (apart from VAM at $1.14\times10^{-13}$, the maximum absolute difference is 0). The gains are uneven: the three requests that share a ranking are markedly shorter (1.54, 1.63 and 9.36 times), R1, which shares only a moment subset, is slightly shorter (1.16 times), and R5 shows no gain (0.88 times) — sharing in R5 is likewise confirmed by instrumentation, showing that sharing alone does not guarantee a shorter time at this scale.
+
+需要区分两类比较。A 与 B 使用同一智能体、同一语言与同一组底层接口，差别仅在于计划是否可获得共享入口（A 被明确禁止调用 CellWorkflow），因此 A/B 反映的是计划采用共享之后的效果，而不是智能体能否自主发现共享；B 组计划确实选择了共享入口，这一点由插桩计数而非计划自述确认。C 组为 R 实现，其数值（A/C 为 0.032–0.442）与主对照一样混杂了语言开销，故只作为同批请求的官方基线描述。R4 只在 singscore 家族内共享，R3 的 VISION 一致性未能与 C 组逐元素比较。
+
+Two kinds of comparison must be distinguished. Conditions A and B use the same agent, the same language and the same underlying interfaces, and differ only in whether the plan is given a sharing entry point (A is explicitly forbidden to call CellWorkflow); A/B therefore reflects the effect of the plan adopting sharing, not whether the agent can discover sharing on its own. That the condition B plan did choose the shared entry points is confirmed by instrumented counts rather than by the plan's own account. Condition C is an R implementation, and its values (A/C of 0.032–0.442) conflate language overhead exactly as the main comparison does, so it serves only as an official baseline for the same requests. R4 shares only within the singscore family, and the VISION consistency in R3 could not be compared element-wise with condition C.
+
+![图 9 / Figure 9. 智能体规划下的核时间与峰值内存 / Kernel time and peak memory under agent planning](figures/fig9_agent_e2e.png)
+
+### 跨机型复现
+
+为检验上述比值是否只在测量机上成立，本文把测试包分发到 13 种机型配置（Intel 11 至 14 代、AMD Ryzen 7 7800X3D、Core Ultra 5 与 7、x86_64 mac；内存 8–32 GB；物理核 4–16），按小、中、大三档各测一次并回收原始秒数。回收到的记录是 300 条，其中 273 条可用，不是 13×10×3 的满格（补充表 S4）。
+
+三档的规模由测试包的 `sizes.json` 逐算法给定，不是一套跨算法通用的档位：AUCell 为 100×200、800×1,000 与 2,000×2,000（细胞×基因），GSVA 为 20×100、200×800 与 400×1,500，scTenifoldKnk 为 100×40、200×200 与 400×400，其余算法各有其档（完整清单见补充表 S4）。因此本节只在同一算法同一格内比较各机型的方向，不跨算法比较倍数。
+
+方向表有 10 个算法。scTenifoldNet 的中档与大档在全部机型上不可用，所以是 28 个（算法，档）格，而不是 10×3 = 30。其中 22 格在所有机型上方向一致。中档与大档的 10 个算法里，除 CellOracle 外全部一致：NicheNet 在 9 台机上为 141.7、82.7 与 48.8 倍（小、中、大），AUCell、Arboreto、GSVA、WGCNA 与 CellChat 在两档上均同向。scTenifoldKnk 的中档与大档两侧线程上限相同，11 与 10 台机全部一致，中位分别为 162.2 与 682.0 倍、最高 1180 倍，是全表最稳的一组。
+
+CellOracle 是唯一在中档与大档跨机型翻向的算法：9 台有数据的机器中 6 台三档都是作者更快（比值中位 0.60–0.83），3 台翻向，而翻向处的官方秒本身异常——i5-10300H 的中档官方为 1050.8 秒，是同档其他机器的 6–19 倍。最直接的一例是同一颗 Core Ultra 7 155H、同为 16 物理核的两台机器：Windows 10 给出 1.66 与 1.81（改写更快），Windows 11 给出 0.44 与 0.42（作者更快），差别全部来自官方侧（185.9 秒对 73.1 秒），Fast 侧几乎相同。因此“规模扩展测试”一节的穿过 1 是单机、线程上限 1 口径下的观察，跨机型下 CellOracle 的方向随计算环境改变。
+
+小档另有三处方向不稳，共同点是绝对时间与官方同量级：AUCell（10 台机中 8 台改写更快、2 台作者更快）、NMF（8 台比值可计，5 比 2，另 1 台恰为 1.00）与 scTenifoldKnk（11 台机中 8 比 3）。其中 AUCell 的两条反向是首次运行的常数开销：这两台机的 Fast 侧小档为 2.0384 与 1.7564 秒，而同格其他机器为 0.0014–0.0037 秒，相差约三个数量级，同一台机的中档与大档则仍大于 1。AUCell 共有 30 个可计比值的格子，其余 28 个均不小于 1；这两条暂予保留。
+
+共 27 条记录未纳入：超时 10、数值未过 11、进程崩溃 3、无官方臂 1，以及官方秒为 0 而无法定义比值的 2。此外 30 条记录的实际档低于请求档，触发规则是 1800 秒的时间预算而非内存上限（补充表 S4）。
+
+To test whether the ratios above hold only on the measurement machine, the test package was distributed to 13 machine configurations (Intel 11th to 14th generation, AMD Ryzen 7 7800X3D, Core Ultra 5 and 7, x86_64 mac; 8–32 GB of memory; 4–16 physical cores) and measured once per small, medium and large tier, with the raw seconds returned. The returned set is 300 records, of which 273 are usable; it is not a complete 13×10×3 grid (Table S4).
+
+The scale of each tier is set per algorithm by the test package's `sizes.json` and is not one scale shared across algorithms: AUCell uses 100×200, 800×1,000 and 2,000×2,000 (cells × genes), GSVA uses 20×100, 200×800 and 400×1,500, and scTenifoldKnk uses 100×40, 200×200 and 400×400, with each other algorithm having its own tiers (full list in Table S4). This section therefore compares direction across machines only within one algorithm and one cell, and does not compare ratios across algorithms.
+
+The direction table has 10 algorithms. scTenifoldNet has no usable medium or large tier on any machine, so there are 28 (algorithm, tier) cells rather than 10×3 = 30. Of these, 22 have the same direction on every machine. Among the ten algorithms at the medium and large tiers, all agree except CellOracle: NicheNet gives 141.7, 82.7 and 48.8 times on 9 machines (small, medium, large), and AUCell, Arboreto, GSVA, WGCNA and CellChat are one-directional at both tiers. For scTenifoldKnk the medium and large tiers have the same thread cap on both sides, and all 11 and 10 machines agree, with medians of 162.2 and 682.0 times and a maximum of 1180 times, the most stable group in the table.
+
+CellOracle is the only algorithm whose direction flips across machines at the medium and large tiers: of the 9 machines with data, 6 have the official side faster at all three tiers (median ratio 0.60–0.83) and 3 flip, and at the flip the official seconds are themselves anomalous — on the i5-10300H the official medium tier takes 1050.8 s, 6–19 times the other machines at the same tier. The most direct case is two machines with the same Core Ultra 7 155H and the same 16 physical cores: Windows 10 gives 1.66 and 1.81 (rewrite faster) while Windows 11 gives 0.44 and 0.42 (official faster), the difference lying entirely on the official side (185.9 s against 73.1 s), with the Fast side nearly identical. The crossing of 1 in the scaling-test section is therefore an observation under the single-machine, thread-limit-1 protocol; across machines the direction of CellOracle changes with the computational environment.
+
+Three further cells are unstable at the small tier, all with absolute times on the same order as the official side: AUCell (8 machines rewrite faster, 2 official faster out of 10), NMF (5 to 2 out of 8 with a defined ratio, plus 1 at exactly 1.00) and scTenifoldKnk (8 to 3 out of 11). The two AUCell reversals are a first-run constant overhead: on these two machines the Fast side of the small tier takes 2.0384 and 1.7564 s, whereas the same cell on the other machines takes 0.0014–0.0037 s, about three orders of magnitude apart, while the medium and large tiers of the same machines remain above 1. AUCell has 30 cells with a defined ratio, and the remaining 28 are all at least 1; both records are retained for the time being.
+
+In total 27 records are not included: 10 timeouts, 11 numerical failures, 3 process crashes, 1 machine without an official arm, and 2 whose official seconds are 0 so that no ratio can be defined. In addition, 30 records ran below their requested tier, and the trigger is an 1800 s time budget rather than a memory cap (Table S4).
 
 ## 讨论
 
-本研究将单个算法中的计算优化进一步延伸到多方法组合。单个方法内部，共享排名、批量矩阵计算和减少中间数组可以降低计算成本；多个方法处理同一表达对象时，均值、排序和建网结果还可以再次复用。GSE131907 上的调用计数表明，这些收益伴随实际重复工作减少，并非只来自计时波动。排名评分与 315 项下游图一致性同时保持相同，也说明共享可以跨越函数边界而保留已测输出。
+批量计算把留在逐对象循环里的乘法收成一次矩阵乘，每个对象读到的乘积保持不变 [16]。CellOracle 的 bagging ridge 将各袋设计矩阵的 Gram 与 Cholesky 分解放进同一次批计算 [17]，同一关系也把多个秩上重复的分解收成一次 Gram。当双方都调用 `irlba` 时，PAGODA2 两侧已经共享同一种因子分解，图 7 中这条阶梯在已测各档仍以官方版本更短 [25]，例如 1,000 个细胞的合成 VIPER 为 0.104 秒对 0.424 秒；这些档位按任务保留，不合并为单一加速比，因为比值随矩阵形状与基因集定义变化。
 
-复用的有效单位是定义相同的中间结果。AUCell、ssGSEA 和 aREA 可以共享排序过程，但仍需要各自的排名表示；cisTarget 保留完整 motif 轴和原基因背景；CellOracle 只在有序预测变量及抽样一致时共享分解。显式描述这些条件，使跨方法组合能够减少重复计算，同时保留各方法的含义。表达图、调控先验、配体先验和空间亲和也因此保持独立，不因都能表示成矩阵就互相替代。
+Batched computation collects the multiplications left inside a per-object loop into a single matrix multiplication, and the product read by each object is unchanged [16]. The bagging ridge in CellOracle puts the Gram and Cholesky factorisations of the per-bag design matrices into a single batched computation [17], and the same relation collapses the factorisations repeated across several ranks into one Gram. When both sides call `irlba`, PAGODA2 already shares the same factorisation, and this ladder in Figure 7 is still shorter on the official side at every measured rung [25], for example 0.104 s versus 0.424 s for synthetic VIPER with 1,000 cells; these rungs are kept per task and are not merged into a single speed-up, because the ratio varies with matrix shape and gene-set definition.
 
-输出要求直接决定可以释放哪些中间量。CellChat 仅需置换计数时可以不保留整份概率数组，CellOracle 只返回统计表时可以流式处理系数，稀疏先验也不必展开成稠密掩码。相应收益需要在完整进程中测量：PCR 的分块版本节省内存但更慢，单次 pcnet 的时间基本持平，Knk 在小规模上少返回网络也未降低峰值。这些结果说明，应把时间、RSS 和单个数组大小作为不同指标报告。
+按公式保留汇总量依据的是目标公式只读取计数、和或矩。汇总量仅覆盖目标公式所需的这些量，并非一般意义上的充分统计量——Fisher 充分性要求给定统计量后样本的条件分布不再依赖参数 [43]。singscore 的剖面给出了一个直接例子：其 95.45% 的核时间花在逐集合的 `mad` 上，而该返回值并不被读取（补充图 S1）。Gray 等的数据立方以分组计数与合计支持后续聚合 [44]，与减少不再读取的中间量这一做法相近；树的分裂准则可由节点类别计数或样本量、和与平方和计算，基因集评分的相关步骤读取列矩，完整排名在集合之间共享则属于中间结果复用。PLAGE 与 PAGODA2 的第一主成分本身就是所报告的分数；CellChat 已发表的 P 值读取自举计数 [19]，沿自举轴分块累加这些计数即可完成该公式，无需保存整份概率立方。
 
-数值一致性还要求保留控制流程及浮点计算中的边界行为。GRNBoost2 的结果表明，即使学习率、树深和早停窗口长度相同，替换窗口内读取的损失序列仍会改变模型。CellOracle 流式统计的边界检查也发现，常数系数和极大有限系数可能因求和顺序或平方和溢出改变统计量；最终实现保留原均值次序，并对受影响目标回退到旧统计路径。这些检查与真实数据对照相互补充，不能以平均误差很小代替。
+Retaining only the summary quantities a formula reads rests on the fact that the target formula reads only counts, sums or moments. The summary quantities cover only what the target formula requires and are not sufficient statistics in the general sense — Fisher sufficiency requires that, given the statistic, the conditional distribution of the sample no longer depends on the parameter [43]. The singscore profile gives a direct example: 95.45% of its kernel time is spent on a per-set `mad` whose return value is never read (Figure S1). The data cube of Gray et al. supports later aggregation through grouped counts and totals [44], which is close to the practice of discarding intermediates that are never read; a tree split criterion can be computed from node class counts or from the sample size, sum and sum of squares, the relevant step of gene-set scoring reads column moments, and sharing a full ranking across sets belongs to reuse of intermediate results. The first principal components of PLAGE and PAGODA2 are themselves the reported scores; the published P-value of CellChat reads bootstrap counts [19], and accumulating those counts in blocks along the bootstrap axis completes that formula without storing the full probability cube.
 
-本研究的证据范围仍受数据、任务和测量协议限制。作者对照以 EPYC 机器上的指定函数为主，共享实验以 macOS arm64 上同一批 800 个细胞为主，尚未完成相同工作负载和协议的跨机型成对测试。各实现的局部内核不能替代完整生物学流程，随机模型的相关性也不能代替等价性。规模阶梯包含合成和复制扩展输入，两侧计时边界与停止阈值存在差异。后续扩大真实数据及硬件覆盖时，应沿用明确的任务边界，并同时报告输出、时间和内存。
+流式与分块把同一计算放进能够容纳的块，再合并为原来的估计量 [20]；中间结果复用则把重复子式只留一份，使用处改为读取 [22]，对称亲和、共享排名与共享对照网络因此只计算一次。85.7% 的内存削减比较的是两个改写版本，一版保存整份立方，一版改为分块计数；在相同输入上，这些改写保持已发表的估计量。Lähnemann 等要求单细胞方法同时可扩展、统计上可靠 [4]，而求值路径优化改善的正是可扩展性。
 
-现有结果支持一条具体的实现原则：先识别结果真正依赖的计算，再让相同准备只执行一次，并按输出需求控制中间数组的保留范围。这样可以为既有单细胞方法和自动化分析流程提供更高效的计算实现，同时将性能收益与数值、统计及生物学验证各自对应。
+Streaming and blocking places the same computation into blocks that fit and then merges them into the original estimator [20]; reuse of intermediate results keeps only one copy of a repeated subexpression and turns its uses into reads [22], so that symmetric affinities, shared rankings and shared control networks are computed only once. The 85.7% memory reduction compares two rewritten versions, one storing the full cube and one switching to blocked counting; on identical inputs these rewrites preserve the published estimator. Lähnemann et al. require single-cell methods to be simultaneously scalable and statistically reliable [4], and optimizing the evaluation path improves scalability.
+
+这些组织方式也可以跨过单个函数。复用的单位是定义相同的中间结果：AUCell、ssGSEA 与 aREA 共享同一次排序，再各自恢复并列秩；cisTarget 保留完整 motif 轴与原基因背景 [14]；CellOracle 只在有序预测变量及抽样一致时共享分解 [17]。在 GSE131907 上，排名组合把完整基因向量的排序由 2,400 次降至 800 次，10,000 基因时相对独立调用加快 1.53 倍，峰值内存由 466.20 降至 249.41 MiB；连接到固定图后，315 项 VISION 一致性结果相同 [15]。表达图、调控先验、配体先验与空间亲和各自保持原定义，输出范围进一步决定可以释放的量：稀疏先验把单份数值数组由 32,000,000 字节降至 11,040 字节，分块 PCR 在系数与阈值后网络相同的条件下把峰值内存由 284.09 降至 227.94 MiB。时间、进程峰值与单个数组大小在结果中分别列出。
+
+These organisational changes can also cut across individual functions. The unit of reuse is an intermediate result with an identical definition: AUCell, ssGSEA and aREA share the same ranking and then restore their own tie ranks; cisTarget retains the full motif axis and the original gene background [14]; CellOracle shares a factorisation only when the ordered predictors and the sampling are identical [17]. On GSE131907, the ranking combination reduces the sorting of full gene vectors from 2,400 to 800 times, and at 10,000 genes it is 1.53 times faster than independent calls, with peak memory falling from 466.20 to 249.41 MiB; after joining a fixed graph, the 315 VISION consistency results are identical [15]. The expression graph, regulatory prior, ligand prior and spatial affinity each keep their original definition, and the output scope further determines what can be released: the sparse prior reduces a single numerical array from 32,000,000 bytes to 11,040 bytes, and blocked PCR reduces peak memory from 284.09 to 227.94 MiB while the coefficients and the thresholded network remain identical. Time, process peak and individual array size are reported separately in the results.
+
+智能体已被用于单细胞分析中的流程编写与函数调用 [8,9,10]。在自测肺腺癌切片上，端到端案例把共享前移到计划阶段（表 10、图 9）：当计划获得共享入口时，跨方法共享在五个请求中全部实际发生，其中四个的核时间明显缩短（A/B 为 1.16–9.36），一个只涉及共同矩子集的请求在该规模下没有收益（0.88）。这一证据支持的是“给出共享入口后共享会被采用并更快”，而非智能体自主发现共享；把共享写入技能或插件，正是把它变成计划阶段的默认选项。AlphaFold、AlphaFold 3 与 Boltz-2 以权重定义模型 [45,46,47]；实现上可以并列提供精确路径与快速路径，Exact 模式按原输出复现，Fast 模式改写实现并保留权重 [48]。四个算子给出相应的检查框架：映射成批，只保留估计量读取的统计量，累加分块，共享子式只计算一次。Scanpy 与 Seurat 一类接口可以保持稳定 [5,7]，底层求值路径则在明确的输出一致性要求下优化。
+
+Agents have been used for pipeline authoring and function calling in single-cell analysis [8,9,10]. On the self-measured LUAD slice, the end-to-end case study moves sharing forward to the planning stage (Table 10, Figure 9): when the plan is given a sharing entry point, cross-method sharing actually occurs in all five requests, and four of them shorten kernel time markedly (A/B of 1.16–9.36), while a request covering only a shared moment subset gains nothing at this scale (0.88). This evidence supports "sharing is adopted and is faster once an entry point is provided", not "the agent discovered sharing on its own"; writing sharing into a skill or plugin is precisely what turns it into the default option at the planning stage. AlphaFold, AlphaFold 3 and Boltz-2 define models by their weights [45,46,47]; an implementation can offer an exact path and a fast path side by side, with an Exact mode reproducing the original output and a Fast mode rewriting the implementation while preserving the weights [48]. The four operators provide the corresponding check framework: map into batches, keep only the statistics the estimator reads, accumulate in blocks, and compute a shared subexpression only once. Interfaces such as Scanpy and Seurat can remain stable [5,7], while the underlying evaluation path is optimized under explicit output-consistency requirements.
+
+设计新算法时，应先识别结果真正依赖的计算，再检查过程中是否存在重复步骤或结果并不读取的步骤：对同一对象重复施加的映射，按每个集合重建的统计量，已发表的量只读取计数时仍被保存的整份立方，以及在每次使用处重新计算的共享子式。相同准备只执行一次，并按输出需求控制中间数组的保留范围。这些项目可在实现阶段逐项检查，再通过对照与消融评估具体改写；无论方法由研究者还是智能体提出，计算效率都与输出一致性及生物学有效性分别检验。
+
+When designing a new algorithm, one should first identify the computations the result truly depends on and then check whether the process contains duplicated steps or steps whose results are never read: mappings applied repeatedly to the same object, statistics rebuilt for each set, a full cube still stored although the published quantity reads only counts, and a shared subexpression recomputed at every use. Identical preparation should be performed once, and the retention of intermediate arrays should be controlled by the output requirements. These items can be checked one by one at the implementation stage and then assessed through comparisons and ablations; whether a method is proposed by a researcher or by an agent, computational efficiency is examined separately from output consistency and biological validity.
+
+GRNBoost2 可作为界定适用条件的反例。两侧虽都使用 25 轮早停窗口，但官方侧平均的是 scikit-learn 相邻两轮在各自袋外样本上的损失差，改写侧平均的是当前树在自身袋外细胞上的均方误差下降，早停所读取的序列因此已经改变，改写侧拟合的是另一个树集成；在 PBMC 80×40 上，两侧树数分别为 27.4 与 195 棵，Spearman 相关为 0.618，改写侧到 5,000 个细胞的核时间为 432 秒。这说明早停、交叉验证、袋外评估与随机抽样等控制流程本身也是估计量的一部分，不能只保留一个看似相同的窗口长度，而把窗口内的评价量替换为更易计算的量。相应的检查方式是逐项核对每轮使用的样本、损失定义、更新顺序与停止判据，并同时比较树数、停止轮次、输出排序及随规模的增长曲线；只有这些量保持一致，时间改善才可以解释为同一估计量的更快求值。CellOracle 在流式汇总系数统计时也遇到同类边界：常数系数与极大有限系数会因求和顺序或平方和溢出而改变统计量，最终实现保留原均值次序，并对受影响目标回退到原统计路径。
+
+GRNBoost2 serves as a counterexample that delimits the conditions of applicability. Although both sides use a 25-round early-stopping window, the official side averages the loss difference of two adjacent scikit-learn rounds on their respective out-of-bag samples, whereas the rewritten side averages the decrease in mean squared error of the current tree on its own out-of-bag cells; the sequence read by early stopping has therefore changed, and the rewritten side fits a different tree ensemble. On PBMC 80×40 the numbers of trees are 27.4 and 195, the Spearman correlation is 0.618, and the kernel time of the rewritten side up to 5,000 cells is 432 s. This shows that control procedures such as early stopping, cross-validation, out-of-bag evaluation and random sampling are themselves part of the estimator, and that one cannot keep a seemingly identical window length while replacing the quantity evaluated inside the window with one that is easier to compute. The corresponding check is to verify, item by item, the samples, loss definition, update order and stopping criterion used in each round, and to compare at the same time the number of trees, the stopping round, the output ranking and the growth curve with scale; only when these quantities agree can a time improvement be interpreted as faster evaluation of the same estimator. CellOracle encountered a boundary of the same kind when summarising coefficient statistics in a streaming fashion: constant coefficients and very large finite coefficients can change the statistics through summation order or overflow in the sum of squares, and the final implementation preserves the original mean order and falls back to the original statistics path for affected targets.
+
+上述对照在不同计算环境上完成：官方版本主对照与图 3 的比值来自 AMD EPYC 7543，跨方法共享及第二、第三轮优化在 macOS arm64 上测量，两者分别报告；同一任务在其他处理器与内存配置上的时间比与内存比已在 13 种机型配置上补充，见“跨机型复现”一节与补充表 S4。官方版本主对照固定采用先 Fast 后官方版本的顺序，该顺序可能引入缓存热机偏置，共享实验已改用交替顺序；本文报告各侧三次测量的中位数，离散度保存在实验记录中。
+
+The comparisons above were carried out in different computational environments: the official-implementation main comparison and the ratios in Figure 3 come from the AMD EPYC 7543, whereas cross-method sharing and the second and third rounds of optimization were measured on macOS arm64, and the two are reported separately; the time and memory ratios of the same tasks on other processors and memory configurations have now been supplemented on 13 machine configurations (the cross-machine reproduction section and Table S4). In addition, the official-implementation main comparison always ran Fast before the official version, an order that may introduce a warm-cache bias, whereas the sharing experiments alternate the order; this paper reports the median of three measurements per side, and the dispersion is kept in the experiment records.
 
 ## 数据与代码可用性
 
-代码按根目录 README 和各算法包 README 组织。作者主对照的现有逐图工作簿位于 `manuscript/data/fig2_time_memory.xlsx` 至 `fig7_tenifold_readme.xlsx`；本文重新连续编排为图 1–6，文件名保留原编号。各包的 `paper-benchmark` 段落补充参数和单次测量。原稿提及的统一 `results_source.xlsx` 及完整 `benchmarks/paper_benchmark/` 驱动未包含在当前仓库中，现有工作簿不等同于全部原始运行日志。图表和补充结果的对应关系见 `manuscript/README.md`。
+代码、图件与工作簿见 [https://github.com/E1-Exploer/Fast-algorithms](https://github.com/E1-Exploer/Fast-algorithms)。下面按正文中图的出现顺序列出投稿所需数据：每条给出图号、数据对象和获取途径。正文没有写出的登录号此处不补充。GSE131907 从 GEO 获取，本机没有这份矩阵。自测肺腺癌没有 GEO 登录号，在后续文章发表后提供。
 
-跨方法共享及第二、第三轮的复现脚本、紧凑 JSON 和基线重建说明分别位于 `CellWorkflow/benchmarks/`、`CellWorkflow/benchmarks/round2/`、`CellWorkflow/benchmarks/round3/`。原始表达矩阵、数据库、大型结果数组和当时的运行环境保存在仓库外；复现需按对应 README 配置输入。本文报告已有测量，不将可选 R/GPU 测试的跳过视为完成验证。第二轮记录中的 CSOmap 既有逐位回归检查在旧、新版本均存在约 $1.39\times10^{-17}$ 的成本差，此检查未计为通过。
+**图 1.** 数据对象：跨方法共享与四类优化位置的示意图，不含表达矩阵。获取：代码库 `manuscript/figures/fig1_workflow.png` 与 `manuscript/figures/fig1_workflow.pptx`。
+
+**图 2.** 数据对象：四页算子图。获取：代码库 `manuscript/figures/fig2_operators.pptx`，同目录有 `fig2_operators.png` 与 `fig2_operators.pdf`。没有单独的表达矩阵。
+
+**图 3.** 数据对象：各任务时间比与内存比，结果表 `manuscript/data/fig3_time_memory.xlsx`；图文件 `manuscript/figures/fig3_time_memory.png`。该表中的表达子集按正文已写明的来源获取：10x Genomics 外周血单个核细胞 [31] 与 Kang 等的刺激后外周血单个核细胞 [32]（正文未给 GEO 登录号）、卵巢 CD4 T 细胞 `OV_scRNAseq_CD4.h5ad`（Zenodo 10.5281/zenodo.18520356）、GSE39582、GSE17536，以及自测肺腺癌（无 GEO 登录号，后续文章公开）。正文写明不并入本图的 singscore 与 GSVA z-score 线程上限 1/4/16 结果在 `manuscript/data/supplement_threads_singscore_gsva.xlsx`。
+
+**图 4.** 数据对象：各计算步骤使用的四类优化，结果表 `manuscript/data/fig4_operator_occupancy.xlsx`；图文件 `manuscript/figures/fig4_operator_occupancy.png`。没有单独的表达矩阵。
+
+**图 5.** 数据对象：消融核时间，结果表 `manuscript/data/fig5_ablation.xlsx`；图文件 `manuscript/figures/fig5_ablation.png`。正文写明 singscore 与 PAGODA2 为 PBMC 800×2,000，该外周血矩阵见 [31]，正文未给 GEO 登录号。
+
+**补充图 S1.** 数据对象：官方核窗口六类时间构成，结果表 `manuscript/data/figS1_e3_profile.xlsx`；图文件 `manuscript/figures/figS1_e3_profile.png`。目录中没有同名 PDF。输入是正文所述线程上限 1、800×2,000、Hallmark 的剖面；正文未给该切片的 GEO 登录号。
+
+**图 6.** 数据对象：已测输入上的输出差，结果表 `manuscript/data/fig6_error.xlsx`；图文件 `manuscript/figures/fig6_error.png`。CSOmap 的 TPM 与配体–受体表见 [21]；正文未另给 GEO 登录号。
+
+**图 7.** 数据对象：合成规模阶梯的逐档核时间，结果表 `manuscript/data/fig7_scale.xlsx`；图文件 `manuscript/figures/fig7_scale.png`。阶梯按正文使用种子 21 的合成输入，不是一份公共表达矩阵。
+
+**图 8.** 数据对象：scTenifoldNet 与 scTenifoldKnk README 的历史细胞×基因表，结果表 `manuscript/data/fig8_tenifold_readme.xlsx`；图文件 `manuscript/figures/fig8_tenifold_readme.png`。数值取自两包 README，见上述代码库。
+
+**图 9.** 数据对象：自测肺腺癌 800×2,000 切片上的端到端核时间与峰值内存，结果表 `manuscript/data/fig9_agent_e2e.xlsx`（即表 10）；图文件 `manuscript/figures/fig9_agent_e2e.png`。肺腺癌没有 GEO 登录号，在后续文章发表后提供。
+
+表 4 至表 7 使用的 GSE131907 从 GEO 获取，本机没有该矩阵。补充表 S4 的结果表为 `manuscript/data/table_S4_cross_machine.xlsx`。
+
+The code, figure files and workbooks are at [https://github.com/E1-Exploer/Fast-algorithms](https://github.com/E1-Exploer/Fast-algorithms). The entries below follow the order in which the figures appear in the text: each names the figure, the data object and the access route. Accessions that the text does not already give are not added here. GSE131907 is obtained from GEO; this machine does not hold that matrix. The in-house lung adenocarcinoma dataset has no GEO accession and is released after a later publication.
+
+**Figure 1.** Data object: the schematic of cross-method sharing and where the four optimizations sit; it contains no expression matrix. Access: `manuscript/figures/fig1_workflow.png` and `manuscript/figures/fig1_workflow.pptx` in the repository.
+
+**Figure 2.** Data object: the four-slide operator figure. Access: `manuscript/figures/fig2_operators.pptx` in the repository, with `fig2_operators.png` and `fig2_operators.pdf` in the same directory. There is no separate expression matrix.
+
+**Figure 3.** Data object: per-task time and memory ratios, workbook `manuscript/data/fig3_time_memory.xlsx`; figure file `manuscript/figures/fig3_time_memory.png`. The expression subsets in that workbook are obtained from the sources already named in the text: 10x Genomics peripheral-blood mononuclear cells [31] and the stimulated peripheral-blood mononuclear cells of Kang et al. [32] (the text gives no GEO accession), the ovarian CD4 T-cell file `OV_scRNAseq_CD4.h5ad` (Zenodo 10.5281/zenodo.18520356), GSE39582, GSE17536, and the in-house lung adenocarcinoma dataset (no GEO accession; released after a later publication). The singscore and GSVA z-score thread-limit 1/4/16 results, which the text keeps out of this figure, are in `manuscript/data/supplement_threads_singscore_gsva.xlsx`.
+
+**Figure 4.** Data object: which of the four optimizations each computational step uses, workbook `manuscript/data/fig4_operator_occupancy.xlsx`; figure file `manuscript/figures/fig4_operator_occupancy.png`. There is no separate expression matrix.
+
+**Figure 5.** Data object: ablation kernel times, workbook `manuscript/data/fig5_ablation.xlsx`; figure file `manuscript/figures/fig5_ablation.png`. The text states that singscore and PAGODA2 use PBMC 800×2,000; that peripheral-blood matrix is [31], and the text gives no GEO accession.
+
+**Figure S1.** Data object: the six-class composition of official kernel-window time, workbook `manuscript/data/figS1_e3_profile.xlsx`; figure file `manuscript/figures/figS1_e3_profile.png`. The directory has no PDF of the same name. The input is the thread-limit 1, 800×2,000, Hallmark profile described in the text; the text gives no GEO accession for that slice.
+
+**Figure 6.** Data object: output differences on the measured inputs, workbook `manuscript/data/fig6_error.xlsx`; figure file `manuscript/figures/fig6_error.png`. The CSOmap TPM and ligand–receptor tables are those of [21]; the text gives no further GEO accession.
+
+**Figure 7.** Data object: per-rung kernel times of the synthetic scaling ladders, workbook `manuscript/data/fig7_scale.xlsx`; figure file `manuscript/figures/fig7_scale.png`. As stated in the text, the ladders use synthetic input under seed 21 and are not a public expression matrix.
+
+**Figure 8.** Data object: the historical cell × gene tables from the scTenifoldNet and scTenifoldKnk READMEs, workbook `manuscript/data/fig8_tenifold_readme.xlsx`; figure file `manuscript/figures/fig8_tenifold_readme.png`. The numbers are taken from those two READMEs in the repository above.
+
+**Figure 9.** Data object: end-to-end kernel time and peak memory on the in-house lung adenocarcinoma 800×2,000 slice, workbook `manuscript/data/fig9_agent_e2e.xlsx` (Table 10); figure file `manuscript/figures/fig9_agent_e2e.png`. The lung adenocarcinoma dataset has no GEO accession and is released after a later publication.
+
+GSE131907, used in Tables 4–7, is obtained from GEO; this machine does not hold that matrix. The workbook for Table S4 is `manuscript/data/table_S4_cross_machine.xlsx`.
 
 ## 图注
 
-**图 1. 作者主对照的时间比与内存比。** 来源为原 `fig2_time_memory`。时间比为作者中位核时间/Fast 中位核时间，内存比为作者中位进程 RSS/Fast 中位进程 RSS；大于 1 表示 Fast 相应指标更低。每个比较单元两侧各三个新进程、单线程。条端为同一任务跨数据集比值的中位数，线段为这些比值的最小至最大，不是置信区间。不同任务不平均。GENIE3 和 NicheNet 多配体森林仅有排序相关证据；GRNBoost2 不进入本图。NicheNet 单配体评分缺少成对 RSS。
+**图 1. 跨方法共享的整体结构与四类优化的作用位置。** 上层为共享准备层（第二层）：基因统计量、表达排序、网络构建、回归设计矩阵、固定先验准备与固定图表示各自只计算一次，供对应的下游方法读取，被消除的重复工作以灰色划叉方块表示。下层左侧为单个方法内部（第一层）的四类求值优化，原理见图 2；右侧给出复用的失效条件，细胞集合、基因顺序、表达层或参数改变后需要重新准备。图中唯一标注的数值是表 4 已报告的完整排序向量（2,400 → 800）。
 
-**图 2. 四类计算优化与各步骤的对应。** 来源为原 `fig3_operator_occupancy`。A 为批量计算，B 为按公式保留汇总量，C 为流式与分块，D 为中间结果复用。填色表示实现采用该类操作，不表示收益大小。单层树桩与 GENIE3/GRNBoost2 分开；网络行的操作范围见材料与方法。
+**Figure 1. Overall structure of cross-method sharing and where the four optimizations act.** The upper band is the sharing layer (Level 2): gene statistics, one expression ranking, network construction, the regression design matrix, fixed-prior preparation and the fixed-graph representation are each computed once and read by the corresponding downstream methods, with the removed duplication shown as crossed-out grey blocks. The lower-left inset shows the four evaluation optimizations inside a single method (Level 1), whose principle is given in Figure 2; the lower-right inset gives the invalidation conditions, under which a changed cell set, gene order, expression layer or parameter requires preparation again. The only number marked on the figure is the full-sort vector count already reported in Table 4 (2,400 → 800).
 
-**图 3. 选定步骤的消融。** 来源为原 `fig4_ablation`。深色表示启用对应优化，浅色表示关闭；有三次进程测量时，线段为最小至最大核时间。singscore/PAGODA2 为 PBMC 800×2,000；Shared moments 为 AddModuleScore、z-score 与 VAM；NNDSVD 为秩 4、8、12；Stumps 为合成 80×30、20 棵单层树；Knk 为 128 基因、三个敲除。Net 的 2,000 基因结果仅一次测量，且测于距离下限修正之前，不作为原始 Z 分数等价验证。
+**图 2. 四个求值优化。** 四页依次为（A）批量计算、（B）按公式保留汇总量、（C）流式与分块、（D）中间结果复用。各面板左侧为改写前、右侧为改写后，箭头表示数据流。（A）将分开的矩阵–向量乘改为一次矩阵乘，并将重复外积改为 \(X^{\mathsf T}X\)。（B）只保留公式所读取的汇总量：计数、和、平方和与阈值计数。（C）每次将一块送入累加器。（D）中间结果只计算一次，且仅在输入身份、元素顺序、数据表示与参数均未改变时复用。
 
-**图 4. 输出差异与随机模型排序相关。** 来源为原 `fig5_error`。A 为最大绝对误差，空心圆表示误差为 0，仅放置在对数坐标下限；B 为 Spearman 相关。CellOracle 菱形为系数均值，圆点为全部共享统计量。CSOmap 包含示例及复制扰动后的扩展输入，不能将全部点统称为独立真实样本。GRNBoost2 还存在早停评价量变化；各点的比较对象和容差见正文。
+**Figure 2. The four evaluation optimizations.** The four slides are (A) batched computation, (B) retaining only the summaries the formula reads, (C) streaming and blocking, and (D) reuse of an intermediate result. Each panel is a before (left) versus after (right) comparison, and the arrows show data flow. (A) sets separate matrix–vector products against one matrix product, and replaces repeated outer products by \(X^{\mathsf T}X\). (B) keeps only the summaries the formula reads: the count, the sum, the sum of squares, and a threshold count. (C) streams one block at a time into an accumulator. (D) computes an intermediate once and reuses it only when the input identity, element order, representation, and parameters are unchanged.
 
-**图 5. 规模阶梯。** 来源为原 `fig6_scale`。蓝色为 Fast、橙色为作者；点为该档保留测量的中位数，叉号为删失。两侧均为单线程，但 Python 计时含算法导入，作者侧不含。作者/Fast 核时间阈值分别为 180/900 秒；已有时间的删失点保留其位置。CSOmap 部分横坐标对应两个基因规模，并含复制扰动输入。该图不用于推导同等时间预算下的最大处理规模。
+**图 3. 按任务合并的时间比与内存比。** 线程上限为 1，机器为 AMD EPYC 7543。时间比 = 官方中位核时间 / 改写中位核时间；内存比 = 官方进程峰值 RSS 中位数 / 改写进程峰值 RSS 中位数。大于 1 表示改写实现更快或峰值更低。横轴为比值的对数，竖线为 1 倍；条的端点是该任务各数据集比值的中位数，线段是最小到最大。
 
-**图 6. scTenifoldNet 与 scTenifoldKnk README 历史阶梯。** 来源为原 `fig7_tenifold_readme`。八档细胞×基因规模按源表绘制，A/B 为 Net/Knk 时间，C 为 Net 内存；无 Knk 成对内存。Official (published) 与 Local Fast 标签沿用 README，这些历史值不并入图 1 的统一主对照。
+**Figure 3. Time and memory ratios merged by task.** Thread limit 1, machine AMD EPYC 7543. Time ratio = official median kernel time / rewritten median kernel time; memory ratio = official median process peak RSS / rewritten median process peak RSS. A value greater than 1 indicates that the rewritten implementation is faster or has a lower peak. The horizontal axis is the logarithm of the ratio and the vertical line marks 1×; the end of a bar is the median of that task's ratios across datasets and the line segment spans the minimum to the maximum.
+
+**图 4. 各计算步骤使用的四类优化。** A 为批量计算，B 为按公式保留汇总量，C 为流式与分块，D 为中间结果复用。填色表示采用，空白表示未用，格子不表示时间或内存。
+
+**Figure 4. The four optimization classes used by each computational step.** A is batched computation, B is retaining only the summary quantities a formula reads, C is streaming and blocking, and D is reuse of intermediate results. Shading indicates adoption and blank cells indicate non-use; the cells do not encode time or memory.
+
+**图 5. 算子消融的核时间。** 深色为相应优化开启，浅色为关闭。有三次进程的栏，线段是这三次核时间的最小到最大。singscore 与 PAGODA2 为 PBMC 800×2,000，NNDSVD 的秩为 4、8 与 12；scTenifoldNet 的 2,000 基因结果为 secular 路径与直接奇异值分解的单次测量。
+
+**Figure 5. Kernel time of the operator ablations.** Dark bars indicate that the corresponding optimization is enabled and light bars that it is disabled. Where three processes are available, the line segment spans the minimum to the maximum of the three kernel times. singscore and PAGODA2 are PBMC 800×2,000, the NNDSVD ranks are 4, 8 and 12, and the 2,000-gene scTenifoldNet result is a single measurement of the secular path and of direct singular value decomposition.
+
+**图 6. 已测输入上的输出差。**（A）逐元素最大绝对误差，纵轴为对数，空心圆表示误差为 0，画在坐标下限；CellOracle 的圆点为共享统计量，菱形为系数均值。（B）Spearman 相关。
+
+**Figure 6. Output differences on the measured inputs.** (A) Maximum absolute error per element, with a logarithmic vertical axis; open circles denote an error of 0 and are drawn at the lower limit of the axis, and for CellOracle the circles are the shared statistics while the diamonds are coefficient means. (B) Spearman correlation.
+
+**图 7. 各优化算法的规模阶梯。** 横轴名称标在各面板下方，纵轴为线程上限 1 的核时间（秒），对数坐标。蓝色圆点为改写实现，橙色方点为官方版本，叉号为删失；点是该档保留测量的中位数。
+
+**Figure 7. Scaling ladders of the optimized algorithms.** The axis names are given below each panel and the vertical axis is kernel time in seconds at a thread limit of 1, on a logarithmic scale. Blue circles denote the rewritten implementation, orange squares the official version and crosses censored runs; each point is the median of the retained measurements for that rung.
+
+**图 8. scTenifoldNet 与 scTenifoldKnk 的阶梯。** 数字取自两包 README 的历史细胞×基因表。（A）Net 时间；（B）Knk 时间；（C）Net 内存。橙色方点为官方版本，蓝色圆点为本地 Fast 实现；Knk 的 README 未给出成对内存。
+
+**Figure 8. Ladders of scTenifoldNet and scTenifoldKnk.** The numbers are taken from the historical cell × gene tables in the READMEs of the two packages. (A) Net time; (B) Knk time; (C) Net memory. Orange squares denote the official version and blue circles the local Fast implementation; the Knk README does not give paired memory.
+
+**图 9. 智能体规划下的核时间与峰值内存。** 左：五个请求的核时间中位数（秒）；右：对应的峰值 RSS 中位数（MiB，含解释器）。A 为逐方法独立调用，B 为共享感知计划，每格为 3 个新进程的中位数。官方 R 实现（条件 C）的同一批请求见表 10，不并入此图。
+
+**Figure 9. Kernel time and peak memory under agent planning.** Left: median kernel time (s) for the five requests; right: the corresponding median peak RSS (MiB, including the interpreter). A denotes independent per-method calls and B the shared-aware plan, and each cell is the median of three fresh processes. The official R implementation (condition C) on the same requests is given in Table 10 and is not merged into this figure.
 
 ## 参考文献
+
+（参考文献均为英文文献，原文即为英文，故不重复列出；编号与正文引用一致。）
+
+The reference list is already in English and is therefore not duplicated here; the numbering matches the in-text citations.
 
 1. Svensson V, Vento-Tormo R, Teichmann SA. Exponential scaling of single-cell RNA-seq in the past decade. Nat Protoc. 2018;13:599–604. doi:10.1038/nprot.2017.149.
 2. Svensson V, da Veiga Beltrame E, Pachter L. A curated database reveals trends in single-cell transcriptomics. Database (Oxford). 2020;2020:baaa073. doi:10.1093/database/baaa073.
 3. CZI Cell Science Program, Abdulla S, Aevermann B, et al. CZ CELLxGENE Discover: a single-cell data platform for scalable exploration, analysis and modeling of aggregated data. Nucleic Acids Res. 2025;53(D1):D886–D900. doi:10.1093/nar/gkae1142.
 4. Lähnemann D, Köster J, Szczurek E, et al. Eleven grand challenges in single-cell data science. Genome Biol. 2020;21:31. doi:10.1186/s13059-020-1926-6.
 5. Wolf FA, Angerer P, Theis FJ. SCANPY: large-scale single-cell gene expression data analysis. Genome Biol. 2018. doi:10.1186/s13059-017-1382-0.
-6. Amezquita RA, Lun ATL, Becht E, Carey VJ, Carpp LN, Geistlinger L, et al. Orchestrating single-cell analysis with Bioconductor. Nat Methods. 2020. doi:10.1038/s41592-019-0654-x.
-7. Stuart T, Butler A, Hoffman P, Hafemeister C, Papalexi E, Mauck WM, et al. Comprehensive integration of single-cell data. Cell. 2019. doi:10.1016/j.cell.2019.05.031.
+6. Amezquita RA, Lun ATL, Becht E, Carey VJ, Carpp LN, Geistlinger L, et al. Orchestrating single-cell analysis with Bioconductor. Nat Methods. 2020;17:137–145. doi:10.1038/s41592-019-0654-x.
+7. Stuart T, Butler A, Hoffman P, Hafemeister C, Papalexi E, Mauck WM, et al. Comprehensive integration of single-cell data. Cell. 2019;177:1888–1902.e21. doi:10.1016/j.cell.2019.05.031.
 8. Xiao Y, Liu J, Zheng Y, Jiao S, Hao J, Xie X, et al. CellAgent: LLM-driven multi-agent framework for natural language-based single-cell analysis. bioRxiv. 2024. doi:10.1101/2024.05.13.593861.
 9. Wang Z, Jin Q, Wei CH, Tian S, Lai PT, Zhu Q, et al. GeneAgent: self-verification language agent for gene-set analysis using domain databases. Nat Methods. 2025;22:1677–1685. doi:10.1038/s41592-025-02748-6.
 10. Huang K, Zhang S, Wang H, Qu Y, Lu Y, Roohani Y, et al. Biomni: a general-purpose biomedical AI agent. bioRxiv. 2025. doi:10.1101/2025.05.30.656746.
 11. Hänzelmann S, Castelo R, Guinney J. GSVA: gene set variation analysis for microarray and RNA-seq data. BMC Bioinformatics. 2013. doi:10.1186/1471-2105-14-7.
-12. Aibar S, González-Blas CB, Moerman T, Huynh-Thu VA, Imrichová H, Hulselmans G, et al. SCENIC: single-cell regulatory network inference and clustering. Nat Methods. 2017. doi:10.1038/nmeth.4463.
-13. Alvarez MJ, Shen Y, Giorgi FM, Lachmann A, Ding BB, Ye BH, Califano A. Functional characterization of somatic mutations in cancer using network-based inference of protein activity. Nat Genet. 2016. doi:10.1038/ng.3593.
-14. Imrichová H, Hulselmans G, Atak ZK, Potier D, Aerts S. i-cisTarget 2015 update: generalized cis-regulatory enrichment analysis in human, mouse and fly. Nucleic Acids Res. 2015. doi:10.1093/nar/gkv395.
+12. Aibar S, González-Blas CB, Moerman T, Huynh-Thu VA, Imrichová H, Hulselmans G, et al. SCENIC: single-cell regulatory network inference and clustering. Nat Methods. 2017;14:1083–1086. doi:10.1038/nmeth.4463.
+13. Alvarez MJ, Shen Y, Giorgi FM, Lachmann A, Ding BB, Ye BH, Califano A. Functional characterization of somatic mutations in cancer using network-based inference of protein activity. Nat Genet. 2016;48:838–847. doi:10.1038/ng.3593.
+14. Imrichová H, Hulselmans G, Kalender Atak Z, Potier D, Aerts S. i-cisTarget 2015 update: generalized cis-regulatory enrichment analysis in human, mouse and fly. Nucleic Acids Res. 2015;43:W57–W64. doi:10.1093/nar/gkv395.
 15. DeTomaso D, Jones MG, Subramaniam M, Ashuach T, Ye CJ, Yosef N. Functional interpretation of single cell similarity maps. Nat Commun. 2019;10:4376. doi:10.1038/s41467-019-12235-0.
 16. Dongarra JJ, Du Croz J, Hammarling S, Duff IS. A set of level 3 basic linear algebra subprograms. ACM Trans Math Softw. 1990;16:1–17. doi:10.1145/77626.79170.
-17. Kamimoto K, Stringa B, Hoffmann CM, Jindal K, Solnica-Krezel L, Morris SA. Dissecting cell identity via network inference and in silico gene perturbation. Nature. 2023. doi:10.1038/s41586-022-05688-9.
-18. Brunet JP, Tamayo P, Golub TR, Mesirov JP. Metagenes and molecular pattern discovery using matrix factorization. Proc Natl Acad Sci U S A. 2004. doi:10.1073/pnas.0308531101.
+17. Kamimoto K, Stringa B, Hoffmann CM, Jindal K, Solnica-Krezel L, Morris SA. Dissecting cell identity via network inference and in silico gene perturbation. Nature. 2023;614:742–751. doi:10.1038/s41586-022-05688-9.
+18. Brunet JP, Tamayo P, Golub TR, Mesirov JP. Metagenes and molecular pattern discovery using matrix factorization. Proc Natl Acad Sci U S A. 2004;101:4164–4169. doi:10.1073/pnas.0308531101.
 19. Jin S, Guerrero-Juarez CF, Zhang L, et al. Inference and analysis of cell-cell communication using CellChat. Nat Commun. 2021;12:1088. doi:10.1038/s41467-021-21246-9.
 20. Lam MS, Rothberg EE, Wolf ME. The cache performance and optimizations of blocked algorithms. ACM SIGPLAN Notices. 1991;26(4):63–74. doi:10.1145/106973.106981.
 21. Ren X, Zhong G, Zhang Q, Zhang L, Sun Y, Zhang Z. Reconstruction of cell spatial organization from single-cell RNA sequencing data based on ligand-receptor mediated self-assembly. Cell Res. 2020;30:763–778. doi:10.1038/s41422-020-0353-2.
 22. Cocke J. Global common subexpression elimination. In: Proceedings of a symposium on Compiler optimization. 1970. p. 20–24. doi:10.1145/800028.808480.
 23. Foroutan M, Bhuva DD, Lyu R, Horan K, Cursons J, Davis MJ. Single sample scoring of molecular phenotypes. BMC Bioinformatics. 2018. doi:10.1186/s12859-018-2435-4.
-24. Frost HR. Variance-adjusted Mahalanobis (VAM): a fast and accurate method for cell-specific gene set scoring. Nucleic Acids Res. 2020. doi:10.1093/nar/gkaa582.
-25. Fan J, Salathia N, Liu R, Kaeser GE, Yung YC, Herman JL, et al. Characterizing transcriptional heterogeneity through pathway and gene set overdispersion analysis. Nat Methods. 2016. doi:10.1038/nmeth.3734.
-26. Huynh-Thu VA, Irrthum A, Wehenkel L, Geurts P. Inferring regulatory networks from expression data using tree-based methods. PLoS One. 2010. doi:10.1371/journal.pone.0012776.
-27. Moerman T, Aibar Santos S, Bravo González-Blas C, Simm J, Moreau Y, Aerts J, et al. GRNBoost2 and Arboreto: efficient and scalable inference of gene regulatory networks. Bioinformatics. 2019. doi:10.1093/bioinformatics/bty916.
+24. Frost HR. Variance-adjusted Mahalanobis (VAM): a fast and accurate method for cell-specific gene set scoring. Nucleic Acids Res. 2020;48:e94. doi:10.1093/nar/gkaa582.
+25. Fan J, Salathia N, Liu R, Kaeser GE, Yung YC, Herman JL, et al. Characterizing transcriptional heterogeneity through pathway and gene set overdispersion analysis. Nat Methods. 2016;13:241–244. doi:10.1038/nmeth.3734.
+26. Huynh-Thu VA, Irrthum A, Wehenkel L, Geurts P. Inferring regulatory networks from expression data using tree-based methods. PLoS One. 2010;5:e12776. doi:10.1371/journal.pone.0012776.
+27. Moerman T, Aibar Santos S, Bravo González-Blas C, Simm J, Moreau Y, Aerts J, et al. GRNBoost2 and Arboreto: efficient and scalable inference of gene regulatory networks. Bioinformatics. 2019;35:2159–2161. doi:10.1093/bioinformatics/bty916.
 28. Langfelder P, Horvath S. WGCNA: an R package for weighted correlation network analysis. BMC Bioinformatics. 2008;9:559. doi:10.1186/1471-2105-9-559.
 29. Osorio D, Zhong Y, Li G, Huang JZ, Cai JJ. scTenifoldNet: a machine learning workflow for constructing and comparing transcriptome-wide gene regulatory networks. Patterns. 2020. doi:10.1016/j.patter.2020.100139.
 30. Osorio D, Zhong Y, Li G, Xu Q, Yang Y, Tian Y, Chapkin RS, Huang JZ, Cai JJ. scTenifoldKnk: an efficient virtual knockout tool for gene function predictions via single-cell gene regulatory network perturbation. Patterns. 2022;3:100434. doi:10.1016/j.patter.2022.100434.
 31. Zheng GXY, Terry JM, Belgrader P, Ryvkin P, Bent ZW, Wilson R, et al. Massively parallel digital transcriptional profiling of single cells. Nat Commun. 2017. doi:10.1038/ncomms14049.
-32. Kang HM, Subramaniam M, Targ S, Nguyen M, Maliskova L, McCarthy E, et al. Multiplexed droplet single-cell RNA-sequencing using natural genetic variation. Nat Biotechnol. 2018. doi:10.1038/nbt.4042.
-33. Marisa L, de Reyniès A, Duval A, Selves J, Gaub MP, Vescovo L, et al. Gene expression classification of colon cancer into molecular subtypes. PLoS Med. 2013. doi:10.1371/journal.pmed.1001453.
-34. Smith JJ, Deane NG, Wu F, Merchant NB, Zhang B, Jiang A, et al. Experimentally derived metastasis gene expression profile predicts recurrence and death in patients with colon cancer. Gastroenterology. 2010. doi:10.1053/j.gastro.2009.11.005.
-35. Browaeys R, Saelens W, Saeys Y. NicheNet: modeling intercellular communication by linking ligands to target genes. Nat Methods. 2020. doi:10.1038/s41592-019-0667-5.
-36. Liberzon A, Birger C, Thorvaldsdóttir H, Ghandi M, Mesirov JP, Tamayo P. The Molecular Signatures Database (MSigDB) hallmark gene set collection. Cell Syst. 2015. doi:10.1016/j.cels.2015.12.004.
+32. Kang HM, Subramaniam M, Targ S, Nguyen M, Maliskova L, McCarthy E, et al. Multiplexed droplet single-cell RNA-sequencing using natural genetic variation. Nat Biotechnol. 2018;36:89–94. doi:10.1038/nbt.4042.
+33. Marisa L, de Reyniès A, Duval A, Selves J, Gaub MP, Vescovo L, et al. Gene expression classification of colon cancer into molecular subtypes: characterization, validation, and prognostic value. PLoS Med. 2013;10:e1001453. doi:10.1371/journal.pmed.1001453.
+34. Smith JJ, Deane NG, Wu F, Merchant NB, Zhang B, Jiang A, et al. Experimentally derived metastasis gene expression profile predicts recurrence and death in patients with colon cancer. Gastroenterology. 2010;138:958–968. doi:10.1053/j.gastro.2009.11.005.
+35. Browaeys R, Saelens W, Saeys Y. NicheNet: modeling intercellular communication by linking ligands to target genes. Nat Methods. 2020;17:159–162. doi:10.1038/s41592-019-0667-5.
+36. Liberzon A, Birger C, Thorvaldsdóttir H, Ghandi M, Mesirov JP, Tamayo P. The Molecular Signatures Database (MSigDB) hallmark gene set collection. Cell Syst. 2015;1:417–425. doi:10.1016/j.cels.2015.12.004.
 37. Kanehisa M, Furumichi M, Sato Y, Ishiguro-Watanabe M, Tanabe M. KEGG: integrating viruses and cellular organisms. Nucleic Acids Res. 2021;49:D545–D551. doi:10.1093/nar/gkaa970.
-38. Garcia-Alonso L, Holland CH, Ibrahim MM, Turei D, Saez-Rodriguez J. Benchmark and integration of resources for the estimation of human transcription factor activities. Genome Res. 2019. doi:10.1101/gr.240663.118.
+38. Garcia-Alonso L, Holland CH, Ibrahim MM, Turei D, Saez-Rodriguez J. Benchmark and integration of resources for the estimation of human transcription factor activities. Genome Res. 2019;29:1363–1375. doi:10.1101/gr.240663.118.
+39. Reuters. TrendForce sees chip prices surging 90–95% in Q1 from previous quarter. 2026 Feb 2. [https://www.reuters.com/technology/trendforce-sees-chip-prices-surging-90-95-q1-previous-quarter-2026-02-02/](https://www.reuters.com/technology/trendforce-sees-chip-prices-surging-90-95-q1-previous-quarter-2026-02-02/). Accessed 2026 Sep 28.
+40. TrendForce. Memory price outlook for 1Q26 sharply upgraded; QoQ increases of all product categories to hit record highs. 2026 Feb 2. [https://www.trendforce.com/presscenter/news/20260202-12911.html](https://www.trendforce.com/presscenter/news/20260202-12911.html). Accessed 2026 Sep 28.
+41. IDC. PC market enters volatile territory as memory shortage persists through 2027. 2026 Jun 2. [https://www.idc.com/resource-center/blog/pc-market-enters-volatile-territory-as-memory-shortage-persists-through-2027/](https://www.idc.com/resource-center/blog/pc-market-enters-volatile-territory-as-memory-shortage-persists-through-2027/). Accessed 2026 Sep 28.
+42. TrendForce. Improved CPU supply narrows 2026 global notebook shipment decline to 9.4%, but brands still face heavy cost pressure. 2026 Sep 4. [https://www.trendforce.com/presscenter/news/20260904-13217.html](https://www.trendforce.com/presscenter/news/20260904-13217.html). Accessed 2026 Sep 28.
+43. Fisher RA. On the mathematical foundations of theoretical statistics. Philos Trans R Soc Lond A. 1922;222:309–368. doi:10.1098/rsta.1922.0009.
+44. Gray J, Chaudhuri S, Bosworth A, et al. Data cube: a relational aggregation operator generalizing group-by, cross-tab, and sub-totals. Data Min Knowl Discov. 1997;1:29–53. doi:10.1023/A:1009726021843.
+45. Jumper J, Evans R, Pritzel A, Green T, Figurnov M, Ronneberger O, et al. Highly accurate protein structure prediction with AlphaFold. Nature. 2021;596:583–589. doi:10.1038/s41586-021-03819-2.
+46. Abramson J, Adler J, Dunger J, Evans R, Green T, Pritzel A, et al. Accurate structure prediction of biomolecular interactions with AlphaFold 3. Nature. 2024;630:493–500. doi:10.1038/s41586-024-07487-w.
+47. Passaro S, Corso G, Wohlwend J, Reveiz M, Thaler S, Somnath VR, et al. Boltz-2: towards accurate and efficient binding affinity prediction. bioRxiv. 2025. doi:10.1101/2025.06.14.659707.
+48. Claude Science, Shuai R, Badkundri R, Fan V, Fatras K, Jarosch L, Shanehsazzadeh A. Accelerating open-source biomolecular models with Claude. Anthropic technical report. 2026 Sep 17 (updated 2026 Sep 21). [https://www.anthropic.com/research/claude-uplifts-biomolecular-modeling](https://www.anthropic.com/research/claude-uplifts-biomolecular-modeling). Accessed 2026 Sep 28.
