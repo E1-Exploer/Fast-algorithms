@@ -1,6 +1,6 @@
-# 通过批量计算、分块执行与中间结果复用降低单细胞分析的计算开销
+# scLazy：只计算所读取的量——单细胞分析中的批量计算、分块执行与中间结果复用
 
-**Reducing the computational cost of single-cell analysis through batching, blocking and reuse of intermediate results**
+**scLazy: computing only what is read — batching, blocking and reuse of intermediate results in single-cell analysis**
 
 > 说明：本文件为逐段对照稿，每个中文段落后紧跟其英文译文；表格先给中文版，再给英文版；参考文献不重复。
 
@@ -640,21 +640,21 @@ The comparisons above were carried out in different computational environments: 
 
 **图 2.** 数据对象：四页算子图。获取：代码库 `manuscript/figures/fig2_operators.pptx`，同目录有 `fig2_operators.png` 与 `fig2_operators.pdf`。没有单独的表达矩阵。
 
-**图 3.** 数据对象：各任务时间比与内存比，结果表 `manuscript/data/fig2_time_memory.xlsx`；图文件 `manuscript/figures/fig3_time_memory.png`。该表中的表达子集按正文已写明的来源获取：10x Genomics 外周血单个核细胞 [31] 与 Kang 等的刺激后外周血单个核细胞 [32]（正文未给 GEO 登录号）、卵巢 CD4 T 细胞 `OV_scRNAseq_CD4.h5ad`（Zenodo 10.5281/zenodo.18520356）、GSE39582、GSE17536，以及自测肺腺癌（无 GEO 登录号，后续文章公开）。正文写明不并入本图的 singscore 与 GSVA z-score 线程上限 1/4/16 结果在 `manuscript/data/supplement_threads_singscore_gsva.xlsx`。
+**图 3.** 数据对象：各任务时间比与内存比，结果表 `manuscript/data/fig3_time_memory.xlsx`；图文件 `manuscript/figures/fig3_time_memory.png`。该表中的表达子集按正文已写明的来源获取：10x Genomics 外周血单个核细胞 [31] 与 Kang 等的刺激后外周血单个核细胞 [32]（正文未给 GEO 登录号）、卵巢 CD4 T 细胞 `OV_scRNAseq_CD4.h5ad`（Zenodo 10.5281/zenodo.18520356）、GSE39582、GSE17536，以及自测肺腺癌（无 GEO 登录号，后续文章公开）。正文写明不并入本图的 singscore 与 GSVA z-score 线程上限 1/4/16 结果在 `manuscript/data/supplement_threads_singscore_gsva.xlsx`。
 
-**图 4.** 数据对象：各计算步骤使用的四类优化，结果表 `manuscript/data/fig3_operator_occupancy.xlsx`；图文件 `manuscript/figures/fig4_operator_occupancy.png`。没有单独的表达矩阵。
+**图 4.** 数据对象：各计算步骤使用的四类优化，结果表 `manuscript/data/fig4_operator_occupancy.xlsx`；图文件 `manuscript/figures/fig4_operator_occupancy.png`。没有单独的表达矩阵。
 
-**图 5.** 数据对象：消融核时间，结果表 `manuscript/data/fig4_ablation.xlsx`；图文件 `manuscript/figures/fig5_ablation.png`。正文写明 singscore 与 PAGODA2 为 PBMC 800×2,000，该外周血矩阵见 [31]，正文未给 GEO 登录号。
+**图 5.** 数据对象：消融核时间，结果表 `manuscript/data/fig5_ablation.xlsx`；图文件 `manuscript/figures/fig5_ablation.png`。正文写明 singscore 与 PAGODA2 为 PBMC 800×2,000，该外周血矩阵见 [31]，正文未给 GEO 登录号。
 
-**补充图 S1.** 数据对象：官方核窗口六类时间构成，结果表 `manuscript/data/table_S1_S3_e3_profile.xlsx`；图文件 `manuscript/figures/figS1_e3_profile.png`。目录中没有同名 PDF。输入是正文所述线程上限 1、800×2,000、Hallmark 的剖面；正文未给该切片的 GEO 登录号。
+**补充图 S1.** 数据对象：官方核窗口六类时间构成，结果表 `manuscript/data/figS1_e3_profile.xlsx`；图文件 `manuscript/figures/figS1_e3_profile.png`。目录中没有同名 PDF。输入是正文所述线程上限 1、800×2,000、Hallmark 的剖面；正文未给该切片的 GEO 登录号。
 
-**图 6.** 数据对象：已测输入上的输出差，结果表 `manuscript/data/fig5_error.xlsx`；图文件 `manuscript/figures/fig6_error.png`。CSOmap 的 TPM 与配体–受体表见 [21]；正文未另给 GEO 登录号。
+**图 6.** 数据对象：已测输入上的输出差，结果表 `manuscript/data/fig6_error.xlsx`；图文件 `manuscript/figures/fig6_error.png`。CSOmap 的 TPM 与配体–受体表见 [21]；正文未另给 GEO 登录号。
 
 **图 7.** 数据对象：合成规模阶梯的逐档核时间，结果表 `manuscript/data/fig7_scale.xlsx`；图文件 `manuscript/figures/fig7_scale.png`。阶梯按正文使用种子 21 的合成输入，不是一份公共表达矩阵。
 
-**图 8.** 数据对象：scTenifoldNet 与 scTenifoldKnk README 的历史细胞×基因表，结果表 `manuscript/data/fig7_tenifold_readme.xlsx`；图文件 `manuscript/figures/fig8_tenifold_readme.png`。数值取自两包 README，见上述代码库。
+**图 8.** 数据对象：scTenifoldNet 与 scTenifoldKnk README 的历史细胞×基因表，结果表 `manuscript/data/fig8_tenifold_readme.xlsx`；图文件 `manuscript/figures/fig8_tenifold_readme.png`。数值取自两包 README，见上述代码库。
 
-**图 9.** 数据对象：自测肺腺癌 800×2,000 切片上的端到端核时间与峰值内存；图文件 `manuscript/figures/fig9_agent_e2e.png`。`manuscript/data/` 中没有图 9 工作簿，同一批数值见表 10。肺腺癌没有 GEO 登录号，在后续文章发表后提供。
+**图 9.** 数据对象：自测肺腺癌 800×2,000 切片上的端到端核时间与峰值内存，结果表 `manuscript/data/fig9_agent_e2e.xlsx`（即表 10）；图文件 `manuscript/figures/fig9_agent_e2e.png`。肺腺癌没有 GEO 登录号，在后续文章发表后提供。
 
 表 4 至表 7 使用的 GSE131907 从 GEO 获取，本机没有该矩阵。补充表 S4 的结果表为 `manuscript/data/table_S4_cross_machine.xlsx`。
 
@@ -664,21 +664,21 @@ The code, figure files and workbooks are at [https://github.com/E1-Exploer/Fast-
 
 **Figure 2.** Data object: the four-slide operator figure. Access: `manuscript/figures/fig2_operators.pptx` in the repository, with `fig2_operators.png` and `fig2_operators.pdf` in the same directory. There is no separate expression matrix.
 
-**Figure 3.** Data object: per-task time and memory ratios, workbook `manuscript/data/fig2_time_memory.xlsx`; figure file `manuscript/figures/fig3_time_memory.png`. The expression subsets in that workbook are obtained from the sources already named in the text: 10x Genomics peripheral-blood mononuclear cells [31] and the stimulated peripheral-blood mononuclear cells of Kang et al. [32] (the text gives no GEO accession), the ovarian CD4 T-cell file `OV_scRNAseq_CD4.h5ad` (Zenodo 10.5281/zenodo.18520356), GSE39582, GSE17536, and the in-house lung adenocarcinoma dataset (no GEO accession; released after a later publication). The singscore and GSVA z-score thread-limit 1/4/16 results, which the text keeps out of this figure, are in `manuscript/data/supplement_threads_singscore_gsva.xlsx`.
+**Figure 3.** Data object: per-task time and memory ratios, workbook `manuscript/data/fig3_time_memory.xlsx`; figure file `manuscript/figures/fig3_time_memory.png`. The expression subsets in that workbook are obtained from the sources already named in the text: 10x Genomics peripheral-blood mononuclear cells [31] and the stimulated peripheral-blood mononuclear cells of Kang et al. [32] (the text gives no GEO accession), the ovarian CD4 T-cell file `OV_scRNAseq_CD4.h5ad` (Zenodo 10.5281/zenodo.18520356), GSE39582, GSE17536, and the in-house lung adenocarcinoma dataset (no GEO accession; released after a later publication). The singscore and GSVA z-score thread-limit 1/4/16 results, which the text keeps out of this figure, are in `manuscript/data/supplement_threads_singscore_gsva.xlsx`.
 
-**Figure 4.** Data object: which of the four optimizations each computational step uses, workbook `manuscript/data/fig3_operator_occupancy.xlsx`; figure file `manuscript/figures/fig4_operator_occupancy.png`. There is no separate expression matrix.
+**Figure 4.** Data object: which of the four optimizations each computational step uses, workbook `manuscript/data/fig4_operator_occupancy.xlsx`; figure file `manuscript/figures/fig4_operator_occupancy.png`. There is no separate expression matrix.
 
-**Figure 5.** Data object: ablation kernel times, workbook `manuscript/data/fig4_ablation.xlsx`; figure file `manuscript/figures/fig5_ablation.png`. The text states that singscore and PAGODA2 use PBMC 800×2,000; that peripheral-blood matrix is [31], and the text gives no GEO accession.
+**Figure 5.** Data object: ablation kernel times, workbook `manuscript/data/fig5_ablation.xlsx`; figure file `manuscript/figures/fig5_ablation.png`. The text states that singscore and PAGODA2 use PBMC 800×2,000; that peripheral-blood matrix is [31], and the text gives no GEO accession.
 
-**Figure S1.** Data object: the six-class composition of official kernel-window time, workbook `manuscript/data/table_S1_S3_e3_profile.xlsx`; figure file `manuscript/figures/figS1_e3_profile.png`. The directory has no PDF of the same name. The input is the thread-limit 1, 800×2,000, Hallmark profile described in the text; the text gives no GEO accession for that slice.
+**Figure S1.** Data object: the six-class composition of official kernel-window time, workbook `manuscript/data/figS1_e3_profile.xlsx`; figure file `manuscript/figures/figS1_e3_profile.png`. The directory has no PDF of the same name. The input is the thread-limit 1, 800×2,000, Hallmark profile described in the text; the text gives no GEO accession for that slice.
 
-**Figure 6.** Data object: output differences on the measured inputs, workbook `manuscript/data/fig5_error.xlsx`; figure file `manuscript/figures/fig6_error.png`. The CSOmap TPM and ligand–receptor tables are those of [21]; the text gives no further GEO accession.
+**Figure 6.** Data object: output differences on the measured inputs, workbook `manuscript/data/fig6_error.xlsx`; figure file `manuscript/figures/fig6_error.png`. The CSOmap TPM and ligand–receptor tables are those of [21]; the text gives no further GEO accession.
 
 **Figure 7.** Data object: per-rung kernel times of the synthetic scaling ladders, workbook `manuscript/data/fig7_scale.xlsx`; figure file `manuscript/figures/fig7_scale.png`. As stated in the text, the ladders use synthetic input under seed 21 and are not a public expression matrix.
 
-**Figure 8.** Data object: the historical cell × gene tables from the scTenifoldNet and scTenifoldKnk READMEs, workbook `manuscript/data/fig7_tenifold_readme.xlsx`; figure file `manuscript/figures/fig8_tenifold_readme.png`. The numbers are taken from those two READMEs in the repository above.
+**Figure 8.** Data object: the historical cell × gene tables from the scTenifoldNet and scTenifoldKnk READMEs, workbook `manuscript/data/fig8_tenifold_readme.xlsx`; figure file `manuscript/figures/fig8_tenifold_readme.png`. The numbers are taken from those two READMEs in the repository above.
 
-**Figure 9.** Data object: end-to-end kernel time and peak memory on the in-house lung adenocarcinoma 800×2,000 slice; figure file `manuscript/figures/fig9_agent_e2e.png`. `manuscript/data/` has no Figure 9 workbook; the same values are in Table 10. The lung adenocarcinoma dataset has no GEO accession and is released after a later publication.
+**Figure 9.** Data object: end-to-end kernel time and peak memory on the in-house lung adenocarcinoma 800×2,000 slice, workbook `manuscript/data/fig9_agent_e2e.xlsx` (Table 10); figure file `manuscript/figures/fig9_agent_e2e.png`. The lung adenocarcinoma dataset has no GEO accession and is released after a later publication.
 
 GSE131907, used in Tables 4–7, is obtained from GEO; this machine does not hold that matrix. The workbook for Table S4 is `manuscript/data/table_S4_cross_machine.xlsx`.
 
