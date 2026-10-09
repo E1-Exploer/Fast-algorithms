@@ -5,7 +5,10 @@ Does not recompute timings. The time ratio is 时间比（来源）.
 Panel A encodes only the sign of that ratio.
 Panel B is Fast seconds divided by the shortest Fast seconds of the same
 algorithm at the large tier. The reference is 1, the fastest machine
-on that algorithm. Absolute seconds are not compared across algorithms.
+on that algorithm. Panel B requires at least two usable machine results.
+Absolute seconds are not compared across algorithms. Missing cells include
+unreturned runs and runs excluded after timeout, crash or numerical failure.
+This script writes the figure only; it does not overwrite the XLSX workbooks.
 """
 
 from __future__ import annotations
@@ -19,15 +22,13 @@ import matplotlib.pyplot as plt
 import openpyxl
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch
-from openpyxl import Workbook
 
 plt.rcParams["font.family"] = ["DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 
-ROOT = Path("/root/data/github/Fast-algorithms/manuscript")
+ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "data" / "table_S4_cross_machine.xlsx"
 FIG = ROOT / "figures"
-OUT_XLSX = ROOT / "data" / "fig10_cross_machine.xlsx"
 
 MACHINES = [
     ("i5-10300H · 32 GB · GTX 1660 Ti", "i5-10300H", "10th"),
@@ -102,72 +103,10 @@ def main():
                 times.append(rec["Fast秒"])
         fastest[algo] = min(times) if times else None
 
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "fig10"
-    ws.append(
-        [
-            "panel",
-            "algorithm",
-            "machine",
-            "group",
-            "tier",
-            "official_s",
-            "fast_s",
-            "time_ratio",
-            "direction",
-            "fastest_fast_s",
-            "fast_over_fastest",
-        ]
-    )
-    for algo in ALGORITHMS:
-        for key, _label, group in MACHINES:
-            rec = lookup.get((algo, key, "Large"))
-            if rec is None:
-                ws.append(["A", algo, key, group, "Large", None, None, None, "not returned", fastest[algo], None])
-                continue
-            ratio = rec["时间比（来源）"]
-            direction = "rewrite faster" if ratio > 1 else "official faster"
-            rel = rec["Fast秒"] / fastest[algo]
-            ws.append(
-                [
-                    "A",
-                    algo,
-                    key,
-                    group,
-                    "Large",
-                    rec["官方秒"],
-                    rec["Fast秒"],
-                    ratio,
-                    direction,
-                    fastest[algo],
-                    rel,
-                ]
-            )
-            ws.append(
-                [
-                    "B",
-                    algo,
-                    key,
-                    group,
-                    "Large",
-                    rec["官方秒"],
-                    rec["Fast秒"],
-                    ratio,
-                    direction,
-                    fastest[algo],
-                    rel,
-                ]
-            )
-    ws2 = wb.create_sheet("来源")
-    ws2.append(["field", "value"])
-    ws2.append(["source", str(SRC)])
-    ws2.append(["sheet", "S4明细"])
-    ws2.append(["panel_A", "Large tier; tile color is the sign of 时间比（来源） only"])
-    ws2.append(["panel_B", "fast_s / minimum fast_s of the same algorithm at the large tier"])
-    ws2.append(["reference", "1 is the shortest Fast time on that algorithm"])
-    ws2.append(["omitted", "scTenifoldNet has no usable large-tier row"])
-    wb.save(OUT_XLSX)
+    comparable_algorithms = [
+        algo for algo in ALGORITHMS
+        if sum((algo, key, "Large") in lookup for key, _, _ in MACHINES) >= 2
+    ]
 
     n = len(MACHINES)
     fig = plt.figure(figsize=(7.7, 5.55), layout="constrained")
@@ -214,7 +153,8 @@ def main():
     for ax in (ax_a, ax_b):
         ax.axhspan(7.5, 9.5, color="#F4F7FB", zorder=0)
 
-    for j, algo in enumerate(ALGORITHMS):
+    relative_times = []
+    for j, algo in enumerate(comparable_algorithms):
         if fastest[algo] is None:
             continue
         for i, (key, _label, _group) in enumerate(MACHINES):
@@ -222,7 +162,8 @@ def main():
             if rec is None or not rec["Fast秒"] or rec["Fast秒"] <= 0:
                 continue
             rel = rec["Fast秒"] / fastest[algo]
-            dy = (j - (len(ALGORITHMS) - 1) / 2) * 0.028
+            relative_times.append(rel)
+            dy = (j - (len(comparable_algorithms) - 1) / 2) * 0.028
             ax_b.scatter(
                 rel,
                 i + dy,
@@ -233,9 +174,9 @@ def main():
             )
     ax_b.axvline(1, color=INK, lw=0.7, zorder=1)
     ax_b.set_xscale("log")
-    ax_b.set_xlim(0.8, 180)
+    ax_b.set_xlim(0.8, max(relative_times, default=1) * 1.15)
     ax_b.set_xlabel("Fast seconds / fastest machine on that algorithm", fontsize=8)
-    ax_b.set_title("B   Relative Fast time", loc="left", fontsize=10, color=INK, pad=6)
+    ax_b.set_title("B   Relative Fast time (≥2 machines)", loc="left", fontsize=9, color=INK, pad=6)
     ax_b.tick_params(axis="y", left=False, labelleft=False)
     ax_b.tick_params(axis="x", labelsize=7.5, colors=INK)
     ax_b.spines["top"].set_visible(False)
@@ -246,12 +187,12 @@ def main():
     handles = [
         Line2D([0], [0], marker="s", color="none", markerfacecolor=BLUE, markersize=8, label="Ratio > 1"),
         Line2D([0], [0], marker="s", color="none", markerfacecolor=ORANGE, markersize=8, label="Ratio < 1"),
-        Line2D([0], [0], marker="s", color="none", markerfacecolor=MISSING, markeredgecolor="#CCCCCC", markersize=8, label="Not returned"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=MISSING, markeredgecolor="#CCCCCC", markersize=8, label="No usable paired result"),
     ]
     ax_a.legend(
         handles=handles,
         loc="upper center",
-        bbox_to_anchor=(0.5, -0.28),
+        bbox_to_anchor=(0.5, -0.24),
         ncol=3,
         frameon=False,
         fontsize=7.5,
@@ -264,7 +205,7 @@ def main():
     pdf = FIG / "fig10_cross_machine.pdf"
     fig.savefig(png, dpi=300)
     fig.savefig(pdf)
-    print("wrote", png, pdf, OUT_XLSX)
+    print("wrote", png, pdf)
 
 
 if __name__ == "__main__":
