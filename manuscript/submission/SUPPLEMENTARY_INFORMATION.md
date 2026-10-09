@@ -8,7 +8,7 @@ These items support the main text. They are not additional results. Nature Biote
 
 **Extended Data Tables 1–3.** The six-class profile counts behind Extended Data Fig. 1, corresponding to Tables S1–S3. Workbook: `manuscript/data/table_S1_S3_e3_profile.xlsx`.
 
-**Extended Data Table 4.** Direction of the time ratio across 13 machine configurations, corresponding to Table S4. Workbook: `manuscript/data/table_S4_cross_machine.xlsx`.
+**Extended Data Table 4.** Direction of the time ratio across 14 machine configurations, corresponding to Table S4. Workbook: `manuscript/data/table_S4_cross_machine.xlsx`.
 
 **Additional workbook kept with the main comparison.** singscore and GSVA z-score at thread limits of 1, 4 and 16 are not part of Figure 3. Workbook: `manuscript/data/supplement_threads_singscore_gsva.xlsx`.
 
