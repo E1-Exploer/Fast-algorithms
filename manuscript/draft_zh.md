@@ -2,15 +2,6 @@
 
 **scLazy: computing only what is read — batching, blocking and reuse of intermediate results in single-cell analysis**
 
-Yuen Zeng¹#、Ruiyan Liu¹#、Hongjie Xie²、Zhangchi Feng、Yangyifei Luo、Yongli Hou¹\*、Lihua Chen¹\*
-
-¹ 空军军医大学基础医学院免疫学教研室，西安
-² 北京航空航天大学 WSELab
-
-# 共同第一作者。
-\* 通讯作者。Yongli Hou，hylyt222qb@fmmu.edu.cn；Lihua Chen，chenlh@fmmu.edu.cn。二人单位同为空军军医大学（第四军医大学）基础医学院免疫学教研室。通讯地址：陕西省西安市新城区长乐西路 169 号，710032。
-Zhangchi Feng 与 Yangyifei Luo 的单位暂缺。
-
 Yuen Zeng¹#, Ruiyan Liu¹#, Hongjie Xie², Zhangchi Feng, Yangyifei Luo, Yongli Hou¹\* and Lihua Chen¹\*
 
 ¹ Department of Immunology, School of Basic Medical Sciences, Air Force Medical University, Xi'an, China
