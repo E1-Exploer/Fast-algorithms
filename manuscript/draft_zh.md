@@ -192,6 +192,14 @@ The sharing experiments check outputs, gene and cell identities, random sampling
 
 The synthetic scale ladders use seed 21. Each rung keeps one or three independent processes per side and reports the median. The exact replicate count is in the per-rung workbook. On the official side, a run longer than 180 s, a non-zero exit or an out-of-memory stop is censored. The Fast limits are 900 s of kernel time and 1,020 s of wall-clock time for the full process. After the first official censoring, no higher rung is started. Python ladder timing includes importing the algorithm package. The official side is timed after `library`. Because the stopping thresholds and the timed intervals differ, whether a ladder finishes applies only to this timing protocol. The CSOmap ladder replicates the example cells and adds a small perturbation, and is reported on that extended input.
 
+### 语言模型的使用
+
+稿件文字曾在作者的编辑环境中由大语言模型协助修改。该模型不是作者，也不满足署名条件。研究设计、测量、数值和最终文本由作者负责。投稿前由作者确认所用工具的名称、提供方和版本，并写入本段。
+
+### Use of a large language model
+
+A large language model was used to revise the wording of this manuscript in the authors' editing environment. The model is not an author and does not meet authorship criteria. The study design, measurements, numbers and final text remain the authors' responsibility. Before submission, the authors confirm the tool name, provider and version and record them in this paragraph.
+
 ## 结果
 
 本节按图 1 的两层来组织。时间与内存对比、算子消融和单包版本更新看的是方法内部的改写。跨方法共享看的是方法之间的复用。第二轮和第三轮分别在这两层上继续做。
