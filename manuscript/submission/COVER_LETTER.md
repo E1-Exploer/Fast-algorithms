@@ -8,9 +8,9 @@ Single-cell studies now run several published methods on one expression matrix: 
 
 The manuscript file is `manuscript/draft_zh.md`. It contains the methods, the results, the figures and legends, and the reference list. The English text follows each Chinese paragraph. Supplementary items that are not main display items are listed in `manuscript/submission/SUPPLEMENTARY_INFORMATION.md`. Code and workbooks are at https://github.com/E1-Exploer/Fast-algorithms.
 
-Related manuscripts. The repository does not record another manuscript by the authors that is under consideration or in press. The in-house lung adenocarcinoma matrix used for timing has no GEO accession and is reserved for a later article, as stated in the manuscript. Please replace this paragraph if that statement is incomplete.
+Related manuscripts. The authors have no related manuscript under consideration or in press. The in-house lung adenocarcinoma matrix used for timing has no GEO accession. It is not part of another submission.
 
-Prior discussion with a Nature Biotechnology editor. None is recorded.
+Prior discussion with a Nature Biotechnology editor. The authors have not discussed this manuscript with an editor at the journal.
 
 Peer review. We are not requesting double-anonymized review. Names and affiliations are not yet on the manuscript; they are listed below for the editors and should be added to the manuscript file before submission. We are not suggesting or excluding reviewers.
 

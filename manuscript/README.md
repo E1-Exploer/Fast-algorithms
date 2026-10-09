@@ -32,6 +32,7 @@
 | 图 7 | 规模阶梯 | [fig7_scale.png](figures/fig7_scale.png) | [fig7_scale.xlsx](data/fig7_scale.xlsx) |
 | 图 8 | scTenifold README 历史阶梯 | [fig8_tenifold_readme.png](figures/fig8_tenifold_readme.png) | [fig8_tenifold_readme.xlsx](data/fig8_tenifold_readme.xlsx) |
 | 图 9 | 智能体端到端核时间与峰值内存 | [fig9_agent_e2e.png](figures/fig9_agent_e2e.png) | [fig9_agent_e2e.xlsx](data/fig9_agent_e2e.xlsx)，即正文表 10。同目录另有 [fig9_agent_e2e.pdf](figures/fig9_agent_e2e.pdf) |
+| 图 10 | 跨机型大档方向与 Fast 相对用时 | [fig10_cross_machine.png](figures/fig10_cross_machine.png) | [fig10_cross_machine.xlsx](data/fig10_cross_machine.xlsx)，数值取自补充表 S4，没有新测量。同目录另有 [fig10_cross_machine.pdf](figures/fig10_cross_machine.pdf) |
 
 补充表 S4 为 [table_S4_cross_machine.xlsx](data/table_S4_cross_machine.xlsx)。singscore 与 GSVA z-score 的线程上限 1/4/16 为 [supplement_threads_singscore_gsva.xlsx](data/supplement_threads_singscore_gsva.xlsx)，不并入图 3。旧文件名的工作簿仍留在 `data/`，正文引用的是上表中的图号文件名。
 
