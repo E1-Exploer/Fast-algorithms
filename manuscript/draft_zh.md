@@ -76,9 +76,9 @@ Taken over the five pairs, Fast was faster on each of the three tasks. Taken pai
 
 Several further groups are reported on their own and are not merged into Figure 1. The comparison at thread limits of 1, 4 and 16 covers singscore and GSVA z-score on two subsets only. The Fast time barely changes across the three thread limits, whereas the original GSVA z-score time rises with the limit. The earlier synthetic wall-clock runs for CellChat and WGCNA set the Fast thread limit to 16 [19,28]. In both, the advantage grows with scale, and the output matches the original side. The maximum absolute difference in CellChat communication probability is 1.67×10^-16. The maximum absolute error of the WGCNA topological overlap matrix is 0. In a separate comparison of two Fast versions, switching to blocked counting cuts cold-start peak memory by 85.7%. A cold start here is a newly launched process that has not yet executed the kernel, and its peak RSS includes the import; a warm start is a later repeat inside the same process. The 85.7% figure compares the two versions' cold-start peak RSS and is not the median of seven warm runs in one process.
 
-![Figure 1](figures/fig3_time_memory.png)
+![](figures/fig3_time_memory.png)
 
-Figure 1. Single-threaded time and memory ratios
+Single-threaded time and memory ratios
 
 ### 同语言转写：一次未能把语言与算法分开的分解 / Same-language transcription: an attempted decomposition that does not separate language from algorithm
 
@@ -86,7 +86,7 @@ The ratios of the main comparison mix two differences at once, because the basel
 
 To probe the split, a pure-Python transcription (`naive-py`) was written for the same PBMC slice (800 cells × 2,000 genes, Hallmark, thread limit 1). It does not call the Fast sharing or reuse paths. Each gene set is re-sorted or re-standardised, and the full intermediate arrays are kept. Its output matches Fast element by element (maximum absolute difference 0). The original GSVA z-score implementation standardises once, with `t(scale(t(X)))` before the set loop. The transcription, by contrast, re-standardises once per gene set.
 
-**Table 1. Same-language time ratios.**
+**Same-language time ratios.**
 
 | Task | Original R (s) | naive-py (s) | Fast (s) | R_naive | R_algo | R_total | Product relative error |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -99,27 +99,27 @@ Table 1 does not separate the language difference from the algorithm difference.
 
 Figure 2 marks which optimisations each computational step uses. A filled entry means the optimisation is used. A blank entry means it is not. The four columns are batched computation, retaining only the summary quantities a formula reads, streaming and blocking, and reuse of intermediate results. An entry records use only. It does not encode time or memory.
 
-![Figure 2](figures/fig4_operator_occupancy.png)
+![](figures/fig4_operator_occupancy.png)
 
-Figure 2. The four optimisation classes used by each computational step
+The four optimisation classes used by each computational step
 
 Figure 3 is divided by algorithm. Dark bars are the path with the optimisation on. Light bars of the same colour are the path with that step off. The ablations compare Fast with one step on or off. singscore takes 3.095 s with `share_ranks=False` and 0.094 s with the shared ranking. These two times are an ablation of the Fast code alone. The 2.725 s original R baseline quoted in Table 1 and Figure 1 is a different baseline, so the ratios that follow from them (32.9 and 29.0) are not in conflict. Reusing one subexpression across several objects removes repeated work. For NNDSVD, initialisation previously required one factorisation per rank (ranks 4, 8 and 12 in Figure 3); batching these into a single Gram computation removes two of the three factorisations, an instance of class A. When the step is already cheap, sharing changes the time only a little. The 2,000-gene scTenifoldNet result is a single run: 13.5 s on the secular path and 7,914 s for direct singular value decomposition [29,30]. The comparison is between two eigenvalue algorithms, and equivalence was checked on a 40-gene example. This comparison is a single run at 2,000 genes, and its equivalence check is two orders of magnitude smaller than the timed input, so the resulting 586-fold ratio is indicative rather than a statistical estimate.
 
-![Figure 3](figures/fig5_ablation.png)
+![](figures/fig5_ablation.png)
 
-Figure 3. Kernel time of the operator ablations
+Kernel time of the operator ablations
 
 To see where the time is spent, the original implementations were profiled (Figure 4; details in Extended Data Tables 1–3). Inside the kernel window at a thread limit of 1 on 800×2,000, the reusable-preparation share is 96.97% for singscore, 4.96% for GSVA z-score and 0 for AUCell. The three values span almost the whole range, so no single summary of them is meaningful, and the three mechanisms are distinct. For singscore, 95.45% falls on a per-set dispersion estimate (`dispersionFun = mad`). The original score formula does not read that return value. The current Fast code still computes the MAD and returns dispersion. Of the GSVA z-score time, 95.04% is one `t(scale(t(X)))` before the set loop. Of the AUCell window, 70.70% is `.auc` sorting ranks inside each set, which is the recovery-AUC formula itself. The reusable-preparation shares of singscore and GSVA z-score fall as the gene count increases. When the input is extended to 10^5 columns by repeating the original cell columns, the reusable-preparation share does not increase for any of the three tasks. This group is instrumented wall clock. The profile locates computation that can be removed, and the size of the gain depends on the task and the scale.
 
-![Figure 4](figures/figS1_e3_profile.png)
+![](figures/figS1_e3_profile.png)
 
-Figure 4. Composition of kernel-window time in the original implementations. Thread limit 1, 800×2,000, Hallmark; the bars are the share of that profile's samples and the six classes sum to 100%, with details in Extended Data Tables 1–3. The effective Rprof sampling interval was 0.010 s.
+Composition of kernel-window time in the original implementations. Thread limit 1, 800×2,000, Hallmark; the bars are the share of that profile's samples and the six classes sum to 100%, with details in Extended Data Tables 1–3. The effective Rprof sampling interval was 0.010 s.
 
 ### 跨方法共享进一步减少排序与网络构建 / Cross-method sharing further reduces sorting and network construction
 
 Building on independent calls of the same Fast version, CellWorkflow further removes duplicated preparation between methods (Table 2): the statistics combination reduces the calls to the mean, variance and standardisation to one each, and the ranking combination reduces the vectors participating in a full sort from 2,400 to 800, restoring each method's own tie-rank rules.
 
-**Table 2. Independent and shared calls on the same 800 cells of GSE131907.**
+**Independent and shared calls on the same 800 cells of GSE131907.**
 
 | Workload | Actual scale | Time (s) | Ratio | RSS (MiB) |
 | --- | --- | --- | --- | --- |
@@ -138,7 +138,7 @@ On output consistency, the ES/NES values of the ranking combination and all 315 
 
 On the earlier Fast version that already shared the expression ranking, the second round further reduces set-member preparation, control-sampling preparation and fixed-prior handling (Table 3).
 
-**Table 3. Results of the second-round optimisation relative to the frozen earlier Fast version.**
+**Results of the second-round optimisation relative to the frozen earlier Fast version.**
 
 | Workload | Time (s) | Ratio | RSS (MiB) |
 | --- | --- | --- | --- |
@@ -154,7 +154,7 @@ The ratios in Table 3 span 0.93–7.48. The gain is concentrated where a prepara
 
 Using the complete second-round implementation as the baseline, the third round evaluates cisTarget set batching, CellOracle cross-target batch sharing and the scTenifoldNet sparse prior (Table 4).
 
-**Table 4. Results of the third round relative to the complete second-round Fast baseline.**
+**Results of the third round relative to the complete second-round Fast baseline.**
 
 | Workload | Time (s) | Ratio | RSS (MiB) |
 | --- | --- | --- | --- |
@@ -170,7 +170,7 @@ The ratios in Table 4 span 1.00–1.76, and the gains are still in preparation t
 
 The READMEs of the individual packages also record version updates on the same GSE131907 slice (Table 5). This group was measured once per side and is listed separately from the three-run single-threaded medians.
 
-**Table 5. Single measurements of version updates within individual packages on GSE131907.**
+**Single measurements of version updates within individual packages on GSE131907.**
 
 | Computational step and version | Genes/targets | Kernel time (s) | Process peak RSS (GB) |
 | --- | --- | --- | --- |
@@ -193,7 +193,7 @@ Figure 5B shows the ranking correlations when the random numbers differ: 0.985 f
 
 For a variability reference, each original implementation was run with five seeds (21–25) and every pair was compared, 10 pairs in all (Table 6). Repeating the same seed gives a correlation of 1.0000, so the original implementation is deterministic at a fixed seed and the difference is not run-to-run noise at that seed. At the precision of five seeds the GENIE3 Fast correlation and the lowest original pair are indistinguishable. The NicheNet multi-ligand forest Fast correlation lies below the original minimum. With 10 pairs neither comparison is a formal test, so the pairs are a descriptive reference only and not a null distribution: they do not show that Fast correlations lie inside the variation the seed produces. GRNBoost2's Fast correlation falls inside the original range, but the early-stopping quantity still differs, so it remains a different estimator.
 
-**Table 6. Original cross-seed correlation and Fast correlation.**
+**Original cross-seed correlation and Fast correlation.**
 
 | Method | Original cross-seed Spearman (min/median/max) | Same-seed repeat | Original vs Fast | Reading |
 | --- | --- | --- | --- | --- |
@@ -205,9 +205,9 @@ Whether the numerical tolerance changes a downstream decision was checked on the
 
 The remaining comparisons are short benchmarks or small examples, all with differences at the 10^-13 level or 0: scTenifoldNet's floored Z-scores on 40 genes [29], scTenifoldKnk's regulatory scores when only scores are returned [30], cisTarget's recovery-curve AUC on a five-motif test library [14], and ranking plus Geary computation against the original C++ on the fixed GSE131907 graph (maximum difference 6.33×10^-15) [15].
 
-![Figure 5](figures/fig6_error.png)
+![](figures/fig6_error.png)
 
-Figure 5. Output differences on the measured inputs
+Output differences on the measured inputs
 
 ### 规模检验 / Scaling tests
 
@@ -225,7 +225,7 @@ The two lowest ratios (WGCNA 1.08, Brunet 1.03) are within the range that timing
 
 The 16 Fast-faster ladders in Table 7 are still above 1 at the largest paired rung. CellOracle's crossing comes from one machine at a thread limit of 1, and across machines its direction changes. After the crossing, CellChat and CellOracle still grow faster on the Fast side than on the original side.
 
-**Table 7. Largest commonly completed rung of each scaling ladder.**
+**Largest commonly completed rung of each scaling ladder.**
 
 | Ladder | Axis and genes | Rung | Original kernel time (s) | Fast kernel time (s) | Ratio | Direction |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -254,21 +254,21 @@ The 16 Fast-faster ladders in Table 7 are still above 1 at the largest paired ru
 
 After the original implementations stop, the Fast versions of 18 ladders complete one larger rung. That scale is 2 to 333 times the last scale the original side completed. Once the original side of scTenifoldNet and scTenifoldKnk is censored from 640 genes, Fast completes 5,120 genes in both cases. Those higher rungs were measured after the original side had already reached its 180 s limit, while Fast could still use a 900 s limit. The speed comparison is the time ratio on a rung that both sides completed. Most Fast versions are shorter at the same scale. The six ladders above are faster on the original side at that rung. Kernel times for each rung are in `data/fig7_scale.xlsx`.
 
-![Figure 6](figures/fig7_scale.png)
+![](figures/fig7_scale.png)
 
-Figure 6. Scaling ladders of the optimised algorithms
+Scaling ladders of the optimised algorithms
 
 Figure 7 shows the cell × gene ladders from the scTenifoldNet and scTenifoldKnk READMEs, rung by rung. Panel A is Net time, panel B is Knk time, and panel C is Net memory. Orange squares are the original version. Blue circles are the local Fast implementation. All eight rungs have values on both sides. At 7500×5000, Net falls from 36,960 s to 122.1 s, and Knk falls from 36,927 s to 18.65 s. The largest official rung in the Knk table is 7500×7500, from 616.12 min to 43.92 s.
 
-![Figure 7](figures/fig8_tenifold_readme.png)
+![](figures/fig8_tenifold_readme.png)
 
-Figure 7. Historical ladders from the scTenifold READMEs
+Historical ladders from the scTenifold READMEs
 
 ### 智能体规划下的评分核时间与进程墙钟时间 / Scoring kernel time and process wall time under agent planning
 
 To compare per-method calls with the shared entry, this study uses a set of cases (Table 8, Figure 8, Table 9). The input is the in-house LUAD slice described above (800 cells × 2,000 genes, seed 21). The thread limit is 1. Each runtime is the median of three independent process measurements. In Table 9, A and B use new measurements, whereas C reuses the existing original-run records. Table 8 and Figure 8 are kernel times of the scoring calls. They do not include model inference, tool dispatch or data preparation. Table 9 is the process wall time of the same request: the Elapsed time from `/usr/bin/time -v`, including interpreter start, package loading, reading the matrix and gene sets, the prior, scoring and writing, and excluding model inference and tool dispatch. A request names the scores to compute and does not say which preparation to merge. The evaluation has three conditions. In A, only the per-method Fast interfaces are available, and the plan calls each method separately. In B, the same interfaces are available together with a skill. The skill states which preparations share a definition: AUCell, ssGSEA and aREA share one expression ranking and then restore their own tie ranks; scores based on means and variances share one mean, variance and standardisation; scores joined to one VISION graph share that graph. Condition B executes the shared CellWorkflow entry points. Validation of this condition is limited to the execution of the shared entry points. In C, the authors' R implementations are run in sequence.
 
-**Table 8. Scoring kernel times on the in-house LUAD 800×2,000 slice.**
+**Scoring kernel times on the in-house LUAD 800×2,000 slice.**
 
 | Request | Content | A | B | A/B | A RSS | B RSS | C | C RSS |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -280,13 +280,13 @@ To compare per-method calls with the shared entry, this study uses a set of case
 
 Instrumented counts show that repeated calls to the mean, the variance, standardisation and sorting were merged in B. The scores from A and B are identical element by element except for VAM, whose maximum absolute difference is 1.14×10^-13. Ranking-sharing requests have kernel-time A/B ratios of 1.54, 1.63 and 9.36. R1, which shares only preparation related to means and variances, is 1.16. R5 is 0.88, and this request was shared as well. A/C on the kernel is 0.032–0.442.
 
-![Figure 8](figures/fig9_agent_e2e.png)
+![](figures/fig9_agent_e2e.png)
 
-Figure 8. Kernel time and peak memory under agent planning
+Kernel time and peak memory under agent planning
 
 The shared plan is shorter on the process wall for all five requests (Table 9). R5 reverses direction: the kernel-time ratio is 0.88 and the process-wall ratio is 1.34. For R3, A and B build the neighbour graph inside the process, while C receives a graph built before the R process, so the R3 C/A ratio does not include that construction.
 
-**Table 9. Process wall time of the same five requests.**
+**Process wall time of the same five requests.**
 
 | Request | A | B | C | A/B (wall) | C/A |
 | --- | --- | --- | --- | --- | --- |
@@ -302,9 +302,9 @@ The test package was sent to the 14 configurations in Extended Data Table 4 (8�
 
 Of 30 algorithm–size combinations, 24 keep the same implementation faster on every machine with a usable record. At the medium and large tiers the exception is CellOracle. scTenifoldNet passed the numerical check at those tiers only on the arm64 Mac (1,562 and 1,787). scTenifoldKnk agrees on all 12 medium-tier machines and all 11 large-tier machines. Figure 9 shows large-tier direction. Every returned entry is above 1 except CellOracle. The ratio is not monotonic in processor generation or logical-core count (large-tier Spearman −0.78 for Arboreto and 0.65 for NicheNet).
 
-![Figure 9](figures/fig10_cross_machine.png)
+![](figures/fig10_cross_machine.png)
 
-Figure 9. Large-tier direction and relative Fast time
+Large-tier direction and relative Fast time
 
 CellOracle flips on 4 of 10 machines. Six machines stay faster on the original side at all three tiers (median ratio 0.60–0.83). Two machines with the same Core Ultra 7 155H and 16 physical cores split by operating system: Windows 10 gives 1.66 and 1.81, and Windows 11 gives 0.44 and 0.42. The scale-ladder crossing of 1 is one machine at a thread limit of 1. At the small tier the direction is less stable (AUCell 8 of 11, NMF 5 against 3 with one ratio of 1.00, scTenifoldKnk 9 against 3 of 12). The 27 exclusions are 10 timeouts, 11 numerical failures, 3 crashes, 1 missing original result and 2 records with original seconds of 0. Of 34 reduced-tier labels, 22 remain usable; four arm64 labels lack complete dimensions (Extended Data Table 4).
 
@@ -360,9 +360,9 @@ Abbreviations used below are: AUC, area under the curve; ES and NES, enrichment 
 
 Three reporting conventions apply. First, numbers in the tables are reproduced from the measurement workbooks at the precision recorded there; every table entry is the median of three fresh processes, and the per-replicate records are in the workbooks listed in the data and code availability section. Numbers quoted in running text are rounded to three significant figures. No claim of dispersion is made unless the per-replicate values are stated. Second, **kernel time** is the interval stated for each experiment in Table 11 and **process wall time** is the elapsed time of the whole worker process; the two are never used interchangeably, and the layer being reported is named whenever a ratio is quoted. Third, a **fold** above 1 means that Fast is faster; a value below 1 is reported as the original implementation being faster by its reciprocal.
 
-![Figure 10](figures/fig1_workflow.png)
+![](figures/fig1_workflow.png)
 
-Figure 10. Overall structure of cross-method sharing and where the four optimisations act
+Overall structure of cross-method sharing and where the four optimisations act
 
 ### 四类计算优化 / Four classes of computational optimisation
 
@@ -388,11 +388,11 @@ The unit of computation is the quantity the formula actually reads. A function c
 
 **Reuse of intermediate results (D).** Reuse of an intermediate result is the same principle as common-subexpression elimination: a subexpression with the same inputs and parameters is computed once, and later uses read that copy [22]. Several sets or several calls may recompute a ranking, a moment, a factorisation or a network on the same inputs. Shared objects are passed explicitly in one combined call. If the cell set, gene order, expression layer or parameters change, that object is no longer valid and is prepared again. What is reused is an intermediate result with the same definition. Each method's own tie handling and aggregation remain after that read.
 
-![Figure 11](figures/fig2_operators.png)
+![](figures/fig2_operators.png)
 
-Figure 11. The four evaluation optimisations
+The four evaluation optimisations
 
-**Table 10. Typical shared objects and the conditions for their use.**
+**Typical shared objects and the conditions for their use.**
 
 | Shared object | Used by | Conditions that must be preserved |
 | --- | --- | --- |
@@ -435,7 +435,7 @@ The score-to-graph combination uses one cell-state graph: 20 PCA dimensions, 28 
 
 The experiments are organised under four baselines (Table 11), each reported separately.
 
-**Table 11. Experiment series, compared objects and timing scope.**
+**Experiment series, compared objects and timing scope.**
 
 | Experiment series | Compared objects | Environment and replicates | Timing scope |
 | --- | --- | --- | --- |
@@ -472,31 +472,31 @@ The code, the figures and the workbooks are in the repository https://github.com
 
 The entries below follow the order of the figures in the text and give the data object and where to obtain it. GSE131907 is available from GEO. The in-house LUAD timing archive is not in the repository; its SHA-256 digest is in the repository README.
 
-**Figure 10.** The data object is the schematic of cross-method sharing and of where the four optimisations sit. It contains no expression matrix. The files are `manuscript/figures/fig1_workflow.png` and `manuscript/figures/fig1_workflow.pptx`.
+The data object is the schematic of cross-method sharing and of where the four optimisations sit. It contains no expression matrix. The files are `manuscript/figures/fig1_workflow.png` and `manuscript/figures/fig1_workflow.pptx`.
 
-**Figure 11.** The data object is the four-slide operator figure. The file is `manuscript/figures/fig2_operators.pptx`, with `fig2_operators.png` and `fig2_operators.pdf` in the same directory.
+The data object is the four-slide operator figure. The file is `manuscript/figures/fig2_operators.pptx`, with `fig2_operators.png` and `fig2_operators.pdf` in the same directory.
 
-**Figure 1.** The data object is the time ratio and the memory ratio of each task. The workbook is `manuscript/data/fig3_time_memory.xlsx`, and the figure file is `manuscript/figures/fig3_time_memory.png`. The expression subsets come from 10x Genomics peripheral-blood mononuclear cells [31], the stimulated peripheral-blood mononuclear cells of Kang et al. [32], the ovarian CD4 T-cell file `OV_scRNAseq_CD4.h5ad` (Zenodo 10.5281/zenodo.18520356), GSE39582, GSE17536, and the in-house lung adenocarcinoma dataset. The singscore and GSVA z-score results at thread limits of 1, 4 and 16 are in `manuscript/data/supplement_threads_singscore_gsva.xlsx`.
+The data object is the time ratio and the memory ratio of each task. The workbook is `manuscript/data/fig3_time_memory.xlsx`, and the figure file is `manuscript/figures/fig3_time_memory.png`. The expression subsets come from 10x Genomics peripheral-blood mononuclear cells [31], the stimulated peripheral-blood mononuclear cells of Kang et al. [32], the ovarian CD4 T-cell file `OV_scRNAseq_CD4.h5ad` (Zenodo 10.5281/zenodo.18520356), GSE39582, GSE17536, and the in-house lung adenocarcinoma dataset. The singscore and GSVA z-score results at thread limits of 1, 4 and 16 are in `manuscript/data/supplement_threads_singscore_gsva.xlsx`.
 
-**Figure 2.** The data object is which of the four optimisations each computational step uses. The workbook is `manuscript/data/fig4_operator_occupancy.xlsx`, and the figure file is `manuscript/figures/fig4_operator_occupancy.png`.
+The data object is which of the four optimisations each computational step uses. The workbook is `manuscript/data/fig4_operator_occupancy.xlsx`, and the figure file is `manuscript/figures/fig4_operator_occupancy.png`.
 
-**Figure 3.** The data object is the kernel time of the ablations. The workbook is `manuscript/data/fig5_ablation.xlsx`, and the figure file is `manuscript/figures/fig5_ablation.png`. singscore and PAGODA2 use the PBMC 800×2,000 slice of the pbmc3k dataset [31].
+The data object is the kernel time of the ablations. The workbook is `manuscript/data/fig5_ablation.xlsx`, and the figure file is `manuscript/figures/fig5_ablation.png`. singscore and PAGODA2 use the PBMC 800×2,000 slice of the pbmc3k dataset [31].
 
-**Figure 4.** The data object is the six-class composition of original kernel-window time. The workbook is `manuscript/data/figS1_e3_profile.xlsx`, and the figure file is `manuscript/figures/figS1_e3_profile.png`. Extended Data Tables 1–3 are `manuscript/data/ed_tables1-3_e3_profile.xlsx`. The input is the profile at a thread limit of 1 on 800×2,000 with Hallmark.
+The data object is the six-class composition of original kernel-window time. The workbook is `manuscript/data/figS1_e3_profile.xlsx`, and the figure file is `manuscript/figures/figS1_e3_profile.png`. Extended Data Tables 1–3 are `manuscript/data/ed_tables1-3_e3_profile.xlsx`. The input is the profile at a thread limit of 1 on 800×2,000 with Hallmark.
 
-**Figure 5.** The data object is the output difference on the measured inputs. The workbook is `manuscript/data/fig6_error.xlsx`, and the figure file is `manuscript/figures/fig6_error.png`. The CSOmap TPM and ligand–receptor tables are those of [21].
+The data object is the output difference on the measured inputs. The workbook is `manuscript/data/fig6_error.xlsx`, and the figure file is `manuscript/figures/fig6_error.png`. The CSOmap TPM and ligand–receptor tables are those of [21].
 
-**Figure 6.** The data object is the kernel time of each rung on the synthetic scaling ladders. The workbook is `manuscript/data/fig7_scale.xlsx`, and the figure file is `manuscript/figures/fig7_scale.png`. The ladders use synthetic input under seed 21.
+The data object is the kernel time of each rung on the synthetic scaling ladders. The workbook is `manuscript/data/fig7_scale.xlsx`, and the figure file is `manuscript/figures/fig7_scale.png`. The ladders use synthetic input under seed 21.
 
-**Figure 7.** The data object is the historical cell-by-gene table in the scTenifoldNet and scTenifoldKnk READMEs. The workbook is `manuscript/data/fig8_tenifold_readme.xlsx`, and the figure file is `manuscript/figures/fig8_tenifold_readme.png`. The numbers are taken from those two READMEs in the repository above.
+The data object is the historical cell-by-gene table in the scTenifoldNet and scTenifoldKnk READMEs. The workbook is `manuscript/data/fig8_tenifold_readme.xlsx`, and the figure file is `manuscript/figures/fig8_tenifold_readme.png`. The numbers are taken from those two READMEs in the repository above.
 
-**Figure 8.** The data object is the scoring kernel time and peak memory on the in-house lung adenocarcinoma 800×2,000 slice. It excludes model inference and tool dispatch. The workbook is `manuscript/data/fig9_agent_e2e.xlsx`, which is Table 8. The figure file is `manuscript/figures/fig9_agent_e2e.png`. The in-house lung adenocarcinoma slice is not yet deposited and is not in the public material.
+The data object is the scoring kernel time and peak memory on the in-house lung adenocarcinoma 800×2,000 slice. It excludes model inference and tool dispatch. The workbook is `manuscript/data/fig9_agent_e2e.xlsx`, which is Table 8. The figure file is `manuscript/figures/fig9_agent_e2e.png`. The in-house lung adenocarcinoma slice is not yet deposited and is not in the public material.
 
-**Table 9.** The data object is the process wall time of the same five requests. The workbook is `manuscript/data/table11_agent_process_wall.xlsx`. A and B were newly measured with `/usr/bin/time -v`. C is the Elapsed time of the original runs. Model inference is excluded. The R3 entry for C excludes the neighbour graph.
+The data object is the process wall time of the same five requests. The workbook is `manuscript/data/table11_agent_process_wall.xlsx`. A and B were newly measured with `/usr/bin/time -v`. C is the Elapsed time of the original runs. Model inference is excluded. The R3 entry for C excludes the neighbour graph.
 
-**Figure 9.** The data object is the large-tier direction in Extended Data Table 4 and, for the nine algorithms with usable records from multiple machines, each machine's Fast runtime divided by the shortest Fast runtime for that algorithm at the same tier. The workbook is `manuscript/data/fig10_cross_machine.xlsx`, and the figure file is `manuscript/figures/fig10_cross_machine.png`. The numbers are taken from `manuscript/data/ed_table4_cross_machine.xlsx`. No new measurement was added.
+The data object is the large-tier direction in Extended Data Table 4 and, for the nine algorithms with usable records from multiple machines, each machine's Fast runtime divided by the shortest Fast runtime for that algorithm at the same tier. The workbook is `manuscript/data/fig10_cross_machine.xlsx`, and the figure file is `manuscript/figures/fig10_cross_machine.png`. The numbers are taken from `manuscript/data/ed_table4_cross_machine.xlsx`. No new measurement was added.
 
-**Extended Data Table 4.** The data object is the per-machine direction and timing record, including the tier labels and the reduced-tier labels discussed in the reproducibility section. The workbook is `manuscript/data/ed_table4_cross_machine.xlsx`. GSE131907, used in Table 2 and Tables 3 to 5, is available from GEO. The in-house lung adenocarcinoma slice is not yet deposited and is not in the public material.
+The data object is the per-machine direction and timing record, including the tier labels and the reduced-tier labels discussed in the reproducibility section. The workbook is `manuscript/data/ed_table4_cross_machine.xlsx`. GSE131907, used in Table 2 and Tables 3 to 5, is available from GEO. The in-house lung adenocarcinoma slice is not yet deposited and is not in the public material.
 
 ## 致谢 / Acknowledgements
 
