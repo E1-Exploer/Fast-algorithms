@@ -462,7 +462,7 @@ The entries below follow the order of the figures in the text and give the data 
 
 **Figure 5.** The data object is the kernel time of the ablations. The workbook is `manuscript/data/fig5_ablation.xlsx`, and the figure file is `manuscript/figures/fig5_ablation.png`. singscore and PAGODA2 use the PBMC 800×2,000 slice of the pbmc3k dataset [31].
 
-**Figure S1.** The data object is the six-class composition of original kernel-window time. The workbook is `manuscript/data/figS1_e3_profile.xlsx`, and the figure file is `manuscript/figures/figS1_e3_profile.png`. The input is the profile at a thread limit of 1 on 800×2,000 with Hallmark.
+**Figure S1.** The data object is the six-class composition of original kernel-window time. The workbook is `manuscript/data/figS1_e3_profile.xlsx`, and the figure file is `manuscript/figures/figS1_e3_profile.png`. Extended Data Tables 1–3 are `manuscript/data/ed_tables1-3_e3_profile.xlsx`. The input is the profile at a thread limit of 1 on 800×2,000 with Hallmark.
 
 **Figure 6.** The data object is the output difference on the measured inputs. The workbook is `manuscript/data/fig6_error.xlsx`, and the figure file is `manuscript/figures/fig6_error.png`. The CSOmap TPM and ligand–receptor tables are those of [21].
 
@@ -474,9 +474,9 @@ The entries below follow the order of the figures in the text and give the data 
 
 **Table 11.** The data object is the process wall time of the same five requests. The workbook is `manuscript/data/table11_agent_process_wall.xlsx`. A and B were newly measured with `/usr/bin/time -v`. C is the Elapsed time of the original runs. Model inference is excluded. The R3 entry for C excludes the neighbour graph.
 
-**Figure 10.** The data object is the large-tier direction in Extended Data Table 4 and, for the nine algorithms with usable records from multiple machines, each machine's Fast runtime divided by the shortest Fast runtime for that algorithm at the same tier. The workbook is `manuscript/data/fig10_cross_machine.xlsx`, and the figure file is `manuscript/figures/fig10_cross_machine.png`. The numbers are taken from `manuscript/data/table_S4_cross_machine.xlsx`. No new measurement was added.
+**Figure 10.** The data object is the large-tier direction in Extended Data Table 4 and, for the nine algorithms with usable records from multiple machines, each machine's Fast runtime divided by the shortest Fast runtime for that algorithm at the same tier. The workbook is `manuscript/data/fig10_cross_machine.xlsx`, and the figure file is `manuscript/figures/fig10_cross_machine.png`. The numbers are taken from `manuscript/data/ed_table4_cross_machine.xlsx`. No new measurement was added.
 
-**Extended Data Table 4.** The data object is the per-machine direction and timing record, including the tier labels and the reduced-tier labels discussed in the reproducibility section. The workbook is `manuscript/data/table_S4_cross_machine.xlsx`. GSE131907, used in Table 4 and Extended Data Tables 6 to 8, is available from GEO. The in-house LUAD slice is not yet deposited.
+**Extended Data Table 4.** The data object is the per-machine direction and timing record, including the tier labels and the reduced-tier labels discussed in the reproducibility section. The workbook is `manuscript/data/ed_table4_cross_machine.xlsx`. GSE131907, used in Table 4 and Extended Data Tables 6 to 8, is available from GEO. The in-house LUAD slice is not yet deposited.
 
 ## 致谢 / Acknowledgements
 

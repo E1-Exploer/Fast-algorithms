@@ -1,6 +1,6 @@
 """Figure 10. Large-tier direction, and Fast time relative to the fastest machine.
 
-Reads manuscript/data/table_S4_cross_machine.xlsx sheet S4明细.
+Reads manuscript/data/ed_table4_cross_machine.xlsx sheet S4明细.
 Does not recompute timings. The time ratio is 时间比（来源）.
 Panel A encodes only the sign of that ratio.
 Panel B is Fast seconds divided by the shortest Fast seconds of the same
@@ -27,7 +27,7 @@ plt.rcParams["font.family"] = ["DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "data" / "table_S4_cross_machine.xlsx"
+SRC = ROOT / "data" / "ed_table4_cross_machine.xlsx"
 FIG = ROOT / "figures"
 
 MACHINES = [
