@@ -12,8 +12,6 @@ Yuen Zeng¹#, Ruiyan Liu¹#, Hongjie Xie², Zhangchi Feng³,⁴, Yangyifei Luo³
 # These authors contributed equally.
 \* Corresponding authors. Dr Yongli Hou, hylyt222qb@fmmu.edu.cn; Professor Lihua Chen, chenlh@fmmu.edu.cn. Both are also at the Department of Immunology, School of Basic Medical Sciences, Air Force Medical University (The Fourth Military Medical University), Xi'an, China. Correspondence: 169 Changle West Road, Xincheng District, Xi'an, Shaanxi 710032, P.R. China.
 
-> 说明：本文件为逐段对照稿，每个中文段落后紧跟其英文译文；表格先给中文版，再给英文版；参考文献不重复。
-
 ## 摘要 / Abstract
 
 官方单细胞 RNA 测序算法在把同一表达矩阵送入基因集评分、调控活性估计和网络分析时，各方法独立执行会重复计算定义相同的准备，并保留公式从不读取、输出也不再需要的中间数组。随着单细胞测序的深度和规模增加，这些矩阵继续增大，相应开销也随之增加，而靠增加内存来跟上这一增长正变得越来越昂贵。本文的目标是在官方函数内部去掉这两类开销，同时使每个已发表的估计量保持不变。这里我们提出 scLazy，将单方法内部优化与跨方法共享结合为统一的计算工作流。它以目标输出所需的计算为依据，通过批量计算、只保留公式所读取的汇总量、流式与分块，以及中间结果复用来做到这一点。在输入、参数和统计定义兼容时，共享统计量、排序与网络准备，并保留各方法的并列秩处理和结果汇总规则。在 320 个基因上，scTenifoldNet 为 71.61 倍（150.353 秒降至 2.0997 秒），scTenifoldKnk 为 59.93 倍（75.4620 秒降至 1.2591 秒）；在 7,500 个细胞 × 5,000 个基因上，Net 从 36,960 秒降至 122.1 秒，Knk 从 36,927 秒降至 18.65 秒。在其余保持估计量不变的比较中，加速为 1.27 倍至 226 倍。跨方法时，复用的单位是定义相同的中间结果，智能体在写计划时可以选择这一共享步骤。后来写出的方法，无论由研究者还是由智能体写出，都可以按同一方式检查：写明公式读取什么，把重复的准备只算一次，保留 Scanpy 或 Seurat 的调用，并要求输出一致。
@@ -787,10 +785,6 @@ GSE131907, used in Tables 4 to 7, is available from GEO. The workbook for Table 
 **Figure 10. Large-tier direction and relative Fast time.** (A) Large tier. A blue cell is a time ratio above 1, an orange cell is below 1, and a gray cell indicates no usable paired result, including unreturned records, timeouts, crashes or failed numerical checks. The cell encodes direction only. Rows are grouped by processor, and the last two rows are the x86_64 Mac and the arm64 Mac. The tinted band is the same Core Ultra 7 155H under Windows 10 and Windows 11. The large tier of scTenifoldNet passes only on the arm64 Mac. (B) The nine algorithms with usable large-tier records from at least two machines; scTenifoldNet is excluded from the cross-machine ranking. Each point is that machine's Fast runtime divided by the shortest Fast runtime for that algorithm, and the vertical line at 1 is the fastest machine on that algorithm. Absolute seconds are not compared across algorithms in this panel.
 
 ## 参考文献 / References
-
-（参考文献均为英文文献，原文即为英文，故不重复列出；编号与正文引用一致。）
-
-The reference list is already in English and is therefore not duplicated here; the numbering matches the in-text citations.
 
 1. Svensson V, Vento-Tormo R, Teichmann SA. Exponential scaling of single-cell RNA-seq in the past decade. Nat Protoc. 2018;13:599–604. doi:10.1038/nprot.2017.149.
 2. Svensson V, da Veiga Beltrame E, Pachter L. A curated database reveals trends in single-cell transcriptomics. Database (Oxford). 2020;2020:baaa073. doi:10.1093/database/baaa073.
