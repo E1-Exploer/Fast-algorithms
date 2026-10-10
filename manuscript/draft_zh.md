@@ -508,7 +508,7 @@ The data object is the per-machine direction and timing record, including the ti
 
 We thank SpeedAI for providing the computational resources used in this study.
 
-This work was supported by the National Natural Science Foundation of China (Grant Nos. 82371748 and 82603424), the Key Project of the Natural Science Basic Research Program of Shaanxi Province (Grant No. 2025SYS-SYSZD-091), and the Program of the State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers, The Fourth Military Medical University (2025GTEP002).
+This work was supported by the National Natural Science Foundation of China (Grant No. 82371748 and 82603424), the Key Project of the Natural Science Basic Research Program of Shaanxi Province (Grant No. 2025SYS-SYSZD-091), and the Program of the State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers, The Fourth Military Medical University (2025GTEP002).
 
 ## 参考文献 / References
 
