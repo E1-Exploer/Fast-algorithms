@@ -312,19 +312,19 @@ Common-subexpression elimination, blocked algorithms, level-3 basic linear algeb
 
 本研究有三点局限。第一，可共享的步骤由技能写明。本文验证的是这些步骤被写明之后，共享的准备会被执行，而不是智能体自己发现它们。第二，倍数取决于计时区间里有多少是定义相同、又被重复读取的工作，换一条工作流就要重新测量。同一请求上两层还可以反向：R5 的核时间比为 0.88，进程墙钟时间比为 1.34。第三，并列秩处理、对照抽样和早停的变体并未穷尽。预测变量、抽样下标或早停所读的量不一致时，该步骤不进入同一次共享。本文不主张生物学上的等价，解释仍属于原来的方法。
 
-多数数字是单次测量或三次的中位数，没有逐次记录就不给置信区间。图 3、表 9 与跨机型结果用了不同的输入和计时协议，秒数和倍数不能放在一起比较。阶梯上跨越 1 来自一台机器、线程上限为 1，CellOracle 的方向在机型之间不稳定。arm64 Mac 上最大的几条比值没有完整的输入维度记录。比较只覆盖在线方法中列出的 22 条评分与网络阶梯。智能体计划不在公开材料中。自测肺腺癌切片尚未入库，也不在公开材料中。
+多数数字是单次测量或三次的中位数，没有逐次记录就不给置信区间。图 3、表 9 与跨机型结果用了不同的输入和计时协议，秒数和倍数不能放在一起比较。阶梯上跨越 1 来自一台机器、线程上限为 1，CellOracle 的方向在机型之间不稳定。比较只覆盖在线方法中列出的 22 条评分与网络阶梯。智能体计划不在公开材料中。自测肺腺癌切片尚未入库，也不在公开材料中。
 
 This study has three limits. First, the shareable steps were named by a skill. The test shows that the shared preparation then runs. It does not show that an agent finds the steps. Second, a fold depends on how much of the timed interval is repeated work of the same definition, so another workflow needs its own measurement. On request R5 the two layers reverse: the kernel-time ratio is 0.88 and the process-wall ratio is 1.34. Third, tie handling, control sampling and early stopping are not exhausted. A step whose predictors, sampling indices or early-stopping quantity disagree stays out of the shared computation. No biological equivalence is claimed, and interpretation stays with the original method.
 
-Most numbers are single measurements or medians of three, and no confidence interval is given unless the replicates are reported. Figure 3, Table 9 and the cross-machine results use different inputs and timing protocols, so their seconds and folds cannot be compared with one another. A crossing of 1 on a scale ladder comes from one machine at a thread limit of 1, and the direction of CellOracle is not stable across machines. The largest ratios on the arm64 Mac do not have complete input-dimension records. The comparison covers only the 22 scoring and network ladders listed in the Online Methods. The agent plans are not in the public material. The in-house lung adenocarcinoma slice is not yet deposited and is not in the public material.
+Most numbers are single measurements or medians of three, and no confidence interval is given unless the replicates are reported. Figure 3, Table 9 and the cross-machine results use different inputs and timing protocols, so their seconds and folds cannot be compared with one another. A crossing of 1 on a scale ladder comes from one machine at a thread limit of 1, and the direction of CellOracle is not stable across machines. The comparison covers only the 22 scoring and network ladders listed in the Online Methods. The agent plans are not in the public material. The in-house lung adenocarcinoma slice is not yet deposited and is not in the public material.
 
 后来的方法只要写明公式读取什么，并且输入、参数和统计定义一致，就可以按同一方式核对：重复的准备只算一次，保留已发表的 Scanpy 或 Seurat 调用，输出落在事先固定的容差内。智能体随后可以在优化工作流时自己寻找这些步骤，再与逐方法调用核对。
 
 A later method is checked in the same way once it states what its formula reads and the inputs, parameters and statistical definitions agree. The repeated preparation is computed once, the published Scanpy or Seurat call is kept, and the output meets a tolerance fixed in advance. An agent can then look for these steps while optimising a workflow and compare that output with the per-method calls.
 
-这里的加速始终要写在某一基线、某一规模和某一线程配置之内，并写明计时的是哪一层。能够推广的不是倍数，而是复用的单位：定义相同的中间结果，并且只在不改变每个估计量自身规则的条件下共享。把秩、均值方差或网络准备收成一次求值，降低的是大规模单细胞分析的算力与内存门槛；智能体把这些已发表方法自动编排进同一次分析时，也可以在合理的经济与时间成本下跑完。
+把秩、均值方差或网络准备收成一次求值，降低的是大规模单细胞分析的算力与内存门槛；智能体把这些已发表方法自动编排进同一次分析时，也可以在合理的经济与时间成本下跑完。
 
-A speed-up here is always stated inside a baseline, a scale and a thread configuration, and with the timing layer named. What generalises is the unit of reuse: an intermediate result with the same definition, shared only under conditions that leave each estimator's own rules intact. Computing a ranking, a set of means and variances, or a network preparation once lowers the computing and memory threshold of large-scale single-cell analysis. An analysis that an agent assembles automatically from these published methods can then run to completion at a reasonable economic and time cost.
+Computing a ranking, a set of means and variances, or a network preparation once lowers the computing and memory threshold of large-scale single-cell analysis. An analysis that an agent assembles automatically from these published methods can then run to completion at a reasonable economic and time cost.
 
 ## 在线方法 / Online Methods
 
