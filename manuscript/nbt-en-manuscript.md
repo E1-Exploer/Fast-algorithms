@@ -1,11 +1,12 @@
 # scLazy: computing only what is read — batching, blocking and reuse of intermediate results in single-cell analysis
 
-Yuen Zeng^1,#, Ruiyan Liu^1,#, Hongjie Xie^2, Zhangchi Feng^3,4, Yangyifei Luo^3, Yongli Hou^1,* and Lihua Chen^1,*
+Yuen Zeng^1,2,#, Ruiyan Liu^1,#, Hongjie Xie^3, Zhangchi Feng^4,5, Yangyifei Luo^4, Yongli Hou^1,* and Lihua Chen^1,2,*
 
 ^1 Department of Immunology, School of Basic Medical Sciences, Air Force Medical University, Xi'an, China
-^2 WSE Laboratory, Beihang University, Beijing, China
-^3 SpeedAI
-^4 Beihang University, Beijing, China
+^2 State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers, The Fourth Military Medical University, Xi'an, China
+^3 WSE Laboratory, Beihang University, Beijing, China
+^4 SpeedAI
+^5 Beihang University, Beijing, China
 
 ^# These authors contributed equally.
 ^* Corresponding authors: Yongli Hou (hylyt222qb@fmmu.edu.cn); Lihua Chen (chenlh@fmmu.edu.cn).
@@ -447,6 +448,8 @@ The data object is the per-machine direction and timing record, including the ti
 ## Acknowledgements
 
 We thank SpeedAI for providing the computational resources used in this study.
+
+This work was supported by the National Natural Science Foundation of China (Grant Nos. 82371748 and 82603424), the Key Project of the Natural Science Basic Research Program of Shaanxi Province (Grant No. 2025SYS-SYSZD-091), and the Program of the State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers, The Fourth Military Medical University (2025GTEP002).
 
 
 ## References

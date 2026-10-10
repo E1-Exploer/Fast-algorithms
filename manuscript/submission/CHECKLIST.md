@@ -7,7 +7,7 @@
 - 正文、方法、结果、讨论、参考文献和图注在 `manuscript/draft_zh.md`。每一中文段落后是英文。
 - 主图文件在 `manuscript/figures/`，图 1 至图 10，以及补充图 S1。
 - 方法里已写明文字修改使用 Grok 4.7（通过 Cursor，2026-10-09）。该模型不是作者，未参与设计和测量。
-- 本稿不申请双盲审稿。作者顺序已写在 `manuscript/draft_zh.md` 首页：Yuen Zeng 与 Ruiyan Liu 为共同第一作者，单位为空军军医大学基础医学院免疫学教研室；其后为 Hongjie Xie（北京航空航天大学 WSE Laboratory）、Zhangchi Feng（SpeedAI；Beihang University）、Yangyifei Luo（SpeedAI）、通讯作者 Yongli Hou 与 Lihua Chen（单位同为空军军医大学基础医学院免疫学教研室）。姓名按名在前、姓在后书写。作者与单位只保留英文，不再附中文译文。
+- 本稿不申请双盲审稿。作者顺序已写在 `manuscript/draft_zh.md` 首页：Yuen Zeng 与 Ruiyan Liu 为共同第一作者。Yuen Zeng 与 Lihua Chen 的单位为空军军医大学基础医学院免疫学教研室，以及 State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers, The Fourth Military Medical University。Ruiyan Liu 与 Yongli Hou 的单位为空军军医大学基础医学院免疫学教研室。其后为 Hongjie Xie（北京航空航天大学 WSE Laboratory）、Zhangchi Feng（SpeedAI；Beihang University）、Yangyifei Luo（SpeedAI）。姓名按名在前、姓在后书写。作者与单位只保留英文，不再附中文译文。
 
 ## 投稿信
 
