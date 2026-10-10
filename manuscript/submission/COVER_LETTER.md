@@ -22,7 +22,7 @@ Peer review. We are not requesting double-anonymized review. The corresponding a
 
 This research was conducted independently by our team and is not part of a consortium project.
 
-The manuscript has been prepared according to the journal’s guidelines, including a complete Declaration of Interests. We sincerely hope you find it suitable for peer review. We confirm that this manuscript has not been previously submitted to, published in, or accepted by any other journal. All authors have reviewed and approved the final version for submission. All relevant ethics approvals and consent procedures were followed. The authors declare no competing interests.
+The manuscript has been prepared according to the journal’s guidelines, including a complete Declaration of Interests. We sincerely hope you find it suitable for peer review. We confirm that this manuscript has not been previously submitted to, published in, or accepted by any other journal. All authors have reviewed and approved the final version for submission. The authors declare no competing interests.
 
 Thank you for your time and consideration. We look forward to hearing from you soon.
 
