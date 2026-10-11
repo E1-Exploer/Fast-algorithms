@@ -42,8 +42,10 @@ The intermediates that can be shared fall into four classes, with the conditions
 
 ## Results
 
-The main comparisons in this section place each algorithm's official implementation against its Fast version. The second and third rounds compare Fast versions of the same algorithm. The claims in the main text are carried by Figures 1, 3, 5, 6 and 8 and by Tables 10, 2, 7 and 9. The same-language transcription, the second and third rounds, the within-package updates and the per-machine records remain in full so the numbers can be checked; they are not folded into those ratios. This section follows the two levels in Figure 10. The time and memory comparison, the operator ablation and the single-package updates look at optimisation inside a method. Cross-method sharing looks at reuse between methods.
+The main comparisons in this section place each algorithm's official implementation against its Fast version; the second and third rounds compare Fast versions of the same algorithm. The section works at two levels: the time and memory comparison, the operator ablation and the single-package updates examine optimisation inside a method, and cross-method sharing examines reuse between methods. The same-language transcription, the second and third rounds, the within-package updates and the per-machine records are reported in full so the numbers can be checked; they are not folded into the main ratios.
 
+
+### Method-internal optimisation shortens kernel time and peak memory without changing the estimator
 
 Figure 1 summarises the time and memory ratios of each task across all datasets. The end of each bar is the median across datasets. The line segment is the minimum and the maximum. A task with one dataset has no line, and the end of the bar is that dataset's ratio. The horizontal axis is logarithmic. The vertical line is 1×. To the right, Fast is faster or uses less peak memory.
 
@@ -94,6 +96,8 @@ To see where the time is spent, the original implementations were profiled (Figu
 
 Composition of kernel-window time in the original implementations. Thread limit 1, 800×2,000, Hallmark; the bars are the share of that profile's samples and the six classes sum to 100%, with details in Extended Data Tables 1–3. The effective Rprof sampling interval was 0.010 s.
 
+
+### Sharing preparations across methods and rounds cuts time and memory further
 
 Building on independent calls of the same Fast version, CellWorkflow further removes duplicated preparation between methods (Table 2). The statistics combination reduces the calls to the mean, variance and standardisation to one each; the ranking combination cuts the vectors participating in a full sort from 2,400 to 800, while each method keeps its own tie-rank rules.
 
@@ -157,6 +161,8 @@ The READMEs of the individual packages also record version updates on the same G
 At the 2,000-gene and 10,000-gene tiers, CellChat summarises 35 and 364 genes and keeps every ligand–receptor pair. The time ratios against the earlier Fast version are 14.44 and 435.71. WGCNA's time is almost unchanged, and its peak memory falls from 2.39 GB to 2.16 GB. The outputs match the earlier version exactly or within the prespecified numerical tolerance.
 
 
+### Rewritten outputs match the originals within tolerances fixed in advance
+
 Figure 5A is the maximum absolute error of the element-wise comparison. An open circle means the error is 0. The maximum absolute errors are zero for all singscore tasks, both AUCell records and the CSOmap affinity comparisons at eight scales. After PAGODA2 and CellOracle are set aside, most of the rest lie between 10^-15 and 10^-14 (the GSVA paths, AddModuleScore and default VIPER), and the two largest are VAM, at 2.27×10^-13 and 5.68×10^-13. AddModuleScore uses the same control genes drawn by Seurat [7]. The `viper()` parameters and the DoRothEA filter are in the Online Methods [13,38].
 
 The same neighbourhood includes the four NicheNet `single=TRUE` scores [35], the Brunet matrix reconstructed after 2,000 steps under a shared seed [18], and one NNDSVD factorisation compared with three [29]. PAGODA2 is not in that band, and both of its paths are reported separately. The Gram path, relative to original `irlba`, is 1.41×10^-9 and 9.04×10^-9. The path on which both sides call `irlba` is 8.70×10^-9 and 2.05×10^-8 [25]. Both are differences between eigenvalue estimators, not rounding inside one evaluation. The Brunet time ratio in Figure 1 is the full call. The error in Figure 5 is the update formula under a shared initial value.
@@ -183,6 +189,8 @@ The remaining comparisons are short benchmarks or small examples, with differenc
 
 Output differences on the measured inputs
 
+
+### Speed-ups grow with scale, and their direction depends on whether the estimator is preserved
 
 Figure 6 shows kernel time against cell count or gene count at a thread limit of 1. Axis names are under each panel. The vertical axis is the logarithm of kernel time. Blue circles are Fast. Orange squares are the original version. Both sides grow with scale. On most ladders Fast grows more slowly; NicheNet with `single=TRUE` does not, and its ratio falls as the scale grows. The 22 ladders are not the 16 tasks in Figure 1. Seven ladders are absent from Figure 1: scTenifoldNet, scTenifoldKnk, NNDSVD, CSOmap, WGCNA, CellChat and GRNBoost2. Figure 1 also includes singscore on the KEGG gene sets.
 
@@ -238,6 +246,8 @@ Figure 7 shows the cell × gene ladders from the scTenifoldNet and scTenifoldKnk
 Historical ladders from the scTenifold READMEs
 
 
+### A supplied skill lets an agent execute the shared entry
+
 To compare per-method calls with the shared entry, this study uses a set of cases (Table 8, Figure 8, Table 9). The input is the in-house LUAD slice described above (800 cells × 2,000 genes, seed 21). The thread limit is 1. Each runtime is the median of three independent process measurements. In Table 9, A and B use new measurements, whereas C reuses the existing original-run records. Table 8 and Figure 8 are kernel times of the scoring calls. They do not include model inference, tool dispatch or data preparation. Table 9 is the process wall time of the same request: the Elapsed time from `/usr/bin/time -v`, including interpreter start, package loading, reading the matrix and gene sets, the prior, scoring and writing, and excluding model inference and tool dispatch. A request names the scores to compute and does not say which preparation to merge. The evaluation has three conditions. In A, only the per-method Fast interfaces are available, and the plan calls each method separately. In B, the same interfaces are available together with a skill. The skill states which preparations share a definition: AUCell, ssGSEA and aREA share one expression ranking and then restore their own tie ranks; scores based on means and variances share one mean, variance and standardisation; scores joined to one VISION graph share that graph. Condition B executes the shared CellWorkflow entry points. Validation of this condition is limited to the execution of the shared entry points. In C, the authors' R implementations are run in sequence.
 
 **Scoring kernel times on the in-house LUAD 800×2,000 slice.**
@@ -268,6 +278,8 @@ The shared plan is shorter on the process wall for all five requests (Table 9). 
 | R4 | 3.78 | 1.08 | 20.33 | 3.50 | 5.38 |
 | R5 | 0.47 | 0.35 | 15.28 | 1.34 | 32.51 |
 
+
+### The rewritten algorithms hold their direction across machine configurations
 
 The test package was sent to the 14 configurations in Extended Data Table 4 (8–32 GB, 4–16 physical cores), giving 303 usable paired records and 27 exclusions. The arm64 Mac is an arm model with 10 physical cores, 16 GB and macOS 26.6.2; its records have tier labels without the complete original dimensions. Fast uses every logical core. The original arm has `nCores` of 1, except scTenifoldNet and scTenifoldKnk, where both sides use the machine's logical-core count. Figure 1 uses a thread limit of 1, so the two sets of seconds are not comparable. Tiers are set per algorithm and are listed in Extended Data Table 4.
 
