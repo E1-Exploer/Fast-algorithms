@@ -17,6 +17,8 @@ Single-cell pipelines recompute, on one expression matrix, preparations with a s
 
 **Keywords:** scLazy; single-cell transcriptomics; gene-set scoring; batched computation; blocked algorithms; intermediate-result reuse
 
+## Introduction
+
 Single-cell analysis routinely chains gene-set scoring, regulatory-activity estimation and network analysis on one expression matrix. Because the methods were published and implemented separately, a preparation with one definition is recomputed per gene set and per method, and intermediate arrays that the formula does not read are retained in full. The number of cells measurable in one experiment grew exponentially over a decade; by 2020 more than 1,000 single-cell transcriptomic studies had been published, and in 2025 community datasets held more than 93 million unique cells, with experiment size still increasing [1,2,3,4]. Peak resident memory scales with the intermediate arrays that are kept. Adding memory only shifts that cost elsewhere; it does not remove the repetition. Rising memory prices make that cost harder to bear [39,40,41].
 
 Within these published implementations, two costs dominate. One is preparation that has a single definition but is repeated for each gene set or each method: one cell's expression ranking is read again by several gene sets, and one set of gene means and variances is recomputed by several scores. The other is an implementation that stores the full intermediate array when the formula reads only a count, a sum or a variance. Removing either cost has to leave the published estimator unchanged.
