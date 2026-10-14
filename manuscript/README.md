@@ -27,13 +27,13 @@
 | 图 3 | 时间比与内存比 | [fig3_time_memory.png](figures/fig3_time_memory.png) | [fig3_time_memory.xlsx](data/fig3_time_memory.xlsx) |
 | 图 4 | 四类优化对应关系 | [fig4_operator_occupancy.png](figures/fig4_operator_occupancy.png) | [fig4_operator_occupancy.xlsx](data/fig4_operator_occupancy.xlsx) |
 | 图 5 | 消融 | [fig5_ablation.png](figures/fig5_ablation.png) | [fig5_ablation.xlsx](data/fig5_ablation.xlsx) |
-| 补充图 S1 | 官方核窗口六类时间构成 | [figS1_e3_profile.png](figures/figS1_e3_profile.png) | [figS1_e3_profile.xlsx](data/figS1_e3_profile.xlsx)；六类计数为扩展数据表 1–3，[ed_tables1-3_e3_profile.xlsx](data/ed_tables1-3_e3_profile.xlsx) |
-| 图 6 | 输出差异与排序相关 | [fig6_error.png](figures/fig6_error.png) | [fig6_error.xlsx](data/fig6_error.xlsx) |
-| 图 7 | 规模阶梯 | [fig7_scale.png](figures/fig7_scale.png) | [fig7_scale.xlsx](data/fig7_scale.xlsx) |
-| 图 8 | scTenifold README 历史阶梯 | [fig8_tenifold_readme.png](figures/fig8_tenifold_readme.png) | [fig8_tenifold_readme.xlsx](data/fig8_tenifold_readme.xlsx) |
-| 图 9 | 智能体端到端核时间与峰值内存 | [fig9_agent_e2e.png](figures/fig9_agent_e2e.png) | [fig9_agent_e2e.xlsx](data/fig9_agent_e2e.xlsx)，即扩展数据表 10。同目录另有 [fig9_agent_e2e.pdf](figures/fig9_agent_e2e.pdf) |
+| 图 6 | 官方核窗口六类时间构成 | [figS1_e3_profile.png](figures/figS1_e3_profile.png) | [figS1_e3_profile.xlsx](data/figS1_e3_profile.xlsx)；六类计数为扩展数据表 1–3，[ed_tables1-3_e3_profile.xlsx](data/ed_tables1-3_e3_profile.xlsx) |
+| 图 7 | 输出差异与排序相关 | [fig6_error.png](figures/fig6_error.png) | [fig6_error.xlsx](data/fig6_error.xlsx) |
+| 图 8 | 规模阶梯 | [fig7_scale.png](figures/fig7_scale.png) | [fig7_scale.xlsx](data/fig7_scale.xlsx) |
+| 图 9 | scTenifold README 历史阶梯 | [fig8_tenifold_readme.png](figures/fig8_tenifold_readme.png) | [fig8_tenifold_readme.xlsx](data/fig8_tenifold_readme.xlsx) |
+| 图 10 | 智能体端到端核时间与峰值内存 | [fig9_agent_e2e.png](figures/fig9_agent_e2e.png) | [fig9_agent_e2e.xlsx](data/fig9_agent_e2e.xlsx)，即表 8。同目录另有 [fig9_agent_e2e.pdf](figures/fig9_agent_e2e.pdf) |
 | 表 11 | 同一五个请求的进程墙钟 | 无图 | [table11_agent_process_wall.xlsx](data/table11_agent_process_wall.xlsx)。A/B 为进程 Elapsed，C 沿用原官方运行，不含模型推理 |
-| 图 10 | 跨机型大档方向与 Fast 相对用时 | [fig10_cross_machine.png](figures/fig10_cross_machine.png) | [fig10_cross_machine.xlsx](data/fig10_cross_machine.xlsx)，数值取自扩展数据表 4，没有新测量。同目录另有 [fig10_cross_machine.pdf](figures/fig10_cross_machine.pdf) |
+| 图 11 | 跨机型大档方向与 Fast 相对用时 | [fig10_cross_machine.png](figures/fig10_cross_machine.png) | [fig10_cross_machine.xlsx](data/fig10_cross_machine.xlsx)，数值取自扩展数据表 4，没有新测量。同目录另有 [fig10_cross_machine.pdf](figures/fig10_cross_machine.pdf) |
 
 扩展数据表 4 为 [ed_table4_cross_machine.xlsx](data/ed_table4_cross_machine.xlsx)。singscore 与 GSVA z-score 的线程上限 1/4/16 为 [supplement_threads_singscore_gsva.xlsx](data/supplement_threads_singscore_gsva.xlsx)，不并入图 3。旧文件名的工作簿仍留在 `data/`，正文引用的是上表中的图号文件名。
 
@@ -46,7 +46,7 @@
 - GRNBoost2 的早停评价量不同，不能只归因于随机数。scTenifoldNet 比较的是双方对距离施加相同下限后计算的 Z 分数。
 - cisTarget 已有真实数据库全部 motif 轴的旧/新 Fast 比较；VISION 也有真实固定图的上游 C++ 短验证。主基准中的小型或合成测试不代表仓库当前全部证据。
 - 当前 NMF 已有固定步数 Brunet 更新；Arboreto 已有单层树桩、GENIE3 和 GRNBoost2 入口。根 README 和部分历史报告中较窄的范围说明不能覆盖各包后续内容。
-- 图 6 中 CSOmap 含复制与扰动后的扩展输入，标题为“已测输入”，不把全部点称为真实独立样本。
+- 图 7 中 CSOmap 含复制与扰动后的扩展输入，标题为“已测输入”，不把全部点称为真实独立样本。
 
 ## 当前文件与复现限制
 
