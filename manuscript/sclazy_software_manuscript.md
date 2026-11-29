@@ -31,9 +31,9 @@ Single-cell RNA sequencing (scRNA-seq) studies routinely evaluate multiple compl
 
 Because these algorithms were published as independent R or Python packages, two sources of computational waste dominate multi-method workflows: (1) **redundant preparation**, where the exact same gene means/variances, cell expression rankings, sparse KNN graphs, or denoised networks are recomputed once per gene set or once per method; and (2) **unnecessary materialization**, where full intermediate matrices are allocated even though the target formula only reads a low-dimensional summary (such as a count, sum, or quadratic form).
 
-Current efforts to mitigate these bottlenecks follow three main directions: GPU acceleration (e.g., `rapids-singlecell` [16]) or disk-backed compression (`BPCells` [17]), fast approximate or alternative estimators (e.g., `UCell` [19], `FastCCC` [20]), and single-method vectorized ports (e.g., `pyVIPER` [21], `scGSVA`, `FastSCODE` [22], `Presto`). While powerful, GPU frameworks require CUDA hardware unavailable in many wet-lab and clinical compute environments, approximate alternatives change the underlying statistical estimator, and single-method ports or wrapper ecosystems such as `decoupleR` [18] still compute preparations independently for each method call.
+Current efforts to mitigate these bottlenecks follow three main directions: GPU acceleration (e.g., `rapids-singlecell` [16]) or disk-backed compression (`BPCells` [17]), fast approximate or alternative estimators (e.g., `UCell` [19], `FastCCC` [20]), and single-method vectorized ports (e.g., `pyVIPER` [21], `FastSCODE` [22], `Presto` [24], `scGSVA` [25]). While powerful, GPU frameworks require CUDA hardware unavailable in many wet-lab and clinical compute environments, approximate alternatives change the underlying statistical estimator, and single-method ports or wrapper ecosystems such as `decoupleR` [18] still compute preparations independently for each method call.
 
-Here, we present **scLazy**, a unified pure-CPU Python package complementary to single-method ports such as `pyVIPER`: rather than claiming the first vectorization of any individual tool, `scLazy` is designed around **cross-method intermediate reuse**—computing only what the formula actually reads, and computing each shared intermediate once across 13 established algorithms. Every implementation is verified for exact numerical equivalence against its published mathematical definition, preserving method-specific tie-breaking, control sampling, and normalization conventions.
+Here, we present **scLazy**, a unified pure-CPU Python package complementary to single-method ports such as `pyVIPER`: rather than claiming the first vectorization of any individual tool, `scLazy` builds on classical batched linear algebra, cache-blocked streaming, and common-subexpression elimination [26–28] to achieve **cross-method intermediate reuse**—computing only what the formula actually reads, and computing each shared intermediate once across 13 established algorithms. Every implementation is verified for exact numerical equivalence against its published mathematical definition (including analytical Cliff–Ord variance for Moran's I [29]), preserving method-specific tie-breaking, control sampling, and normalization conventions.
 
 ---
 
@@ -159,7 +159,21 @@ Across 30 algorithm–size combinations, 24 preserved the same faster direction 
 
 ## 4. Discussion and Limitations
 
-`scLazy` demonstrates that substantial speed and memory gains are achievable in pure-CPU single-cell analysis without changing any published statistical estimator. Three practical insights emerge from our benchmarks:
+`scLazy` occupies a distinct niche complementary to existing single-cell acceleration and multi-method frameworks (Table 4). Whereas GPU engines (`rapids-singlecell`) require CUDA hardware, approximate scorers (`UCell`) define new estimators, and single-method ports (`pyVIPER`, `scGSVA`) or wrapper suites (`decoupleR`) recompute preparations per call, `scLazy` combines pure-CPU execution, strict mathematical equivalence, cross-method intermediate sharing, and cell-blocked streaming inside a single `AnnData`-compatible package.
+
+**Table 4. Feature comparison of `scLazy` against representative single-cell acceleration and multi-method frameworks.**
+
+| Framework | Pure CPU (no GPU required) | Exact-equivalent to original estimators | Multi-family scope (scoring + graph + GRN) | Cross-method intermediate reuse | Blocked streaming peak-RAM reduction | Native `AnnData` input |
+|---|---|---|---|---|---|---|
+| **`scLazy`** | **Yes** | **Yes** ($\le 1.5 \times 10^{-13}$) | **Yes** (13 methods, 3 families) | **Yes** (`Session`) | **Yes** (-94.3% at 20k cells) | **Yes** |
+| `decoupleR` [18] | Yes (optional GPU) | Mixed (varies by method) | Partial (activity/scoring only) | No (per-call prep) | No | Yes |
+| `pyVIPER` [21] | Yes (optional GPU) | Yes (VIPER family) | No (VIPER/metaVIPER only) | No | Partial (cell chunks) | Yes |
+| `scGSVA` [25] | Yes (R/C++) | Yes (GSVA family) | No (gene-set scoring only) | No | Partial (chunked parallel) | No (R/Seurat) |
+| `UCell` [19] | Yes (R/Bioc) | No (alternative Mann–Whitney U) | No (signature scoring only) | No | Yes (chunked ranks) | No (R/Seurat) |
+| `rapids-singlecell` [16] | No (NVIDIA CUDA) | Approximate/GPU float | Partial (Scanpy workflow) | No | No (GPU VRAM bound) | Yes |
+| `BPCells` [17] | Yes (R/C++) | Yes (storage/linear ops) | Infrastructure layer | No | Yes (disk bitpacking) | Partial (via Seurat v5) |
+
+Three practical insights emerge from our benchmarks:
 
 1. **Where exact acceleration pays most**: Gains are largest when original implementations repeat full-matrix preparations per signature (`singscore` 22.8×, `AddModuleScore` 36.8× vs `Scanpy`, `JASMINE` 7.4×, `AUCell` 7.1× vs `naive-py` / 10.8× vs R) or perform redundant graph/network construction (`VISION`/`Hotspot`/`Moran's I` 3.5×–3.8×; `scTenifold` 1.5× shared GRN). Conversely, when a step is already dominated by irreducible stochastic loops (such as per-gene permutation in Gamma-calibrated `VAM`, 1.06× vs `naive-py`), exact same-language speed-ups are naturally bounded unless the null model itself is altered.
 2. **Caching alone is not enough—streaming is essential**: As shown in Fig. 4B, keeping shared rank arrays resident in memory speeds up multi-method workflows by >2× but inflates peak RAM by >50%. Pairing reuse with cell-blocked streaming achieves both the **2.57×** runtime gain and a **94.3%** memory reduction, enabling 20,000-cell multi-method scoring in ~60 MiB of working memory on standard laptops.
@@ -218,5 +232,11 @@ Across 30 algorithm–size combinations, 24 preserved the same faster direction 
 19. Andreatta M, Carmona SJ. UCell: robust and scalable single-cell gene signature scoring. *Comput Struct Biotechnol J*. 2021;19:3796–3798.
 20. Hou W, et al. FastCCC: a permutation-free framework for scalable, robust, and reference-based cell–cell communication analysis. *bioRxiv*. 2025.
 21. Wang A, et al. pyVIPER: a fast and scalable Python package for protein activity inference. *BMC Bioinformatics*. 2026;27:195.
-22. FastSCODE: fast and scalable inference of gene regulatory networks from single-cell data. *Bioinformatics*. 2025.
+22. Sung R, Woo S, Shin D, Kim J, Lee D. FastSCODE: an accelerated SCODE algorithm for inferring gene regulatory networks on manycore processors. *Bioinformatics*. 2025;41(12):btaf624.
 23. Paul F, et al. Transcriptional heterogeneity and lineage commitment in myeloid progenitors. *Cell*. 2015;163:1663–1677.
+24. Korsunsky I, Nathan A, Millard N, Raychaudhuri S. Presto scales Wilcoxon and auROC analyses to millions of observations. *bioRxiv*. 2019;653551.
+25. Guo K. scGSVA: single-cell gene set variation analysis. GitHub. https://github.com/guokai8/scGSVA.
+26. Dongarra JJ, Du Croz J, Hammarling S, Duff IS. A set of level 3 basic linear algebra subprograms. *ACM Trans Math Softw*. 1990;16:1–17.
+27. Lam MS, Rothberg EE, Wolf ME. The cache performance and optimizations of blocked algorithms. *ACM SIGPLAN Notices*. 1991;26(4):63–74.
+28. Cocke J. Global common subexpression elimination. *Proc Symp Compiler Optimization*. 1970:20–24.
+29. Cliff AD, Ord JK. *Spatial Processes: Models & Applications*. London: Pion; 1981.

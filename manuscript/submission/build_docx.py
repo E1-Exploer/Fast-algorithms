@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parents[2]
-MD_PATH = ROOT / "manuscript" / "sclazy_software_manuscript.md"
-OUT_DOCX = Path(__file__).resolve().parent / "scLazy_manuscript_submission.docx"
+DEFAULT_MD = ROOT / "manuscript" / "sclazy_software_manuscript.md"
+DEFAULT_DOCX = Path(__file__).resolve().parent / "scLazy_manuscript_submission.docx"
 
 
 def add_formatted_runs(p, text: str) -> None:
@@ -80,9 +82,11 @@ def add_markdown_table(doc: Document, lines: list[str]) -> None:
 
 
 def main() -> None:
-    md_text = MD_PATH.read_text(encoding="utf-8")
+    md_path = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_MD
+    out_docx = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else DEFAULT_DOCX
+    md_text = md_path.read_text(encoding="utf-8")
 
-    # Verify Abstract word count (strictly between ## Abstract and **Keywords:**)
+    # Verify Abstract word count (English draft)
     abs_match = re.search(r"## Abstract\s+(.*?)\*\*Keywords:\*\*", md_text, flags=re.S)
     if abs_match:
         abs_clean = re.sub(r"[*`$]", "", abs_match.group(1))
@@ -92,8 +96,9 @@ def main() -> None:
     doc = Document()
     normal = doc.styles["Normal"]
     normal.font.name = "Times New Roman"
-    normal.font.size = Pt(11)
-    normal.paragraph_format.line_spacing = 1.15
+    normal._element.rPr.rFonts.set(qn("w:eastAsia"), "Microsoft YaHei")
+    normal.font.size = Pt(10.5)
+    normal.paragraph_format.line_spacing = 1.2
     normal.paragraph_format.space_after = Pt(6)
 
     for sec in doc.sections:
@@ -122,7 +127,7 @@ def main() -> None:
         # Image embed
         img_m = re.match(r"^!\[\]\(([^)]+)\)$", line.strip())
         if img_m:
-            img_path = (MD_PATH.parent / img_m.group(1)).resolve()
+            img_path = (md_path.parent / img_m.group(1)).resolve()
             if img_path.exists():
                 p = doc.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -136,7 +141,7 @@ def main() -> None:
             p.paragraph_format.space_after = Pt(8)
             r = p.add_run(line[2:].strip())
             r.bold = True
-            r.font.size = Pt(15)
+            r.font.size = Pt(14.5)
             r.font.color.rgb = RGBColor(0x11, 0x22, 0x44)
         elif line.startswith("## "):
             doc.add_heading(line[3:].strip(), level=1)
@@ -150,8 +155,8 @@ def main() -> None:
             add_formatted_runs(p, line)
         i += 1
 
-    doc.save(str(OUT_DOCX))
-    print(f"Saved submission Word document: {OUT_DOCX} ({OUT_DOCX.stat().st_size / 1024:.1f} KB)")
+    doc.save(str(out_docx))
+    print(f"Saved Word document: {out_docx} ({out_docx.stat().st_size / 1024:.1f} KB)")
 
 
 if __name__ == "__main__":
