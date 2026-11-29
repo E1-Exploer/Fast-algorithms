@@ -1,0 +1,117 @@
+{
+  "_description": "Exact Small / Medium / Large (and capped fallback) problem dimensions from ed_table4_cross_machine.xlsx ('规模' and '截断' sheets) for Section 3.5 cross-machine portability benchmarks.",
+  "budget_seconds": 1800,
+  "repeats": 3,
+  "algorithms": {
+    "AUCell": {
+      "official_type": "R",
+      "official_cores": 1,
+      "tiers": {
+        "small":  {"n_cells": 100,  "n_genes": 200,  "n_sets": 15,  "set_size": 10},
+        "medium": {"n_cells": 800,  "n_genes": 1000, "n_sets": 150, "set_size": 25},
+        "large":  {"n_cells": 2000, "n_genes": 2000, "n_sets": 300, "set_size": 40}
+      }
+    },
+    "GSVA": {
+      "official_type": "R",
+      "official_cores": 1,
+      "tiers": {
+        "small":  {"n_samples": 20,  "n_genes": 100,  "n_sets": 10,  "set_size": 10},
+        "medium": {"n_samples": 200, "n_genes": 800,  "n_sets": 80,  "set_size": 25},
+        "large":  {"n_samples": 400, "n_genes": 1500, "n_sets": 120, "set_size": 40}
+      }
+    },
+    "scTenifoldKnk": {
+      "official_type": "R",
+      "official_cores": "all",
+      "tiers": {
+        "small":  {"n_cells": 100, "n_genes": 40,  "n_ko": 8},
+        "medium": {"n_cells": 200, "n_genes": 200, "n_ko": 8},
+        "large":  {"n_cells": 400, "n_genes": 400, "n_ko": 8}
+      }
+    },
+    "scTenifoldNet": {
+      "official_type": "R",
+      "official_cores": "all",
+      "tiers": {
+        "small":  {"n_cells": 100, "n_genes": 40,  "nc_nNet": 10, "nc_nCells": 500},
+        "medium": {
+          "requested": {"n_cells": 500, "n_genes": 1000, "nc_nNet": 10, "nc_nCells": 500},
+          "capped":    {"n_cells": 500, "n_genes": 400,  "nc_nNet": 10, "nc_nCells": 500},
+          "actual_tier": "medium_capped",
+          "cap_reason": "official Rcpp estimate > 1800s; using 400 genes x 500 cells per ed_table4_cross_machine.xlsx"
+        },
+        "large": {
+          "requested": {"n_cells": 800, "n_genes": 2000, "nc_nNet": 10, "nc_nCells": 500},
+          "capped":    {"n_cells": 500, "n_genes": 400,  "nc_nNet": 10, "nc_nCells": 500},
+          "actual_tier": "large_capped",
+          "cap_reason": "official Rcpp estimate > 1800s; using 400 genes x 500 cells per ed_table4_cross_machine.xlsx"
+        }
+      }
+    },
+    "Arboreto": {
+      "official_type": "Python",
+      "official_cores": 1,
+      "tiers": {
+        "small":  {"n_samples": 80,  "n_features": 15, "n_targets": 20,  "n_trees": 40},
+        "medium": {"n_samples": 200, "n_features": 25, "n_targets": 60,  "n_trees": 80},
+        "large":  {"n_samples": 400, "n_features": 40, "n_targets": 400, "n_trees": 80}
+      }
+    },
+    "NMF": {
+      "official_type": "Python",
+      "official_cores": 1,
+      "tiers": {
+        "small":  {"n_rows": 200,  "n_cols": 100,  "k": 8},
+        "medium": {"n_rows": 2000, "n_cols": 800,  "k": 20},
+        "large":  {"n_rows": 4000, "n_cols": 1200, "k": 30}
+      }
+    },
+    "WGCNA": {
+      "official_type": "R",
+      "official_cores": 1,
+      "tiers": {
+        "small":  {"n": 200},
+        "medium": {"n": 800},
+        "large":  {"n": 2000}
+      }
+    },
+    "NicheNet": {
+      "official_type": "R",
+      "official_cores": 1,
+      "tiers": {
+        "small":  {"n_ligands": 200,  "n_geneset": 200, "n_background": 2000,  "n_genes": 2200},
+        "medium": {"n_ligands": 1226, "n_geneset": 200, "n_background": 8000,  "n_genes": 8200},
+        "large":  {"n_ligands": 1226, "n_geneset": 500, "n_background": 33354, "n_genes": 33854}
+      }
+    },
+    "CellChat": {
+      "official_type": "R",
+      "official_cores": 1,
+      "tiers": {
+        "small":  {"n_cells": 1000, "n_clusters": 8,  "n_genes": 400,  "n_pairs": 200, "n_boot": 20},
+        "medium": {"n_cells": 5000, "n_clusters": 10, "n_genes": 1000, "n_pairs": 500, "n_boot": 100},
+        "large": {
+          "requested": {"n_cells": 20000, "n_clusters": 10, "n_genes": 2000, "n_pairs": 3233, "n_boot": 100},
+          "capped":    {"n_cells": 8000,  "n_clusters": 10, "n_genes": 2000, "n_pairs": 1000, "n_boot": 100},
+          "actual_tier": "large_capped",
+          "cap_reason": "estimated official CellChat > 1800s; using 8000x10x2000x1000x100 per ed_table4_cross_machine.xlsx"
+        }
+      }
+    },
+    "CellOracle": {
+      "official_type": "Python",
+      "official_cores": 1,
+      "tiers": {
+        "small":  {"n_targets": 80,  "n_cells": 800,  "n_tf": 50,  "n_bags": 100},
+        "medium": {"n_targets": 200, "n_cells": 2000, "n_tf": 100, "n_bags": 200},
+        "large": {
+          "requested": {"n_targets": 500, "n_cells": 5000, "n_tf": 200, "n_bags": 200},
+          "capped":    {"n_targets": 200, "n_cells": 2500, "n_tf": 120, "n_bags": 200},
+          "actual_tier": "large_capped",
+          "cap_reason": "estimated CellOracle > 1800s; using 200x2500x120x200 per ed_table4_cross_machine.xlsx"
+        }
+      }
+    }
+  }
+}
