@@ -1,0 +1,158 @@
+"""Build a clean, submission-ready Word (.docx) manuscript from sclazy_software_manuscript.md."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.shared import Inches, Pt, RGBColor
+
+ROOT = Path(__file__).resolve().parents[2]
+MD_PATH = ROOT / "manuscript" / "sclazy_software_manuscript.md"
+OUT_DOCX = Path(__file__).resolve().parent / "scLazy_manuscript_submission.docx"
+
+
+def add_formatted_runs(p, text: str) -> None:
+    """Render simple inline markdown (**bold**, *italic*, `code`) into Word runs."""
+    # Clean simple LaTeX math notation to clean Unicode for Word readability
+    text = text.replace(r"$\le 10^{-13}$", "≤ 10⁻¹³")
+    text = text.replace(r"$\le 10^{-12}$", "≤ 10⁻¹²")
+    text = text.replace(r"$\le 1.53 \times 10^{-13}$", "≤ 1.53 × 10⁻¹³")
+    text = text.replace(r"$\le 2.66 \times 10^{-14}$", "≤ 2.66 × 10⁻¹⁴")
+    text = text.replace(r"$1.53 \times 10^{-13}$", "1.53 × 10⁻¹³")
+    text = text.replace(r"$0$", "0")
+    text = text.replace(r"$= 1.0000$", "= 1.0000")
+    text = text.replace(r"$O(1)$", "O(1)")
+    text = text.replace(r"$O(G)$", "O(G)")
+    text = text.replace(r"$O(G \times \text{chunk})$", "O(G × chunk)")
+    text = text.replace(r"$O(G \times N)$", "O(G × N)")
+    text = text.replace(r"$O(\text{edges} \times \text{sets})$", "O(edges × sets)")
+    text = text.replace(r"$\ge 3.10$", "≥ 3.10")
+    text = re.sub(r"\$([^$]+)\$", r"\1", text)
+
+    pattern = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)")
+    pos = 0
+    for m in pattern.finditer(text):
+        if m.start() > pos:
+            p.add_run(text[pos : m.start()])
+        tok = m.group(0)
+        if tok.startswith("**") and tok.endswith("**"):
+            r = p.add_run(tok[2:-2])
+            r.bold = True
+        elif tok.startswith("*") and tok.endswith("*"):
+            r = p.add_run(tok[1:-1])
+            r.italic = True
+        elif tok.startswith("`") and tok.endswith("`"):
+            r = p.add_run(tok[1:-1])
+            r.font.name = "Consolas"
+            r.font.size = Pt(9.5)
+        pos = m.end()
+    if pos < len(text):
+        p.add_run(text[pos:])
+
+
+def add_markdown_table(doc: Document, lines: list[str]) -> None:
+    rows = []
+    for line in lines:
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if all(re.fullmatch(r":?-+:?", c) for c in cells):
+            continue
+        rows.append(cells)
+    if not rows:
+        return
+    ncols = max(len(r) for r in rows)
+    tbl = doc.add_table(rows=len(rows), cols=ncols)
+    tbl.style = "Light Grid Accent 1"
+    for r_idx, row in enumerate(rows):
+        for c_idx, val in enumerate(row):
+            cell = tbl.cell(r_idx, c_idx)
+            p = cell.paragraphs[0]
+            p.paragraph_format.space_before = Pt(2)
+            p.paragraph_format.space_after = Pt(2)
+            add_formatted_runs(p, val)
+            for run in p.runs:
+                run.font.size = Pt(8.5)
+                if r_idx == 0:
+                    run.bold = True
+    doc.add_paragraph()
+
+
+def main() -> None:
+    md_text = MD_PATH.read_text(encoding="utf-8")
+
+    # Verify Abstract word count (strictly between ## Abstract and **Keywords:**)
+    abs_match = re.search(r"## Abstract\s+(.*?)\*\*Keywords:\*\*", md_text, flags=re.S)
+    if abs_match:
+        abs_clean = re.sub(r"[*`$]", "", abs_match.group(1))
+        abs_words = len(abs_clean.split())
+        print(f"Abstract word count: {abs_words} words")
+
+    doc = Document()
+    normal = doc.styles["Normal"]
+    normal.font.name = "Times New Roman"
+    normal.font.size = Pt(11)
+    normal.paragraph_format.line_spacing = 1.15
+    normal.paragraph_format.space_after = Pt(6)
+
+    for sec in doc.sections:
+        sec.top_margin = Inches(0.85)
+        sec.bottom_margin = Inches(0.85)
+        sec.left_margin = Inches(0.9)
+        sec.right_margin = Inches(0.9)
+
+    lines = md_text.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i].rstrip()
+        if not line or line.strip() == "---":
+            i += 1
+            continue
+
+        # Table block
+        if line.lstrip().startswith("|"):
+            tlines = []
+            while i < len(lines) and lines[i].lstrip().startswith("|"):
+                tlines.append(lines[i])
+                i += 1
+            add_markdown_table(doc, tlines)
+            continue
+
+        # Image embed
+        img_m = re.match(r"^!\[\]\(([^)]+)\)$", line.strip())
+        if img_m:
+            img_path = (MD_PATH.parent / img_m.group(1)).resolve()
+            if img_path.exists():
+                p = doc.add_paragraph()
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p.add_run().add_picture(str(img_path), width=Inches(6.4))
+            i += 1
+            continue
+
+        # Headings
+        if line.startswith("# "):
+            p = doc.add_paragraph()
+            p.paragraph_format.space_after = Pt(8)
+            r = p.add_run(line[2:].strip())
+            r.bold = True
+            r.font.size = Pt(15)
+            r.font.color.rgb = RGBColor(0x11, 0x22, 0x44)
+        elif line.startswith("## "):
+            doc.add_heading(line[3:].strip(), level=1)
+        elif line.startswith("### "):
+            doc.add_heading(line[4:].strip(), level=2)
+        elif re.match(r"^\d+\.\s+", line) or line.startswith("- "):
+            p = doc.add_paragraph(style="List Bullet" if line.startswith("- ") else "Normal")
+            add_formatted_runs(p, line[2:] if line.startswith("- ") else line)
+        else:
+            p = doc.add_paragraph()
+            add_formatted_runs(p, line)
+        i += 1
+
+    doc.save(str(OUT_DOCX))
+    print(f"Saved submission Word document: {OUT_DOCX} ({OUT_DOCX.stat().st_size / 1024:.1f} KB)")
+
+
+if __name__ == "__main__":
+    main()

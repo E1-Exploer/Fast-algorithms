@@ -13,3 +13,4 @@ venv/
 dist/
 build/
 .ipynb_checkpoints/
+/data/
