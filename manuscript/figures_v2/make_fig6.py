@@ -1,6 +1,8 @@
-"""Generate Fig. 6: Real 10x PBMC-10k + MSigDB Hallmark head-to-head vs decoupler (A)
-and NK-cell biological case study on annotated PBMC (B: pathway heatmap across immune lineages,
-C: SharedCellGraph Hotspot & Moran's I highlighting cytotoxic NK markers).
+"""Generate Fig. 6 (2x2 layout):
+A. Real 10x PBMC-10k + MSigDB Hallmark head-to-head vs decoupler & Scanpy
+B. NK-enriched real Hallmark pathway heatmap across 8 PBMC immune lineages
+C. Shared-graph Hotspot & Moran's I highlighting NK cytotoxic markers
+D. Real NK-cell batched scTenifoldKnk virtual knockout (NKG7, GNLY, PRF1, GZMB; 0.43 s total)
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 RW_PATH = ROOT / "benchmarks" / "sclazy_real_world_results.json"
+KO_PATH = ROOT / "benchmarks" / "sclazy_nk_knockout_results.json"
 NPZ_PATH = ROOT / "benchmarks" / "nk_case_study_plotdata.npz"
 OUT_DIR = Path(__file__).resolve().parent
 
@@ -31,14 +34,13 @@ plt.rcParams.update({
 
 def main() -> None:
     rw = json.loads(RW_PATH.read_text(encoding="utf-8"))
+    ko = json.loads(KO_PATH.read_text(encoding="utf-8"))
     npz = np.load(NPZ_PATH, allow_pickle=True)
 
     p10k = rw["real_pbmc10k_decoupler"]
     nk = rw["nk_cell_case_study"]
 
-    fig, (ax1, ax2, ax3) = plt.subplots(
-        1, 3, figsize=(16.5, 4.8), gridspec_kw={"width_ratios": [1.05, 1.35, 1.05]}
-    )
+    fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(12.6, 8.6))
 
     # Panel A: Head-to-head on REAL PBMC-10k (11,537 cells x 5,154 genes, 50 real Hallmark sets)
     tasks = [
@@ -58,12 +60,12 @@ def main() -> None:
     ax1.set_yscale("log")
     ax1.set_ylim(0.3, 120)
     ax1.set_xticks(x)
-    ax1.set_xticklabels([t[0] for t in tasks], fontsize=7.5)
+    ax1.set_xticklabels([t[0] for t in tasks], fontsize=8.2)
     ax1.set_ylabel("Median runtime (s, log scale)")
-    ax1.set_title("A. Real PBMC-10k + Hallmark (1 thread)")
-    ax1.legend(frameon=False, fontsize=8, loc="upper left")
+    ax1.set_title("A. Real PBMC-10k + MSigDB Hallmark (1 thread)")
+    ax1.legend(frameon=False, fontsize=8.5, loc="upper left")
     for xi, ft, sp in zip(x, fast_t, spds):
-        ax1.text(xi + w / 2 + 0.03, ft * 1.18, f"{sp:.1f}×", ha="center", va="bottom", fontsize=8.0, fontweight="bold", color="#1B9E77")
+        ax1.text(xi + w / 2 + 0.02, ft * 1.18, f"{sp:.1f}×", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#1B9E77")
 
     # Panel B: NK-enriched real MSigDB Hallmark pathway activity heatmap across 8 PBMC lineages
     ct_order = nk["ct_order"]
@@ -81,34 +83,31 @@ def main() -> None:
     ax2.set_yticks(np.arange(len(pw_labels)))
     ax2.set_yticklabels(pw_labels, fontsize=8)
     ax2.set_title("B. Real Hallmark activity (NK-enriched, AUCell Z)")
-    # Highlight NK column with a clean frame
     rect = plt.Rectangle((-0.5, -0.5), 1.0, len(top_pws), fill=False, edgecolor="#D95F02", linewidth=2.0)
     ax2.add_patch(rect)
     cbar = fig.colorbar(im, ax=ax2, fraction=0.04, pad=0.03)
     cbar.set_label("Mean pathway Z-score", fontsize=8)
     cbar.ax.tick_params(labelsize=7.5)
 
-    # Panel C: Hotspot C vs NK mean expression across all 4,627 genes, highlighting NK cytotoxic markers
+    # Panel C: Shared-graph Hotspot C vs Moran's I across all 4,627 genes
     hs_C = npz["hs_C"]
     mi_I = npz["mi_I"]
-    gnames = npz["gene_names"].tolist()
     nk_tbl = nk["nk_marker_graph_stats"]
 
     valid = np.isfinite(hs_C) & np.isfinite(mi_I)
-    ax3.scatter(hs_C[valid], mi_I[valid], s=6, alpha=0.25, color="#999999", edgecolors="none", label="All 4,627 genes")
+    ax3.scatter(hs_C[valid], mi_I[valid], s=7, alpha=0.25, color="#999999", edgecolors="none", label="All 4,627 genes")
 
     hi_genes = [r for r in nk_tbl if r["gene"] in {"NKG7", "GZMB", "CST7", "FCGR3A", "PRF1", "GNLY"}]
     hx = [r["Hotspot_C"] for r in hi_genes]
     hy = [r["Morans_I"] for r in hi_genes]
-    ax3.scatter(hx, hy, s=42, color="#D95F02", zorder=4, label="NK cytotoxic markers")
+    ax3.scatter(hx, hy, s=46, color="#D95F02", zorder=4, label="NK cytotoxic markers")
 
-    # Non-overlapping label offsets
     offsets = {
-        "NKG7": (-0.18, 0.05),
+        "NKG7": (-0.20, 0.05),
         "GZMB": (0.04, -0.07),
-        "CST7": (-0.21, 0.05),
+        "CST7": (-0.22, 0.05),
         "FCGR3A": (0.05, -0.06),
-        "PRF1": (-0.20, 0.06),
+        "PRF1": (-0.21, 0.06),
         "GNLY": (0.05, -0.06),
     }
     for r in hi_genes:
@@ -118,7 +117,7 @@ def main() -> None:
             xy=(r["Hotspot_C"], r["Morans_I"]),
             xytext=(r["Hotspot_C"] + dx, r["Morans_I"] + dy),
             arrowprops=dict(arrowstyle="-", color="#D95F02", lw=0.8),
-            fontsize=7.8,
+            fontsize=8.0,
             fontweight="bold",
             color="#B34700",
         )
@@ -127,13 +126,40 @@ def main() -> None:
     ax3.set_xlim(-0.08, 0.98)
     ax3.set_ylim(-0.08, 0.98)
     ax3.set_title("C. Shared-graph NK marker discovery")
-    ax3.legend(frameon=False, fontsize=8, loc="upper left")
+    ax3.legend(frameon=False, fontsize=8.5, loc="upper left")
+
+    # Panel D: Real NK-cell batched scTenifoldKnk virtual knockout (NKG7 KO top perturbed genes)
+    nkg7_top = ko["knockouts"]["NKG7"]["top12_perturbed"][:8]
+    genes_d = [r["gene"] for r in nkg7_top][::-1]
+    z_d = [r["Z"] for r in nkg7_top][::-1]
+    colors_d = [
+        "#D95F02" if g == "NKG7" else ("#1B9E77" if g in {"PRF1", "ACTB", "PFN1"} else "#8DA0CB")
+        for g in genes_d
+    ]
+    yd = np.arange(len(genes_d))
+    bars_d = ax4.barh(yd, z_d, color=colors_d, height=0.65)
+    ax4.set_yticks(yd)
+    ax4.set_yticklabels(genes_d, fontsize=8.5)
+    ax4.set_xlim(0, 3.75)
+    ax4.set_xlabel("Perturbation Z-score (NKG7 virtual knockout)")
+    ax4.set_title(f"D. Real NK-cell scTenifoldKnk (4 KOs in {ko['batched_4ko_wall_s']:.2f} s)")
+    for b, zv in zip(bars_d, z_d):
+        ax4.text(zv + 0.06, b.get_y() + b.get_height() / 2, f"{zv:.2f}", va="center", ha="left", fontsize=8)
+
+    # Clean legend in lower-right white space
+    from matplotlib.patches import Patch
+    handles_d = [
+        Patch(facecolor="#D95F02", label="KO target (NKG7)"),
+        Patch(facecolor="#1B9E77", label="Cytotoxic / synapse (PRF1, ACTB, PFN1)"),
+        Patch(facecolor="#8DA0CB", label="Ribosomal co-expressed genes"),
+    ]
+    ax4.legend(handles=handles_d, frameon=False, fontsize=7.6, loc="lower right")
 
     fig.tight_layout()
     for ext_f in ("png", "pdf"):
         fig.savefig(OUT_DIR / f"fig6_nk_case_study_and_decoupler.{ext_f}", bbox_inches="tight")
     plt.close(fig)
-    print(f"Generated Fig. 6 in {OUT_DIR}")
+    print(f"Generated 2x2 Fig. 6 in {OUT_DIR}")
 
 
 if __name__ == "__main__":
