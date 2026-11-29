@@ -79,20 +79,27 @@ def main() -> None:
     ax2.text(540, gs[-1]["ams_vs_scanpy_speedup"] + 1.5, f"{gs[-1]['ams_vs_scanpy_speedup']:.1f}×", va="center", ha="left", fontsize=8.5, fontweight="bold", color="#7570B3")
     ax2.text(540, gs[-1]["jasmine_speedup"] - 1.5, f"{gs[-1]['jasmine_speedup']:.1f}×", va="center", ha="left", fontsize=8.5, fontweight="bold", color="#D95F02")
 
-    # Panel C: Multi-thread scaling (1 / 2 / 4 / 8 threads on 10k cells)
-    mt = ext["multithread_scaling_10k"]
+    # Panel C: Multi-thread scaling (1 / 2 / 4 / 8 threads on REAL PBMC-10k after chunk parallelization)
+    rw_path = ROOT / "benchmarks" / "sclazy_real_world_results.json"
+    if rw_path.exists():
+        rw = json.loads(rw_path.read_text(encoding="utf-8"))
+        mt = rw["parallel_streaming_threads"]
+        x_lbl = "Thread limit (real PBMC-10k × 5,154 genes)"
+    else:
+        mt = ext["multithread_scaling_10k"]
+        x_lbl = "Thread limit (10,000 cells × 2,000 genes)"
     ths = [r["threads"] for r in mt]
-    ax3.plot(ths, [r["aucell_speedup_vs_1t"] for r in mt], "o-", color="#1B9E77", linewidth=2.2, label="AUCell (Numba + threaded sort)")
-    ax3.plot(ths, [r["stream_speedup_vs_1t"] for r in mt], "s--", color="#E7298A", linewidth=2.0, label="StreamRankFamily (serial sort bound)")
+    ax3.plot(ths, [r["stream_speedup_vs_1t"] for r in mt], "s-", color="#1B9E77", linewidth=2.3, label="Parallel StreamRankFamily")
+    ax3.plot(ths, [r["aucell_speedup_vs_1t"] for r in mt], "o--", color="#7570B3", linewidth=2.0, label="Standalone AUCell")
     ax3.axhline(1.0, color="#999999", linestyle=":", linewidth=1.0)
     ax3.set_xticks(ths)
-    ax3.set_xlabel("Thread limit (10,000 cells × 2,000 genes)")
+    ax3.set_xlabel(x_lbl)
     ax3.set_ylabel("Speed-up relative to 1 thread (fold)")
-    ax3.set_title("C. Multi-thread scaling & Amdahl bound")
-    ax3.set_ylim(0.9, 1.8)
+    ax3.set_title("C. Multi-thread scaling on real PBMC-10k")
+    ax3.set_ylim(0.9, 1.95)
     ax3.legend(frameon=False, fontsize=8, loc="upper left")
     for r in mt:
-        ax3.text(r["threads"], r["aucell_speedup_vs_1t"] + 0.04, f"{r['aucell_speedup_vs_1t']:.2f}×", ha="center", fontsize=8, color="#1B9E77")
+        ax3.text(r["threads"], r["stream_speedup_vs_1t"] + 0.04, f"{r['stream_speedup_vs_1t']:.2f}×", ha="center", fontsize=8, fontweight="bold", color="#1B9E77")
 
     fig.tight_layout()
     for ext_f in ("png", "pdf"):

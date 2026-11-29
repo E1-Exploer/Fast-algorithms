@@ -79,9 +79,11 @@ def test_session_anndata_shared_families_and_exact_equivalence():
     jas_standalone = sclazy.jasmine(X.T, gene_sets_idx, method="oddsratio")
     np.testing.assert_allclose(jas["scores"], jas_standalone["scores"].T, rtol=0, atol=1e-13)
 
-    # Verify streaming run_rank_family matches Session cached outputs element-wise
+    # Verify streaming run_rank_family (single-threaded & multi-threaded) matches Session cached outputs
     sess_stream = sclazy.Session(adata)
-    streamed = sess_stream.run_rank_family(gene_sets_names, seed=21, sample_chunk=17)
-    np.testing.assert_allclose(streamed["aucell"], auc, rtol=0, atol=1e-14)
-    np.testing.assert_allclose(streamed["ssgsea"], ss, rtol=0, atol=1e-13)
-    np.testing.assert_allclose(streamed["jasmine"], jas["scores"], rtol=0, atol=1e-13)
+    streamed = sess_stream.run_rank_family(gene_sets_names, seed=21, sample_chunk=17, n_jobs=1)
+    streamed_mt = sess_stream.run_rank_family(gene_sets_names, seed=21, sample_chunk=17, n_jobs=4)
+    for res_s in (streamed, streamed_mt):
+        np.testing.assert_allclose(res_s["aucell"], auc, rtol=0, atol=1e-14)
+        np.testing.assert_allclose(res_s["ssgsea"], ss, rtol=0, atol=1e-13)
+        np.testing.assert_allclose(res_s["jasmine"], jas["scores"], rtol=0, atol=1e-13)

@@ -1,0 +1,405 @@
+{
+  "real_pbmc10k_decoupler": {
+    "n_cells": 11537,
+    "n_genes": 5154,
+    "n_hallmark_sets": 50,
+    "AUCell_vs_decoupler": {
+      "decoupler": {
+        "median_s": 19.536066250002477,
+        "iqr_s": 13.346396150001965,
+        "times_s": [
+          32.88246240000444,
+          6.189670100000512
+        ],
+        "peak_mib": 908.7427959442139
+      },
+      "sclazy": {
+        "median_s": 3.1213588999962667,
+        "iqr_s": 0.016098950000014156,
+        "times_s": [
+          3.109556099996553,
+          3.141753999996581,
+          3.1213588999962667
+        ],
+        "peak_mib": 1587.9528045654297
+      },
+      "speedup": 6.258833692602874
+    },
+    "zscore_vs_decoupler": {
+      "decoupler": {
+        "median_s": 4.609724100002495,
+        "iqr_s": 3.041342700002133,
+        "times_s": [
+          7.651066800004628,
+          1.5683814000003622
+        ],
+        "peak_mib": 910.8699412345886
+      },
+      "sclazy": {
+        "median_s": 0.5919120999969891,
+        "iqr_s": 0.04467685000054189,
+        "times_s": [
+          0.5919120999969891,
+          0.6526178999993135,
+          0.5632641999982297
+        ],
+        "peak_mib": 907.4564323425293
+      },
+      "speedup": 7.787852453136105
+    },
+    "AddModuleScore_vs_Scanpy": {
+      "scanpy": {
+        "median_s": 21.801477799999702,
+        "iqr_s": 0.0,
+        "times_s": [
+          21.801477799999702
+        ],
+        "peak_mib": 1039.1214990615845
+      },
+      "sclazy": {
+        "median_s": 0.9825160000036703,
+        "iqr_s": 0.004397249998874031,
+        "times_s": [
+          0.9785765999986324,
+          0.9825160000036703,
+          0.9873710999963805
+        ],
+        "peak_mib": 465.65502166748047
+      },
+      "speedup": 22.189437932734183
+    },
+    "FamilyB_streaming_real10k": {
+      "independent": {
+        "median_s": 12.1705206000006,
+        "iqr_s": 0.01360940000085975,
+        "times_s": [
+          12.15691119999974,
+          12.18413000000146
+        ],
+        "peak_mib": 1587.9538478851318
+      },
+      "streaming": {
+        "median_s": 6.287564300000668,
+        "iqr_s": 0.11632509999981266,
+        "times_s": [
+          6.5076189000028535,
+          6.287564300000668,
+          6.274968700003228
+        ],
+        "peak_mib": 72.52581977844238
+      },
+      "speedup": 1.935649485127223,
+      "mem_reduction_pct": 95.43275014730223
+    }
+  },
+  "parallel_streaming_threads": [
+    {
+      "threads": 1,
+      "stream_rank_median_s": 6.12912679999863,
+      "aucell_median_s": 2.9397635999994236,
+      "stream_speedup_vs_1t": 1.0,
+      "aucell_speedup_vs_1t": 1.0
+    },
+    {
+      "threads": 2,
+      "stream_rank_median_s": 4.520665099997132,
+      "aucell_median_s": 2.344844999999623,
+      "stream_speedup_vs_1t": 1.3558020035597238,
+      "aucell_speedup_vs_1t": 1.2537134010989623
+    },
+    {
+      "threads": 4,
+      "stream_rank_median_s": 3.9168134999999893,
+      "aucell_median_s": 2.003416500003368,
+      "stream_speedup_vs_1t": 1.5648247740155734,
+      "aucell_speedup_vs_1t": 1.4673751563863437
+    },
+    {
+      "threads": 8,
+      "stream_rank_median_s": 3.6295954000015627,
+      "aucell_median_s": 1.8692679000014323,
+      "stream_speedup_vs_1t": 1.688652900539821,
+      "aucell_speedup_vs_1t": 1.5726817969736553
+    }
+  ],
+  "nk_cell_case_study": {
+    "n_cells": 2638,
+    "n_genes": 4627,
+    "n_nk_cells": 154,
+    "n_hallmark_pathways": 50,
+    "full_9method_wall_s": 2.3930296000035014,
+    "session_stats": {
+      "moment_computes": 1,
+      "moment_reuses": 5,
+      "rank_computes": 1,
+      "rank_reuses": 2,
+      "graph_builds": 1,
+      "graph_reuses": 3
+    },
+    "top_nk_pathways": [
+      "ALLOGRAFT_REJECTION",
+      "COMPLEMENT",
+      "INTERFERON_GAMMA_RESPONSE",
+      "INTERFERON_ALPHA_RESPONSE",
+      "APICAL_JUNCTION",
+      "MTORC1_SIGNALING",
+      "PI3K_AKT_MTOR_SIGNALING",
+      "XENOBIOTIC_METABOLISM"
+    ],
+    "mean_nk_auroc": {
+      "ALLOGRAFT_REJECTION": 0.8348403810360331,
+      "COMPLEMENT": 0.7110928121797687,
+      "INTERFERON_GAMMA_RESPONSE": 0.7055003973482235,
+      "INTERFERON_ALPHA_RESPONSE": 0.6961242863416776,
+      "APICAL_JUNCTION": 0.675737446933099,
+      "MTORC1_SIGNALING": 0.6633205763640546,
+      "PI3K_AKT_MTOR_SIGNALING": 0.6591847564673652,
+      "XENOBIOTIC_METABOLISM": 0.6267927724449465
+    },
+    "per_method_nk_auroc": {
+      "AUCell": {
+        "ALLOGRAFT_REJECTION": 0.8841664575360227,
+        "COMPLEMENT": 0.7624824853085723,
+        "INTERFERON_GAMMA_RESPONSE": 0.717471035405818,
+        "INTERFERON_ALPHA_RESPONSE": 0.7046500198674112,
+        "APICAL_JUNCTION": 0.7503960411569107,
+        "MTORC1_SIGNALING": 0.6221924211054646,
+        "PI3K_AKT_MTOR_SIGNALING": 0.6399436915741263,
+        "XENOBIOTIC_METABOLISM": 0.6754449254449254
+      },
+      "ssGSEA": {
+        "ALLOGRAFT_REJECTION": 0.8188353514440471,
+        "COMPLEMENT": 0.6640080933559195,
+        "INTERFERON_GAMMA_RESPONSE": 0.6509661835748792,
+        "INTERFERON_ALPHA_RESPONSE": 0.6402900642031076,
+        "APICAL_JUNCTION": 0.5744034548382375,
+        "MTORC1_SIGNALING": 0.6671293682163247,
+        "PI3K_AKT_MTOR_SIGNALING": 0.6232171612606395,
+        "XENOBIOTIC_METABOLISM": 0.5624359537403016
+      },
+      "JASMINE": {
+        "ALLOGRAFT_REJECTION": 0.7709705753184014,
+        "COMPLEMENT": 0.7122414622414622,
+        "INTERFERON_GAMMA_RESPONSE": 0.665699437438568,
+        "INTERFERON_ALPHA_RESPONSE": 0.6708649643432253,
+        "APICAL_JUNCTION": 0.7384690591212331,
+        "MTORC1_SIGNALING": 0.6330384591254157,
+        "PI3K_AKT_MTOR_SIGNALING": 0.6449981178242048,
+        "XENOBIOTIC_METABOLISM": 0.6593157245331158
+      },
+      "AddModuleScore": {
+        "ALLOGRAFT_REJECTION": 0.8395497417236548,
+        "COMPLEMENT": 0.7074654411610934,
+        "INTERFERON_GAMMA_RESPONSE": 0.7217072380115858,
+        "INTERFERON_ALPHA_RESPONSE": 0.7210720036806993,
+        "APICAL_JUNCTION": 0.6781557814166509,
+        "MTORC1_SIGNALING": 0.6597235292887467,
+        "PI3K_AKT_MTOR_SIGNALING": 0.6708911056737143,
+        "XENOBIOTIC_METABOLISM": 0.5464060898843508
+      },
+      "GSVA_zscore": {
+        "ALLOGRAFT_REJECTION": 0.8606797791580401,
+        "COMPLEMENT": 0.7092665788317962,
+        "INTERFERON_GAMMA_RESPONSE": 0.7716580923102662,
+        "INTERFERON_ALPHA_RESPONSE": 0.7437443796139448,
+        "APICAL_JUNCTION": 0.6372628981324634,
+        "MTORC1_SIGNALING": 0.7345191040843215,
+        "PI3K_AKT_MTOR_SIGNALING": 0.7168737060041409,
+        "XENOBIOTIC_METABOLISM": 0.6903611686220381
+      }
+    },
+    "ct_order": [
+      "NK cells",
+      "CD8 T cells",
+      "CD4 T cells",
+      "B cells",
+      "CD14+ Monocytes",
+      "FCGR3A+ Monocytes",
+      "Dendritic cells",
+      "Megakaryocytes"
+    ],
+    "ct_means_aucell_z": {
+      "ALLOGRAFT_REJECTION": {
+        "NK cells": 1.3790518867221835,
+        "CD8 T cells": 0.7808836035775694,
+        "CD4 T cells": -0.19411026107443352,
+        "B cells": 0.5856514186715247,
+        "CD14+ Monocytes": -0.8552918588874665,
+        "FCGR3A+ Monocytes": -0.11331713831807974,
+        "Dendritic cells": 0.19671826593331768,
+        "Megakaryocytes": -1.14031790853842
+      },
+      "COMPLEMENT": {
+        "NK cells": 0.7841745305152765,
+        "CD8 T cells": 0.22976110922722603,
+        "CD4 T cells": -0.6330639187896883,
+        "B cells": -0.8619841815075127,
+        "CD14+ Monocytes": 1.1916481482162131,
+        "FCGR3A+ Monocytes": 1.54869058218273,
+        "Dendritic cells": 0.06024991817977673,
+        "Megakaryocytes": 1.275491967464882
+      },
+      "INTERFERON_GAMMA_RESPONSE": {
+        "NK cells": 0.6733505722316431,
+        "CD8 T cells": 0.22223232757034878,
+        "CD4 T cells": -0.4359077730888783,
+        "B cells": 0.5599997218002705,
+        "CD14+ Monocytes": 0.0327187338913996,
+        "FCGR3A+ Monocytes": 0.8255652510762116,
+        "Dendritic cells": 0.4084995915280614,
+        "Megakaryocytes": -1.4278053929173633
+      },
+      "INTERFERON_ALPHA_RESPONSE": {
+        "NK cells": 0.6256508477233423,
+        "CD8 T cells": -0.0868327871728498,
+        "CD4 T cells": -0.22791430348544484,
+        "B cells": 0.11731966124140247,
+        "CD14+ Monocytes": -0.011735444697279714,
+        "FCGR3A+ Monocytes": 1.1339313736849275,
+        "Dendritic cells": 0.14774064908748114,
+        "Megakaryocytes": -1.2149018249512138
+      },
+      "APICAL_JUNCTION": {
+        "NK cells": 0.8701478954306615,
+        "CD8 T cells": 0.4432203703687455,
+        "CD4 T cells": 0.015635365653206147,
+        "B cells": -0.7220480394704171,
+        "CD14+ Monocytes": -0.26387507605289284,
+        "FCGR3A+ Monocytes": 0.39909183253512076,
+        "Dendritic cells": -0.025351773159594162,
+        "Megakaryocytes": 1.5151623660529288
+      },
+      "MTORC1_SIGNALING": {
+        "NK cells": 0.3965947423993936,
+        "CD8 T cells": 0.15183957141943416,
+        "CD4 T cells": 0.017753968677604245,
+        "B cells": -0.4858211818876413,
+        "CD14+ Monocytes": -0.12985601824659473,
+        "FCGR3A+ Monocytes": 0.505861506353943,
+        "Dendritic cells": 0.43449010167785507,
+        "Megakaryocytes": 0.47726254556930636
+      },
+      "PI3K_AKT_MTOR_SIGNALING": {
+        "NK cells": 0.4370768162963411,
+        "CD8 T cells": 0.3038706530950967,
+        "CD4 T cells": 0.009188055896960107,
+        "B cells": -0.26993343902854405,
+        "CD14+ Monocytes": -0.24449373632849153,
+        "FCGR3A+ Monocytes": 0.19690660715165909,
+        "Dendritic cells": 0.1637302143726447,
+        "Megakaryocytes": 0.01574190313952426
+      },
+      "XENOBIOTIC_METABOLISM": {
+        "NK cells": 0.6535453479075827,
+        "CD8 T cells": 0.1216214265239304,
+        "CD4 T cells": -0.21699544856721667,
+        "B cells": -0.0996499330788927,
+        "CD14+ Monocytes": 0.20770648984805024,
+        "FCGR3A+ Monocytes": 0.11304169977253366,
+        "Dendritic cells": 0.05443091967883308,
+        "Megakaryocytes": 1.6383601195657864
+      }
+    },
+    "nk_marker_graph_stats": [
+      {
+        "gene": "NKG7",
+        "NK_mean_expr": 4.724196497496072,
+        "Other_mean_expr": 0.6601444407937608,
+        "Hotspot_C": 0.7846986096461158,
+        "Hotspot_Z": 148.46275462416133,
+        "Hotspot_rank": 6,
+        "Morans_I": 0.7846986096461478,
+        "Morans_Z": 149.69055896442018,
+        "Morans_rank": 6
+      },
+      {
+        "gene": "GNLY",
+        "NK_mean_expr": 4.234511441998667,
+        "Other_mean_expr": 0.271246926172152,
+        "Hotspot_C": 0.611638169079176,
+        "Hotspot_Z": 115.72020938806627,
+        "Hotspot_rank": 37,
+        "Morans_I": 0.6116381690792043,
+        "Morans_Z": 116.80317851514941,
+        "Morans_rank": 37
+      },
+      {
+        "gene": "PRF1",
+        "NK_mean_expr": 3.0437876667295183,
+        "Other_mean_expr": 0.20552240664832258,
+        "Hotspot_C": 0.6512695418219354,
+        "Hotspot_Z": 123.2183528722002,
+        "Hotspot_rank": 25,
+        "Morans_I": 0.6512695418219521,
+        "Morans_Z": 124.34232318817479,
+        "Morans_rank": 25
+      },
+      {
+        "gene": "GZMB",
+        "NK_mean_expr": 3.6003223982724277,
+        "Other_mean_expr": 0.1460473794916018,
+        "Hotspot_C": 0.7765462082557457,
+        "Hotspot_Z": 146.92034336926943,
+        "Hotspot_rank": 8,
+        "Morans_I": 0.7765462082557215,
+        "Morans_Z": 148.31819730731112,
+        "Morans_rank": 8
+      },
+      {
+        "gene": "GZMA",
+        "NK_mean_expr": 2.8851522872974344,
+        "Other_mean_expr": 0.3455163803845404,
+        "Hotspot_C": 0.64400105866282,
+        "Hotspot_Z": 121.84317644334395,
+        "Hotspot_rank": 29,
+        "Morans_I": 0.6440010586628278,
+        "Morans_Z": 122.88709399386907,
+        "Morans_rank": 29
+      },
+      {
+        "gene": "KLRD1",
+        "NK_mean_expr": 1.1780135360631077,
+        "Other_mean_expr": 0.05413042589566174,
+        "Hotspot_C": 0.3498285323248581,
+        "Hotspot_Z": 66.18656757719792,
+        "Hotspot_rank": 117,
+        "Morans_I": 0.34982853232487254,
+        "Morans_Z": 66.95312458789124,
+        "Morans_rank": 118
+      },
+      {
+        "gene": "CST7",
+        "NK_mean_expr": 2.8624323258152256,
+        "Other_mean_expr": 0.33585356902960994,
+        "Hotspot_C": 0.7101152873979608,
+        "Hotspot_Z": 134.3518012799516,
+        "Hotspot_rank": 18,
+        "Morans_I": 0.7101152873979332,
+        "Morans_Z": 135.50750812146987,
+        "Morans_rank": 18
+      },
+      {
+        "gene": "CCL5",
+        "NK_mean_expr": 2.647550111467188,
+        "Other_mean_expr": 0.8171268326264841,
+        "Hotspot_C": 0.5902246797141117,
+        "Hotspot_Z": 111.6688378446831,
+        "Hotspot_rank": 41,
+        "Morans_I": 0.5902246797140993,
+        "Morans_Z": 112.59399621705882,
+        "Morans_rank": 44
+      },
+      {
+        "gene": "FCGR3A",
+        "NK_mean_expr": 2.2183958338452623,
+        "Other_mean_expr": 0.33670473528273054,
+        "Hotspot_C": 0.6770447968261772,
+        "Hotspot_Z": 128.094958121693,
+        "Hotspot_rank": 21,
+        "Morans_I": 0.677044796826179,
+        "Morans_Z": 129.20715940915346,
+        "Morans_rank": 21
+      }
+    ]
+  }
+}

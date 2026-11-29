@@ -456,12 +456,15 @@ class Session:
         is_sp = sparse.issparse(mat)
         mat_csr = mat.tocsr(copy=False) if is_sp else np.asarray(mat, dtype=np.float64)
 
-        for start in range(0, n_cells, sample_chunk):
-            stop = min(start + sample_chunk, n_cells)
+        chunks = [(s, min(s + sample_chunk, n_cells)) for s in range(0, n_cells, sample_chunk)]
+        workers = max(1, int(n_jobs))
+
+        def _process_chunk(bounds: tuple[int, int]) -> None:
+            start, stop = bounds
             block_cxg = mat_csr[start:stop].toarray() if is_sp else mat_csr[start:stop]
             block_gxc = np.ascontiguousarray(block_cxg.T, dtype=np.float64)
             shared = shared_expression_ranks(block_gxc, seed=seed)
-            auc_out[start:stop] = auc_plan.score(shared.aucell.T, n_jobs=n_jobs)
+            auc_out[start:stop] = auc_plan.score(shared.aucell.T, n_jobs=1)
             ssgsea_out[:, start:stop] = ssgsea_plan.score(
                 shared.average, shared.descending_positions, alpha=alpha, normalize=False
             )
@@ -470,7 +473,15 @@ class Session:
             )
             jas_mr[:, start:stop] = jas_sub["mean_rank"]
             jas_en[:, start:stop] = jas_sub["enrichment"]
-            del shared, block_gxc, block_cxg, jas_sub
+
+        if workers <= 1 or len(chunks) <= 1:
+            for b in chunks:
+                _process_chunk(b)
+        else:
+            from concurrent.futures import ThreadPoolExecutor
+
+            with ThreadPoolExecutor(max_workers=min(workers, len(chunks))) as pool:
+                list(pool.map(_process_chunk, chunks))
 
         self.stats["rank_computes"] += 1
         self.stats["rank_reuses"] += 2
