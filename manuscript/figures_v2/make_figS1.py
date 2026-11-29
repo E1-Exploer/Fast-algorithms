@@ -53,11 +53,12 @@ def main() -> None:
     ax1.barh(y + h / 2, paul_vals, h, label="paul15 (mouse marrow)", color="#7570B3")
     ax1.axvline(1.0, color="#666666", linestyle="--", linewidth=1.0)
     ax1.set_xscale("log")
+    ax1.set_xlim(0.8, 65.0)
     ax1.set_yticks(y)
     ax1.set_yticklabels([m[1] for m in methods], fontsize=8.5)
     ax1.set_xlabel("Speed-up vs. same-language baseline (log)")
     ax1.set_title("A. Cross-dataset consistency (2 public tissues)")
-    ax1.legend(frameon=False, fontsize=8, loc="lower right")
+    ax1.legend(frameon=False, fontsize=8, loc="upper right")
 
     # Panel B: Gene-set count scaling (10 -> 500 sets)
     gs = ext["geneset_count_ladder"]
@@ -66,14 +67,17 @@ def main() -> None:
     ax2.plot(ks, [r["aucell_speedup"] for r in gs], "^-", color="#1B9E77", linewidth=2.2, label="AUCell vs naive-py")
     ax2.plot(ks, [r["jasmine_speedup"] for r in gs], "s-", color="#D95F02", linewidth=2.2, label="JASMINE vs naive-py")
     ax2.set_xscale("log")
+    ax2.set_xlim(8, 950)
+    ax2.set_ylim(0, 56)
     ax2.set_xticks(ks)
     ax2.set_xticklabels([str(k) for k in ks])
     ax2.set_xlabel("Number of gene sets (pbmc3k, 1 thread)")
     ax2.set_ylabel("Speed-up over baseline (fold)")
     ax2.set_title("B. Scaling with gene-set library size")
     ax2.legend(frameon=False, fontsize=8, loc="upper left")
-    ax2.annotate("47.9×", xy=(500, gs[-1]["aucell_speedup"]), xytext=(240, 44), fontsize=8.5, fontweight="bold", color="#1B9E77")
-    ax2.annotate("26.4×", xy=(500, gs[-1]["jasmine_speedup"]), xytext=(240, 21), fontsize=8.5, fontweight="bold", color="#D95F02")
+    ax2.text(540, gs[-1]["aucell_speedup"], f"{gs[-1]['aucell_speedup']:.1f}×", va="center", ha="left", fontsize=8.5, fontweight="bold", color="#1B9E77")
+    ax2.text(540, gs[-1]["ams_vs_scanpy_speedup"] + 1.5, f"{gs[-1]['ams_vs_scanpy_speedup']:.1f}×", va="center", ha="left", fontsize=8.5, fontweight="bold", color="#7570B3")
+    ax2.text(540, gs[-1]["jasmine_speedup"] - 1.5, f"{gs[-1]['jasmine_speedup']:.1f}×", va="center", ha="left", fontsize=8.5, fontweight="bold", color="#D95F02")
 
     # Panel C: Multi-thread scaling (1 / 2 / 4 / 8 threads on 10k cells)
     mt = ext["multithread_scaling_10k"]

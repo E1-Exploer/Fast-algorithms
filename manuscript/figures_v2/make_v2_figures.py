@@ -88,11 +88,12 @@ def make_fig2(data: dict) -> None:
             ax2.bar(x[idx], pt, width, label=lbl, color="#66A61E")
     ax2.bar(x + width, fast_times, width, label="scLazy", color="#1B9E77")
     ax2.set_yscale("log")
+    ax2.set_ylim(0.04, 22.0)
     ax2.set_xticks(x)
     ax2.set_xticklabels([m[1] for m in r_methods], rotation=22, ha="right", fontsize=8.5)
     ax2.set_ylabel("Median kernel time (s, log scale)")
     ax2.set_title("B. Language vs. algorithm decomposition")
-    ax2.legend(frameon=False, fontsize=8, loc="upper right")
+    ax2.legend(frameon=False, fontsize=8, loc="upper left", ncol=1)
 
     fig.tight_layout()
     for ext in ("png", "pdf"):
@@ -111,10 +112,22 @@ def make_fig3(data: dict) -> None:
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(15.5, 4.4), gridspec_kw={"width_ratios": [1.05, 1.35, 0.9]})
 
     # Panel A: Max absolute errors
+    nice_names = {
+        "JASMINE": "JASMINE",
+        "AUCell": "AUCell",
+        "singscore": "singscore",
+        "GSVA_zscore": "GSVA z-score",
+        "GSVA_PLAGE": "GSVA PLAGE",
+        "GSVA_ssGSEA": "GSVA ssGSEA",
+        "VAM_full": "VAM (full)",
+        "VISION_GearyC": "VISION Geary's C",
+        "Hotspot": "Hotspot",
+        "Morans_I": "Moran's I",
+    }
     err_items = []
     for k, rec in single.items():
         if rec.get("max_abs_error") is not None:
-            err_items.append((k.replace("_", " "), rec["max_abs_error"]))
+            err_items.append((nice_names.get(k, k.replace("_", " ")), rec["max_abs_error"]))
     labels = [x[0] for x in err_items]
     raw_errs = [x[1] for x in err_items]
     plot_errs = [max(e, 1e-17) for e in raw_errs]
@@ -208,8 +221,8 @@ def make_fig4(data: dict) -> None:
     ax1.annotate(
         f"{t_ind[-1]/t_str[-1]:.2f}× faster",
         xy=(cells[-1], t_str[-1]),
-        xytext=(cells[-1] * 0.62, t_str[-1] + 2.2),
-        arrowprops=dict(arrowstyle="->", color="#1B9E77"),
+        xytext=(cells[-1] * 0.60, 1.3),
+        arrowprops=dict(arrowstyle="->", color="#1B9E77", lw=1.3),
         fontsize=9,
         fontweight="bold",
         color="#1B9E77",
@@ -226,8 +239,8 @@ def make_fig4(data: dict) -> None:
     ax2.annotate(
         f"-{red_pct:.1f}% peak memory\n({m_ind[-1]:.0f} → {m_str[-1]:.0f} MiB)",
         xy=(cells[-1], m_str[-1]),
-        xytext=(cells[-1] * 0.45, m_str[-1] + 380),
-        arrowprops=dict(arrowstyle="->", color="#1B9E77"),
+        xytext=(cells[-1] * 0.50, 260),
+        arrowprops=dict(arrowstyle="->", color="#1B9E77", lw=1.3),
         fontsize=9,
         fontweight="bold",
         color="#1B9E77",
