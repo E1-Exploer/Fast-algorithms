@@ -147,31 +147,45 @@ def make_fig3(data: dict) -> None:
         ax1.text(pe * 1.8, yi, txt, va="center", ha="left", fontsize=7.5)
     ax1.legend(frameon=False, fontsize=8, loc="lower right")
 
-    # Panel B: scTenifoldKnk & scTenifoldNet large-scale runtime (Official README vs scLazy)
-    col0 = readme_df.columns[0]
-    net_df = readme_df[readme_df[col0].astype(str).str.contains("scTenifoldNet time")].reset_index(drop=True)
-    knk_df = readme_df[readme_df[col0].astype(str).str.contains("scTenifoldKnk time")].reset_index(drop=True)
-    rungs = ["300×1k", "1k×1k", "1k×5k", "2.5k×5k", "5k×5k", "5k×7.5k", "7.5k×5k", "7.5k×7.5k"]
-    xr = np.arange(len(rungs))
+    # Panel B: Same-machine Official R vs scLazy (scTenifoldKnk 1-core & 8-core, scTenifoldNet 1-core)
+    sm_path = ROOT / "benchmarks" / "sclazy_tenifold_same_machine.json"
+    sm = json.loads(sm_path.read_text(encoding="utf-8"))
+    knk1 = sm["knk_1core"]
+    knk8 = sm["knk_8core"]
+    net1 = sm["net_1core"]
 
-    ax2.plot(xr, knk_df["Official_s"], "o--", color="#999999", linewidth=1.8, label="Official Knk (README)")
-    ax2.plot(xr, net_df["LocalFast_s"], "s-", color="#7570B3", linewidth=2.0, label="scLazy Net")
-    ax2.plot(xr, knk_df["LocalFast_s"], "^-", color="#D95F02", linewidth=2.4, label="scLazy Knk")
+    g_all = [r["n_genes"] for r in knk1]
+    xr = np.arange(len(g_all))
+
+    # Plot completed Official R points (80, 160, 320); mark 640g >240s timeout line
+    r_k1 = [r["official_R_s"] for r in knk1 if r["official_R_s"] is not None]
+    r_k8 = [r["official_R_s"] for r in knk8 if r["official_R_s"] is not None]
+    r_n1 = [r["official_R_s"] for r in net1 if r["official_R_s"] is not None]
+
+    ax2.plot(xr[:len(r_n1)], r_n1, "s--", color="#666666", linewidth=1.7, label="Official R Net (1c)")
+    ax2.plot(xr[:len(r_k1)], r_k1, "o--", color="#999999", linewidth=1.7, label="Official R Knk (1c / 8c)")
+    ax2.axhline(240.0, color="#D95F02", linestyle=":", linewidth=1.1, label="R timeout limit (240 s)")
+    ax2.plot(xr[:len(net1)], [r["sclazy_s"] for r in net1], "s-", color="#7570B3", linewidth=2.0, label="scLazy Net (1c)")
+    ax2.plot(xr, [r["sclazy_s"] for r in knk1], "^-", color="#1B9E77", linewidth=2.2, label="scLazy Knk (1c)")
+    ax2.plot(xr, [r["sclazy_s"] for r in knk8], "D-", color="#D95F02", linewidth=2.2, label="scLazy Knk (8c)")
+
     ax2.set_yscale("log")
+    ax2.set_ylim(0.12, 1200)
     ax2.set_xticks(xr)
-    ax2.set_xticklabels(rungs, rotation=28, ha="right", fontsize=8)
+    ax2.set_xticklabels([f"{g}g" for g in g_all], fontsize=8.5)
     ax2.set_ylabel("Runtime (s, log scale)")
-    ax2.set_title("B. scTenifoldKnk & Net atlas-scale ladder")
-    ax2.legend(frameon=False, fontsize=8, loc="upper left")
+    ax2.set_title("B. Same-machine Official R vs. scLazy (pbmc3k)")
+    ax2.legend(frameon=False, fontsize=7.5, loc="upper left", ncol=2)
     ax2.annotate(
-        "1,980×\n(10.3 h → 18.7 s)",
-        xy=(6, knk_df["LocalFast_s"].iloc[6]),
-        xytext=(3.2, 60),
-        arrowprops=dict(arrowstyle="->", color="#D95F02"),
-        fontsize=8.5,
+        "468.5× (8c)\n224.9× (1c)",
+        xy=(2, knk8[2]["sclazy_s"]),
+        xytext=(1.6, 3.2),
+        arrowprops=dict(arrowstyle="->", color="#D95F02", lw=1.2),
+        fontsize=8.2,
         fontweight="bold",
-        color="#D95F02",
+        color="#B34700",
     )
+    ax2.text(3, knk8[3]["sclazy_s"] * 0.55, "0.43 s\n(R >240 s)", ha="center", va="top", fontsize=7.5, fontweight="bold", color="#D95F02")
 
     # Panel C: scTenifoldNet + scTenifoldKnk shared GRN ladder
     genes = [row["n_genes"] for row in tenifold]

@@ -1,0 +1,96 @@
+{
+  "knk_1core": [
+    {
+      "n_genes": 80,
+      "n_cells": 600,
+      "ncores": 1,
+      "official_R_s": 2.25,
+      "sclazy_s": 0.27541370000108145,
+      "speedup": 8.169528240574689
+    },
+    {
+      "n_genes": 160,
+      "n_cells": 600,
+      "ncores": 1,
+      "official_R_s": 21.0,
+      "sclazy_s": 0.30495750000409316,
+      "speedup": 68.86205454766036
+    },
+    {
+      "n_genes": 320,
+      "n_cells": 600,
+      "ncores": 1,
+      "official_R_s": 125.83,
+      "sclazy_s": 0.5594131000034395,
+      "speedup": 224.9321655127961
+    },
+    {
+      "n_genes": 640,
+      "n_cells": 600,
+      "ncores": 1,
+      "official_R_s": null,
+      "sclazy_s": 0.7914363000018056,
+      "speedup": null
+    }
+  ],
+  "knk_8core": [
+    {
+      "n_genes": 80,
+      "n_cells": 600,
+      "ncores": 8,
+      "official_R_s": 2.34,
+      "sclazy_s": 0.2506243000025279,
+      "speedup": 9.33668443154314
+    },
+    {
+      "n_genes": 160,
+      "n_cells": 600,
+      "ncores": 8,
+      "official_R_s": 20.86,
+      "sclazy_s": 0.20992220000334783,
+      "speedup": 99.37014760548111
+    },
+    {
+      "n_genes": 320,
+      "n_cells": 600,
+      "ncores": 8,
+      "official_R_s": 115.12,
+      "sclazy_s": 0.24572690000059083,
+      "speedup": 468.4875770610511
+    },
+    {
+      "n_genes": 640,
+      "n_cells": 600,
+      "ncores": 8,
+      "official_R_s": null,
+      "sclazy_s": 0.4277808999977424,
+      "speedup": null
+    }
+  ],
+  "net_1core": [
+    {
+      "n_genes": 80,
+      "n_cells": 600,
+      "ncores": 1,
+      "official_R_s": 4.1,
+      "sclazy_s": 0.43627030000061495,
+      "speedup": 9.397843492885535
+    },
+    {
+      "n_genes": 160,
+      "n_cells": 600,
+      "ncores": 1,
+      "official_R_s": 29.64,
+      "sclazy_s": 0.4973974000022281,
+      "speedup": 59.59017879841597
+    },
+    {
+      "n_genes": 320,
+      "n_cells": 600,
+      "ncores": 1,
+      "official_R_s": 134.21,
+      "sclazy_s": 0.903704899996228,
+      "speedup": 148.5108689800843
+    }
+  ]
+}
