@@ -1,17 +1,56 @@
-# scLazy
+# scLazy · Exact-Equivalent Acceleration & Shared-Intermediate Engine for Single-Cell Analysis
 
-**An exact-equivalent, pure-CPU Python package for accelerating and sharing intermediate computations across single-cell scoring, graph autocorrelation, and gene regulatory network analyses.**
+**License** — `scLazy` is released under the [MIT License](LICENSE). Third-party public datasets (`10x Genomics pbmc3k`, `paul15`) and upstream reference methods remain governed by their original terms.
 
-`scLazy` eliminates redundant preparation and unread intermediate array materialization across 13 established single-cell algorithms while keeping every published statistical estimator mathematically unchanged (maximum absolute error $0$ to $1.53 \times 10^{-13}$; downstream clustering ARI $= 1.0000$).
+**scLazy** is a pure-CPU Python package with native `AnnData` integration that accelerates 13 established single-cell scoring, manifold autocorrelation, and gene regulatory network (GRN) algorithms while preserving every published statistical estimator exactly (maximum absolute error $0$ to $1.53 \times 10^{-13}$; downstream clustering ARI $= 1.0000$):
+
+1. **Compute once, share across methods (`sclazy.Session`)**: Lazily computes and reuses three compatible intermediate representations—gene moments (`AddModuleScore`, `GSVA z-score/PLAGE`, complete Gamma-calibrated `VAM`), expression rankings (`AUCell`, `GSVA ssGSEA`, `singscore`, `VIPER/aREA`, `JASMINE`), and sparse cell-neighborhood graphs / GRN priors (`VISION`, `Hotspot`, `Moran's I`, `scTenifoldNet`, `scTenifoldKnk`, `cisTarget`)—while keeping each method's exact tie-breaking, control-sampling, and normalization rules unchanged.
+2. **Blocked streaming for time & memory wins (`Session.run_rank_family` / `run_moment_family`)**: Combines intermediate reuse with cell-blocked streaming so temporary rank arrays stay $O(G \times \text{chunk})$ rather than $O(G \times N)$, achieving **2.57×** cross-method speed-up and **94.3% peak memory reduction** (`1,068 MiB → 61 MiB` at 20,000 cells).
+3. **Order-of-magnitude single-method acceleration on CPU**: Achieves **3.8×–10.8×** over official R packages (`Seurat`, `GSVA`, `AUCell`), up to **42.4×** over `scanpy.tl.score_genes`, up to **47.9×** over same-language `naive-py` at 500 gene sets, and up to **1,980×** on large-scale `scTenifoldKnk` ladders, verified for cross-platform portability across 14 Windows, macOS (`arm64`/`x86_64`), and Linux machines.
 
 ---
 
-## Key Features
+## Quick Navigation
 
-- **Unified `AnnData` `Session` interface**: Lazily computes and shares compatible intermediates across three method families while preserving each method's exact tie-breaking, control-sampling, and normalization conventions.
-- **Blocked streaming (`Session.run_rank_family`)**: Combines intermediate reuse with cell-blocked streaming to achieve **2.57×** cross-method speed-up and **94.3% peak memory reduction** (`1,068 MiB → 61 MiB` at 20,000 cells).
-- **Pure CPU & cross-platform**: Runs with `NumPy` and `SciPy` (optional `Numba`), verified across 14 Windows, macOS (`arm64`/`x86_64`), and Linux hardware configurations.
-- **100% public, one-command reproducible benchmarks**: All figures and tables in the manuscript are reproduced from public `10x Genomics pbmc3k` and `paul15` datasets.
+| Workflow | Entry Point | Compute Requirement |
+|---|---|---|
+| **Exact-equivalence unit tests (3 s)** | `pytest tests/ -v` | CPU only |
+| **Analyze your own `.h5ad` / `AnnData`** | `sess = sclazy.Session(adata)` → `sess.run_rank_family(...)` | CPU only (8–32 GB RAM) |
+| **Reproduce core benchmarks (Figs. 2–4)** | `python benchmarks/reproduce_full.py` | CPU only (Python + optional R) |
+| **Reproduce extended benchmarks (Fig. S1)** | `python benchmarks/reproduce_extended.py` | CPU only |
+| **Rebuild all figures & submission `.docx`** | `python manuscript/figures_v2/make_v2_figures.py` | CPU only |
+
+---
+
+## Download & Installation
+
+Requires **Python $\ge 3.10$** (`numpy >= 1.23`, `scipy >= 1.10`).
+
+### Option 1: Direct install from GitHub (recommended for users)
+
+```bash
+# Core package (NumPy + SciPy)
+python -m pip install "git+https://github.com/E1-Exploer/Fast-algorithms.git"
+
+# With AnnData + Numba acceleration (recommended)
+python -m pip install "sclazy[anndata,fast] @ git+https://github.com/E1-Exploer/Fast-algorithms.git"
+```
+
+### Option 2: Clone and install locally (recommended for reproducing benchmarks)
+
+```bash
+git clone https://github.com/E1-Exploer/Fast-algorithms.git
+cd Fast-algorithms
+
+# Install with AnnData, Numba, and benchmark/plotting dependencies
+python -m pip install -e ".[anndata,fast,dev]"
+```
+
+Verify your installation in 3 seconds:
+
+```bash
+python -m pytest tests/ -v
+```
 
 ---
 
@@ -25,63 +64,57 @@
 
 ---
 
-## Installation
-
-```bash
-git clone https://github.com/E1-Exploer/Fast-algorithms.git
-cd Fast-algorithms
-pip install -e ".[anndata,fast]"
-```
-
-Requirements: Python $\ge 3.10$, `numpy >= 1.23`, `scipy >= 1.10`. Optional: `anndata`, `numba`, `scanpy`, `pytest`.
-
----
-
-## Quick Start
+## Quick Start & Best Practices
 
 ```python
 import scanpy as sc
 import sclazy
 
-# Load any AnnData object (log-normalized expression)
+# 1. Load any AnnData object (log-normalized nonnegative expression)
 adata = sc.datasets.pbmc3k_processed()
 gene_sets = [adata.var_names[:30].tolist(), adata.var_names[30:70].tolist()]
 
-# Create a lazy shared-intermediate session
+# 2. Bind a lazy shared-intermediate Session
 sess = sclazy.Session(adata)
 
-# Family A: gene moments computed once and shared across all 4 methods
+# 3. Family A: compute moments once, release standardized matrix immediately after PLAGE
 fam_a = sess.run_moment_family(gene_sets)
 
-# Family B: blocked streaming across AUCell + ssGSEA + JASMINE (fast + low RAM)
+# 4. Family B: blocked streaming across AUCell + ssGSEA + JASMINE (fast AND low peak RAM)
 fam_b = sess.run_rank_family(gene_sets, seed=21, sample_chunk=256)
 
-# Family C: attach a KNN graph once for VISION, Hotspot, and Moran's I
+# 5. Family C: attach a KNN graph once for VISION, Hotspot, and Moran's I
 # sess.set_graph(indices=knn_idx, distances=knn_dists)
 # vis = sess.vision_consistency(fam_a["gsva_zscore"])
 # hs  = sess.hotspot()
 # mi  = sess.morans_i()
 
-print(sess.stats)  # Transparent reuse counters
+print(sess.stats)  # Transparent compute & reuse counters
 ```
+
+> **Caching vs. Streaming Tip**:
+> - Use interactive methods (`sess.aucell()`, `sess.ssgsea()`, `sess.jasmine()`) when exploring smaller matrices (< 5,000 cells) across repeated interactive queries.
+> - Use **`sess.run_rank_family()`** and **`sess.run_moment_family()`** on larger datasets ($\ge 5,000$ cells) to avoid keeping full rank or standardized matrices resident in RAM (cutting peak memory by up to **94.3%**).
 
 ---
 
-## Reproducing Tests, Benchmarks, and Manuscript Figures
+## Reproducing Benchmarks & Manuscript Figures
+
+All benchmarks use 100% public single-cell datasets (`10x Genomics pbmc3k` and `paul15`), automatically downloaded via `scanpy.datasets`:
 
 ```bash
-# 1. Exact-equivalence unit tests
-pytest tests/ -v
-
-# 2. Core public benchmarks (official R + naive-py + Scanpy + 1k-20k streaming + scTenifold)
+# 1. Core benchmarks (official R + naive-py + Scanpy + 1k-20k streaming + scTenifold)
 python benchmarks/reproduce_full.py
 
-# 3. Extended public benchmarks (paul15, 10-500 gene sets, 1-8 threads, downstream ARI/Jaccard)
+# 2. Extended benchmarks (paul15 second dataset, 10-500 gene sets, 1-8 threads, downstream ARI/Jaccard)
 python benchmarks/reproduce_extended.py
 
-# 4. Regenerate all publication figures (PNG + PDF)
+# 3. Regenerate all publication figures (PNG + PDF)
 python manuscript/figures_v2/make_v2_figures.py
 python manuscript/figures_v2/make_figS1.py
+
+# 4. Rebuild submission-ready Word document
+python manuscript/submission/build_docx.py
 ```
 
 ---
@@ -92,6 +125,7 @@ python manuscript/figures_v2/make_figS1.py
 Fast-algorithms/
 ├── pyproject.toml                  # Unified pip-installable sclazy v1.0 package
 ├── LICENSE                         # MIT License
+├── CITATION.cff                    # Machine-readable citation metadata
 ├── src/sclazy/                     # Unified Session, JASMINE, SharedCellGraph, full VAM
 ├── tests/                          # Exact-equivalence & Session unit tests
 ├── benchmarks/                     # One-command public benchmark scripts & JSON results
@@ -100,11 +134,27 @@ Fast-algorithms/
 │   ├── figures_v2/                 # Main & supplementary figures (PNG + PDF)
 │   ├── data/                       # Cross-machine & scTenifold reference workbooks
 │   └── submission/                 # Submission-ready .docx & Cover Letter
-├── *-Fast/ & CellWorkflow/         # Underlying exact-equivalent kernel packages
+└── *-Fast/ & CellWorkflow/         # Underlying exact-equivalent kernel packages
 ```
 
 ---
 
-## License
+## Citation
 
-Released under the [MIT License](LICENSE).
+If you use `scLazy` in your research, please cite this software and the corresponding upstream method papers (Seurat, GSVA, AUCell, singscore, VAM, VIPER, JASMINE, VISION, Hotspot, scTenifoldNet/Knk, cisTarget):
+
+```bibtex
+@software{zeng2026sclazy,
+  author       = {Zeng, Yuen and Liu, Ruiyan and Xie, Hongjie and Feng, Zhangchi and Luo, Yangyifei and Hou, Yongli and Chen, Lihua},
+  title        = {{scLazy}: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses},
+  year         = {2026},
+  version      = {1.0.0},
+  url          = {https://github.com/E1-Exploer/Fast-algorithms}
+}
+```
+
+Plain-text citation:
+
+> Zeng Y, Liu R, Xie H, Feng Z, Luo Y, Hou Y, Chen L. scLazy: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses (v1.0.0). GitHub, 2026. https://github.com/E1-Exploer/Fast-algorithms
+
+You can also use GitHub's **"Cite this repository"** button powered by [CITATION.cff](CITATION.cff).

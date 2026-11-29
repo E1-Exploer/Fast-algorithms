@@ -1,0 +1,37 @@
+cff-version: 1.2.0
+message: "If you use scLazy in your research, please cite this software using the metadata below."
+title: "scLazy: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses"
+version: "1.0.0"
+date-released: "2026-11-29"
+license: MIT
+repository-code: "https://github.com/E1-Exploer/Fast-algorithms"
+authors:
+  - family-names: Zeng
+    given-names: Yuen
+    affiliation: "Air Force Medical University, Xi'an, China"
+  - family-names: Liu
+    given-names: Ruiyan
+    affiliation: "Air Force Medical University, Xi'an, China"
+  - family-names: Xie
+    given-names: Hongjie
+    affiliation: "Beihang University, Beijing, China"
+  - family-names: Feng
+    given-names: Zhangchi
+    affiliation: "Beihang University, Beijing, China"
+  - family-names: Luo
+    given-names: Yangyifei
+    affiliation: "SpeedAI"
+  - family-names: Hou
+    given-names: Yongli
+    email: "hylyt222qb@fmmu.edu.cn"
+    affiliation: "Air Force Medical University, Xi'an, China"
+  - family-names: Chen
+    given-names: Lihua
+    email: "chenlh@fmmu.edu.cn"
+    affiliation: "Air Force Medical University, Xi'an, China"
+keywords:
+  - scLazy
+  - single-cell RNA-seq
+  - exact-equivalent acceleration
+  - intermediate-result sharing
+  - AnnData
