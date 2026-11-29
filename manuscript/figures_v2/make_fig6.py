@@ -17,7 +17,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 RW_PATH = ROOT / "benchmarks" / "sclazy_real_world_results.json"
-KO_PATH = ROOT / "benchmarks" / "sclazy_nk_knockout_results.json"
+KO_PATH = ROOT / "benchmarks" / "sclazy_nk_cd226_results.json"
 NPZ_PATH = ROOT / "benchmarks" / "nk_case_study_plotdata.npz"
 OUT_DIR = Path(__file__).resolve().parent
 
@@ -128,32 +128,33 @@ def main() -> None:
     ax3.set_title("C. Shared-graph NK marker discovery")
     ax3.legend(frameon=False, fontsize=8.5, loc="upper left")
 
-    # Panel D: Real NK-cell batched scTenifoldKnk virtual knockout (NKG7 KO top perturbed genes)
-    nkg7_top = ko["knockouts"]["NKG7"]["top12_perturbed"][:8]
-    genes_d = [r["gene"] for r in nkg7_top][::-1]
-    z_d = [r["Z"] for r in nkg7_top][::-1]
+    # Panel D: Real CD16+ CD56-dim NK-cell CD226 virtual knockout (CELLxGENE, 687 cells)
+    cd226_top = ko["top15_perturbed"][:8]
+    genes_d = [r["gene"] for r in cd226_top][::-1]
+    z_d = [r["Z"] for r in cd226_top][::-1]
+    padj_d = [r["p_adj"] for r in cd226_top][::-1]
     colors_d = [
-        "#D95F02" if g == "NKG7" else ("#1B9E77" if g in {"PRF1", "ACTB", "PFN1"} else "#8DA0CB")
+        "#D95F02" if g == "CD226" else ("#1B9E77" if g in {"JUN", "JUNB", "CD69", "FOS", "DUSP1"} else "#8DA0CB")
         for g in genes_d
     ]
     yd = np.arange(len(genes_d))
     bars_d = ax4.barh(yd, z_d, color=colors_d, height=0.65)
     ax4.set_yticks(yd)
     ax4.set_yticklabels(genes_d, fontsize=8.5)
-    ax4.set_xlim(0, 3.75)
-    ax4.set_xlabel("Perturbation Z-score (NKG7 virtual knockout)")
-    ax4.set_title(f"D. Real NK-cell scTenifoldKnk (4 KOs in {ko['batched_4ko_wall_s']:.2f} s)")
-    for b, zv in zip(bars_d, z_d):
-        ax4.text(zv + 0.06, b.get_y() + b.get_height() / 2, f"{zv:.2f}", va="center", ha="left", fontsize=8)
+    ax4.set_xlim(0, 5.4)
+    ax4.set_xlabel("Perturbation Z-score (CD226 virtual knockout)")
+    ax4.set_title(f"D. CD16+ CD56-dim NK CD226 KO ({ko['wall_s_8cores']:.2f} s, 8c)")
+    for b, zv, pv in zip(bars_d, z_d, padj_d):
+        star = " ***" if pv < 1e-3 else (" *" if pv < 0.05 else "")
+        ax4.text(zv + 0.08, b.get_y() + b.get_height() / 2, f"{zv:.2f}{star}", va="center", ha="left", fontsize=8, fontweight=("bold" if star else "normal"))
 
-    # Clean legend in lower-right white space
     from matplotlib.patches import Patch
     handles_d = [
-        Patch(facecolor="#D95F02", label="KO target (NKG7)"),
-        Patch(facecolor="#1B9E77", label="Cytotoxic / synapse (PRF1, ACTB, PFN1)"),
-        Patch(facecolor="#8DA0CB", label="Ribosomal co-expressed genes"),
+        Patch(facecolor="#D95F02", label="KO target (CD226)"),
+        Patch(facecolor="#1B9E77", label="AP-1 / NK activation"),
+        Patch(facecolor="#8DA0CB", label="Other early-response"),
     ]
-    ax4.legend(handles=handles_d, frameon=False, fontsize=7.6, loc="lower right")
+    ax4.legend(handles=handles_d, frameon=False, fontsize=7.8, loc="lower right")
 
     fig.tight_layout()
     for ext_f in ("png", "pdf"):
