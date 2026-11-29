@@ -1,5 +1,0 @@
-# Windows / Rtools: CPU + OpenMP. Do not enable -ffast-math (changes FP).
-# Optional CUDA is Linux-oriented (see Makevars); keep this file CUDA-free
-# so `R CMD INSTALL` works without nvcc or Unix lib64 paths.
-PKG_CXXFLAGS = $(SHLIB_OPENMP_CXXFLAGS) -O3 -Wno-ignored-attributes
-PKG_LIBS = $(SHLIB_OPENMP_CXXFLAGS)

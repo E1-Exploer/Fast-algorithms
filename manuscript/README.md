@@ -11,4 +11,3 @@
   - Fig. 5 (14-machine cross-platform portability): [figures/fig10_cross_machine.png](figures/fig10_cross_machine.png)
   - Fig. S1 (extended public validation): [figures_v2/figS1_extended_benchmarks.png](figures_v2/figS1_extended_benchmarks.png)
 - **Reference data workbooks**: `data/ed_table4_cross_machine.xlsx`, `data/fig8_tenifold_readme.xlsx`
-- **Historical drafts**: archived under `archive_v1/`

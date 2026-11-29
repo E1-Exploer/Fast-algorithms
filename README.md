@@ -100,8 +100,7 @@ Fast-algorithms/
 │   ├── figures_v2/                 # Main & supplementary figures (PNG + PDF)
 │   ├── data/                       # Cross-machine & scTenifold reference workbooks
 │   └── submission/                 # Submission-ready .docx & Cover Letter
-├── *-Fast/ & CellWorkflow/         # Underlying standalone exact-equivalent kernel packages
-└── docs/archive/                   # Historical development & optimization logs
+├── *-Fast/ & CellWorkflow/         # Underlying exact-equivalent kernel packages
 ```
 
 ---
