@@ -28,6 +28,19 @@ import argparse
 import datetime
 import json
 import os
+
+# Prevent BLAS/Accelerate thread oversubscription when outer workers use all cores
+# (especially critical on Apple Silicon macOS Accelerate / OpenBLAS).
+if os.environ.get("SCLAZY_ALLOW_BLAS_THREADS", "0") != "1":
+    for _var in (
+        "VECLIB_MAXIMUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "OMP_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+    ):
+        os.environ.setdefault(_var, "1")
+
 import platform
 import shutil
 import socket
@@ -213,26 +226,27 @@ def bench_fast_gsva(dims: dict, repeats: int, n_cores: int) -> list[float]:
 
 
 def bench_fast_sctenifoldknk(dims: dict, repeats: int, n_cores: int) -> list[float]:
-    from sctenifoldknkfast import sc_tenifold_knk
+    from sctenifoldknkfast import sc_tenifold_knk_many
     rng = np.random.default_rng(42)
     X = rng.poisson(2.0, size=(dims["n_genes"], dims["n_cells"])).astype(np.float64)
     genes = np.array([f"G{i}" for i in range(dims["n_genes"])])
     ko_list = [str(g) for g in genes[: min(dims["n_ko"], dims["n_genes"])]]
 
     def run_one():
-        for g in ko_list:
-            sc_tenifold_knk(
-                X, gene_ko=g, gene_names=genes, qc=False,
-                nc_n_net=10, nc_n_cells=min(500, dims["n_cells"]),
-                nc_n_comp=3, nc_q=0.95, td_k=3, ma_n_dim=2,
-                pcnet_backend="secular", seed=42, n_jobs=n_cores,
-            )
+        sc_tenifold_knk_many(
+            X, gene_kos=ko_list, gene_names=genes, qc=False,
+            nc_n_net=10, nc_n_cells=min(500, dims["n_cells"]),
+            nc_n_comp=3, nc_q=0.95, td_k=3, ma_n_dim=2,
+            pcnet_backend="secular", seed=42, n_jobs=n_cores,
+            scores_only=True,
+        )
 
     # Warmup on tiny matrix
-    sc_tenifold_knk(
-        X[:20, :30], gene_ko="G0", gene_names=genes[:20], qc=False,
+    sc_tenifold_knk_many(
+        X[:20, :30], gene_kos=["G0", "G1"], gene_names=genes[:20], qc=False,
         nc_n_net=2, nc_n_cells=20, nc_n_comp=3, nc_q=0.95, td_k=3, ma_n_dim=2,
         pcnet_backend="secular", seed=42, n_jobs=n_cores,
+        scores_only=True,
     )
     return time_callable(run_one, repeats, warmup=True)
 
