@@ -115,6 +115,24 @@ def main() -> None:
             i += 1
             continue
 
+        # Fenced code block (```python ... ```)
+        if line.strip().startswith("```"):
+            i += 1
+            code_lines = []
+            while i < len(lines) and not lines[i].strip().startswith("```"):
+                code_lines.append(lines[i])
+                i += 1
+            i += 1  # consume closing ```
+            p = doc.add_paragraph()
+            p.paragraph_format.left_indent = Inches(0.25)
+            p.paragraph_format.space_before = Pt(3)
+            p.paragraph_format.space_after = Pt(6)
+            p.paragraph_format.line_spacing = 1.05
+            r = p.add_run("\n".join(code_lines))
+            r.font.name = "Consolas"
+            r.font.size = Pt(8.5)
+            continue
+
         # Table block
         if line.lstrip().startswith("|"):
             tlines = []
