@@ -27,11 +27,11 @@ Yuen Zeng^1,2,#, Ruiyan Liu^1,#, Hongjie Xie^3, Zhangchi Feng^4,5, Yangyifei Luo
 
 ## 1. Background
 
-Single-cell RNA sequencing (scRNA-seq) studies routinely evaluate multiple complementary downstream methods on the same expression matrix to cross-validate pathway activity, regulator enrichment, manifold consistency, and gene-network perturbation [1–4]. For example, a standard analysis may combine rank-based signature scorers (`AUCell`, `GSVA ssGSEA`, `singscore`, `JASMINE`), moment-based scorers (`Seurat AddModuleScore`, `GSVA z-score/PLAGE`, `VAM`), graph-based autocorrelation tests (`VISION`, `Hotspot`, `Moran's I`), and tensor-network comparisons (`scTenifoldNet`, `scTenifoldKnk`) [5–14].
+Single-cell RNA sequencing (scRNA-seq) studies routinely evaluate multiple complementary downstream methods on the same expression matrix to cross-validate pathway activity, regulator enrichment, manifold consistency, and gene-network perturbation [1–4]. Rather than relying on a single score—which can be sensitive to gene-set size, dropout rate, or normalization choices—typical analyses combine rank-based signature scorers (`AUCell`, `GSVA ssGSEA`, `singscore`, `JASMINE`), moment-based scorers (`Seurat AddModuleScore`, `GSVA z-score/PLAGE`, `VAM`), graph-based autocorrelation tests (`VISION`, `Hotspot`, `Moran's I`), and tensor-network comparisons (`scTenifoldNet`, `scTenifoldKnk`) [5–14]. Running these tools jointly across dozens of pathways and thousands of cells is increasingly standard in immunology, oncology, and developmental atlases, yet remains slow and memory-intensive on everyday CPU workstations.
 
-Because these algorithms were published as independent R or Python packages, two sources of computational waste dominate multi-method workflows: (1) **redundant preparation**, where the exact same gene means/variances, cell expression rankings, sparse KNN graphs, or denoised networks are recomputed once per gene set or once per method; and (2) **unnecessary materialization**, where full intermediate matrices are allocated even though the target formula only reads a low-dimensional summary (such as a count, sum, or quadratic form).
+Because these algorithms were published as independent R or Python packages, two sources of computational waste dominate multi-method workflows: (1) **redundant preparation**, where the exact same gene means/variances, cell expression rankings, sparse KNN graphs, or denoised networks are recomputed once per gene set or once per method; and (2) **unnecessary materialization**, where full dense intermediate matrices are allocated even though the target formula only reads a low-dimensional summary (such as a count, sum, or quadratic form). In practice, sorting a dense cell × gene matrix once per rank-based method or rebuilding a denoised gene regulatory network once per knockout gene quickly becomes the dominant bottleneck, even when the downstream arithmetic itself is lightweight.
 
-Current efforts to mitigate these bottlenecks follow three main directions: GPU acceleration (e.g., `rapids-singlecell` [16]) or disk-backed compression (`BPCells` [17]), fast approximate or alternative estimators (e.g., `UCell` [19], `FastCCC` [20]), and single-method vectorized ports (e.g., `pyVIPER` [21], `FastSCODE` [22], `Presto` [24], `scGSVA` [25]). While powerful, GPU frameworks require CUDA hardware unavailable in many wet-lab and clinical compute environments, approximate alternatives change the underlying statistical estimator, and single-method ports or wrapper ecosystems such as `decoupleR` [18] still compute preparations independently for each method call.
+Current efforts to mitigate these bottlenecks follow three main directions: GPU acceleration (e.g., `rapids-singlecell` [16]) or disk-backed compression (`BPCells` [17]), fast approximate or alternative estimators (e.g., `UCell` [19], `FastCCC` [20]), and single-method vectorized ports (e.g., `pyVIPER` [21], `FastSCODE` [22], `Presto` [24], `scGSVA` [25]). While each addresses a valuable niche, none simultaneously satisfies three requirements common in translational and academic workflows: pure-CPU portability without NVIDIA CUDA dependencies, exact mathematical equivalence to published estimators so statistical properties and peer-review comparability remain unchanged, and cross-method sharing of intermediate preparations across heterogeneous families. Even unified wrapper suites such as `decoupleR` [18] execute each scoring method independently without sharing sorted ranks, standardized moments, or sparse cell graphs across calls.
 
 Here, we present **scLazy**, a unified pure-CPU Python package complementary to single-method ports such as `pyVIPER`: rather than claiming the first vectorization of any individual tool, `scLazy` builds on classical batched linear algebra, cache-blocked streaming, and common-subexpression elimination [26–28] to achieve **cross-method intermediate reuse**—computing only what the formula actually reads, and computing each shared intermediate once across 14 established algorithms. Every implementation is verified for exact numerical equivalence against its published mathematical definition (including analytical Cliff–Ord variance for Moran's I [29]), preserving method-specific tie-breaking, control sampling, and normalization conventions.
 
@@ -46,6 +46,23 @@ scLazy is distributed as a standard installable Python package (`pyproject.toml`
 1. **Shared Gene Moments (Family A)**: Computes per-gene means and sample variances ($n-1$ denominator) once directly on the cells × genes matrix. Full standardized expression is materialized **only** when a consumer (`GSVA z-score` or `PLAGE`) explicitly reads it, and is immediately released in streaming mode (`Session.run_moment_family`) once those consumers finish.
 2. **Shared Expression Rankings (Family B)**: Performs a single stable descending sort per cell block and derives exact method-specific rank conventions in $O(G)$ linear passes without re-sorting: randomized 0-based tie ranks (`AUCell`), ascending average ranks (`VIPER/aREA`, `ssGSEA`), and expressed-only ranks (`JASMINE`). Crucially, for any nonnegative expression matrix (such as raw counts or log-normalized scRNA-seq expression), zero entries are strictly smaller than all expressed ($x_{gc} > 0$) entries; thus JASMINE's expressed-only average rank is recovered in $O(1)$ time as $r_{\text{exp}}(g, c) = r_{\text{full}}(g, c) - Z_c$, where $Z_c$ is the per-cell zero count (matrices containing negative values automatically bypass the zero-shift shortcut).
 3. **Shared Cell-Neighborhood Graph & Network Priors (Family C)**: `SharedCellGraph` builds the CSR sparse weight matrix $W$ once and precomputes row/column degrees and Cliff–Ord graph invariants ($S_0 = \sum w_{ij}$, $S_1 = \frac{1}{2}\sum(w_{ij}+w_{ji})^2$, $S_2 = \sum (w_{i\cdot}+w_{\cdot i})^2$). `VISION` Geary's C, `Hotspot` normal-model local autocorrelation, and Cliff–Ord `Moran's I` all evaluate batched sparse matrix–matrix products ($W X_{\text{block}}$) over this single prepared graph while also reusing Family A gene means and variances. For GRN analyses, `scTenifoldNet` and `scTenifoldKnk` share CPM normalization, principal-component regression network construction (`pcnet`), and CP tensor denoising before diverging into manifold alignment and virtual knockout.
+
+**Listing 1. End-to-end `AnnData` multi-family workflow with verified intermediate reuse.**
+```python
+import sclazy
+
+sess = sclazy.Session(adata)  # binds to AnnData or (cells x genes) array
+sess.set_graph(indices=knn_idx, distances=knn_dist)
+
+# Family B: blocked streaming shares one sort across AUCell, ssGSEA, and JASMINE
+rank_scores = sess.run_rank_family(gene_sets, sample_chunk=256, n_jobs=4)
+
+# Family A & C: reuse shared gene moments and prepared CSR cell graph
+z_scores = sess.gsva_zscore(gene_sets)
+hs_res = sess.hotspot()
+mi_res = sess.morans_i()
+print(sess.stats)  # transparent compute vs. reuse counters
+```
 
 ![](figures/fig1_workflow.png)
 
@@ -196,6 +213,7 @@ Three practical insights emerge from our benchmarks:
 1. **Where exact acceleration pays most**: Gains are largest when original implementations repeat full-matrix preparations per signature (`singscore` 22.8×, `AddModuleScore` 36.8× vs `Scanpy`, `JASMINE` 7.4×, `AUCell` 7.1× vs `naive-py` / 10.8× vs R) or perform redundant graph/network construction (`VISION`/`Hotspot`/`Moran's I` 3.5×–3.8×; `scTenifold` 1.5× shared GRN). Conversely, when a step is already dominated by irreducible stochastic loops (such as per-gene permutation in Gamma-calibrated `VAM`, 1.06× vs `naive-py`), exact same-language speed-ups are naturally bounded unless the null model itself is altered.
 2. **Caching alone is not enough—streaming is essential**: As shown in Fig. 4B, keeping shared rank arrays resident in memory speeds up multi-method workflows by >2× but inflates peak RAM by >50%. Pairing reuse with cell-blocked streaming achieves both the **2.57×** runtime gain and a **94.3%** memory reduction, enabling 20,000-cell multi-method scoring in ~60 MiB of working memory on standard laptops.
 3. **Practical role in single-cell workflows**: Because `scLazy` preserves original tie handling and numerical outputs to $\le 10^{-13}$, researchers can cross-validate biological signatures across multiple scoring and graph families on standard CPU hardware without needing GPU clusters or re-justifying approximate statistical methods during peer review.
+4. **Practical deployment guidelines**: For exploratory analysis on smaller datasets ($\le 5,000$ cells), interactive `Session` caching gives instant repeated queries across families; for larger cohorts ($\ge 10,000$ cells) or memory-constrained laptops, `Session.run_rank_family()` and `Session.run_moment_family()` should be preferred to keep peak working memory flat (<100 MiB). For `scTenifold` GRN perturbation on CPU-only servers or Apple Silicon laptops, selecting `pcnet_backend="secular"` together with `sc_tenifold_knk_many` (for multi-gene knockouts) and capping inner BLAS threads (`VECLIB_MAXIMUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`) avoids both GPU-transfer overhead and multi-worker BLAS thread oversubscription.
 
 **Limitations.** First, `scLazy` focuses strictly on exact CPU evaluation of existing formulas and does not alter or improve the underlying biological accuracy of any method. Second, GPU acceleration (e.g., via CuPy) is not currently included, though the `Session` abstraction is directly compatible with future GPU backends. Third, multi-threaded streaming scaling (1.69× at 8 threads) is bounded by memory bandwidth and per-chunk dense rank materialization, whereas `SharedCellGraph` operates directly on CSR sparse matrices. Fourth, cross-platform tests in Fig. 5 reflect out-of-the-box thread defaults rather than thread-locked parity and are therefore separated from the Protocol 1 benchmarks in Figs. 2–4.
 
@@ -207,32 +225,25 @@ Three practical insights emerge from our benchmarks:
 
 ---
 
-## 6. Availability, Data, and Declarations
-
-- **Availability and requirements:** Project name: `scLazy`; Home page: https://github.com/E1-Exploer/Fast-algorithms; Operating systems: Platform-independent (Windows, Linux, macOS `arm64`/`x86_64`); Programming language: Python $\ge 3.10$; Dependencies: `NumPy`, `SciPy` (optional: `AnnData`, `Numba`); License: MIT; Automated test suite: `pytest tests/` (verified exact-equivalence unit tests).
-- **Data availability:** All benchmarks use 100% public datasets: 10x Genomics `pbmc3k` and `pbmc3k_processed` (via `Scanpy`), `paul15` mouse hematopoiesis [23] (via `Scanpy`), 10x Genomics `PBMC-10k v3` (`pbmc_10k_v3_filtered_feature_bc_matrix.tar.gz`), human MSigDB Hallmark v2024.1 gene sets, and CZ CELLxGENE Discover human T/NK/ILC atlas (`03a99fe4-e8ce-47c6-b912-d088271cc319`). All reproduction scripts and raw benchmark JSONs are archived under `benchmarks/`.
-- **Competing interests:** The authors declare no competing interests.
-- **Author contributions:** Y.Z., R.L., and H.X. designed the architecture, implemented the `scLazy` kernels, and ran the benchmarks; Z.F. and Y.L. contributed cross-platform engineering and testing; Y.H. and L.C. supervised the study and revised the manuscript. All authors read and approved the final manuscript.
-
----
-
 ## 6. Availability and requirements
 
 - **Project name:** scLazy
 - **Project home page:** https://github.com/E1-Exploer/Fast-algorithms
-- **Operating system(s):** Platform independent (tested on Windows, macOS arm64/x86_64, Linux)
+- **Operating system(s):** Platform-independent (tested on Windows, macOS `arm64`/`x86_64`, Linux)
 - **Programming language:** Python ($\ge 3.10$)
 - **Other requirements:** `numpy >= 1.23`, `scipy >= 1.10` (optional: `anndata >= 0.10`, `numba >= 0.58`, `scanpy >= 1.10`)
 - **License:** MIT
-- **Reproducibility:** All benchmarks and figures in this manuscript use 100% public data (`10x Genomics pbmc3k`, automatically fetched via `scanpy.datasets.pbmc3k()`) and can be reproduced end-to-end via `python benchmarks/reproduce_full.py` and `python manuscript/figures_v2/make_v2_figures.py`. Unit tests verifying exact equivalence are included in `tests/` (`pytest tests/`).
+- **Automated verification and reproducibility:** Exact-equivalence unit tests are included in `tests/` (`pytest tests/`) and run automatically via GitHub Actions CI. All benchmarks and figures can be reproduced from 100% public data using the scripts archived under `benchmarks/` and `manuscript/figures_v2/`.
 
 ---
 
 ## Declarations
 
 - **Ethics approval and consent to participate:** Not applicable (all data analyzed are publicly available de-identified benchmark datasets).
+- **Data availability:** All benchmarks use 100% public datasets: 10x Genomics `pbmc3k` and `pbmc3k_processed` (via `Scanpy`), `paul15` mouse hematopoiesis [23] (via `Scanpy`), 10x Genomics `PBMC-10k v3` (`pbmc_10k_v3_filtered_feature_bc_matrix.tar.gz`), human MSigDB Hallmark v2024.1 gene sets, and the CZ CELLxGENE Discover human T/NK/ILC atlas (`03a99fe4-e8ce-47c6-b912-d088271cc319`). All reproduction scripts and raw benchmark JSONs are archived under `benchmarks/`.
 - **Competing interests:** The authors declare that they have no competing interests.
 - **Funding:** Supported by the National Natural Science Foundation of China (Grant No. 82371748 and 82603424), the Key Project of the Natural Science Basic Research Program of Shaanxi Province (2025SYS-SYSZD-091), and the Program of the State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers (2025GTEP002).
+- **Author contributions:** Y.Z., R.L., and H.X. designed the architecture, implemented the `scLazy` kernels, and ran the benchmarks; Z.F. and Y.L. contributed cross-platform engineering and testing; Y.H. and L.C. supervised the study and revised the manuscript. All authors read and approved the final manuscript.
 
 ---
 
