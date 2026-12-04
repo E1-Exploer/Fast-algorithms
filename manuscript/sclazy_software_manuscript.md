@@ -19,7 +19,7 @@ Yuen Zeng^1,2,#, Ruiyan Liu^1,#, Hongjie Xie^3, Zhangchi Feng^4,5, Yangyifei Luo
 
 **Results:** We present **scLazy**, an open-source, pure-CPU Python package (`AnnData`-compatible) accelerating 14 established single-cell algorithms across three shared-intermediate families while keeping every published estimator mathematically unchanged (max absolute error $0$ to $1.53 \times 10^{-13}$; clustering ARI $= 1.0000$). Via a unified `Session` API, scLazy shares gene moments (`AddModuleScore`, `GSVA z-score/PLAGE`, Gamma-calibrated `VAM`), cell rankings (`AUCell`, `ssGSEA`, `singscore`, `VIPER/aREA`, `JASMINE`), and cell-graph or GRN priors (`VISION`, `Hotspot`, `Moran's I`, `scTenifoldNet`, `scTenifoldKnk`). Across public `pbmc3k`, `paul15`, `10x PBMC-10k` (11,537 cells), and `PBMC-68k` (68,551 cells), scLazy achieves 3.8×–10.8× over official R scoring packages, 6.3×–7.8× over `decoupler` (`110×` on CollecTRI VIPER), 1.23×–1.65× over `pyVIPER` with 27.4× lower memory, up to 42.4× over `scanpy.tl.score_genes`, and **224.9× (1-core) to 468.5× (8-core)** over same-machine R `scTenifoldKnk`. Cell-blocked streaming cuts peak working memory by 94.3%–97.2% (`7.38 GiB → 210.5 MiB` across three methods on `PBMC-68k`) and recovers NK-cell effector pathways across ten methods in 2.39 s.
 
-**Availability and implementation:** https://github.com/E1-Exploer/Fast-algorithms (MIT license).
+**Availability and implementation:** `pip install sclazy` (PyPI: https://pypi.org/project/sclazy/); source code at https://github.com/E1-Exploer/Fast-algorithms and archived at Zenodo (`DOI: 10.5281/zenodo.24834628`, MIT license).
 
 **Keywords:** scLazy; single-cell RNA-seq; exact-equivalent acceleration; intermediate-result sharing; AnnData
 
@@ -239,6 +239,8 @@ Three practical insights emerge from our benchmarks:
 
 - **Project name:** scLazy
 - **Project home page:** https://github.com/E1-Exploer/Fast-algorithms
+- **PyPI package:** https://pypi.org/project/sclazy/ (`pip install sclazy`)
+- **Archived release (Zenodo DOI):** https://doi.org/10.5281/zenodo.24834628 (v1.0.0)
 - **Operating system(s):** Platform-independent (tested on Windows, macOS `arm64`/`x86_64`, Linux)
 - **Programming language:** Python ($\ge 3.10$)
 - **Other requirements:** `numpy >= 1.23`, `scipy >= 1.10` (optional: `anndata >= 0.10`, `numba >= 0.58`, `scanpy >= 1.10`)

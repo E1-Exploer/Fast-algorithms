@@ -15,7 +15,7 @@ All evaluations use 100% public benchmarks—including `10x Genomics pbmc3k`, `p
 - **94.3%–97.2% peak working-memory reduction** via cell-blocked streaming (`Session.run_rank_family`), cutting three-method theoretical dense rank storage from `7.38 GiB` to **`210.5 MiB`** on 68,551 real cells (`PBMC-68k`), and executing a 10-method NK-cell workflow in `2.39 s` plus a batched `CD226` virtual knockout in `0.43 s` (`JUN`, FDR `9.82 × 10^-5`);
 - Cross-platform portability verified across 14 heterogeneous Windows, macOS (`arm64`/`x86_64`), and Linux machines (303 paired records, intentionally excluding unstable `CellOracle` regression until cross-OS BLAS variance is resolved).
 
-The installable software, GitHub Actions CI unit tests (`pytest tests/`), and public benchmark reproduction scripts are openly available under the MIT license at https://github.com/E1-Exploer/Fast-algorithms. This manuscript has not been published elsewhere and is not under consideration by another journal. All authors have read and approved the submission and declare no competing interests.
+The installable software (`pip install sclazy`, https://pypi.org/project/sclazy/), GitHub Actions CI unit tests (`pytest tests/`), and public benchmark reproduction scripts are openly available under the MIT license at https://github.com/E1-Exploer/Fast-algorithms and permanently archived at Zenodo (`DOI: 10.5281/zenodo.24834628`). This manuscript has not been published elsewhere and is not under consideration by another journal. All authors have read and approved the submission and declare no competing interests.
 
 Sincerely,
 

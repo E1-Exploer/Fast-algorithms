@@ -1,5 +1,9 @@
 # scLazy · Exact-Equivalent Acceleration & Shared-Intermediate Engine for Single-Cell Analysis
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24834628.svg)](https://doi.org/10.5281/zenodo.24834628)
+[![PyPI](https://img.shields.io/pypi/v/sclazy.svg)](https://pypi.org/project/sclazy/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **License** — `scLazy` is released under the [MIT License](LICENSE). Third-party public datasets (`10x Genomics pbmc3k`, `paul15`) and upstream reference methods remain governed by their original terms.
 
 **scLazy** is a pure-CPU Python package with native `AnnData` integration that accelerates 14 core single-cell scoring, manifold autocorrelation, and gene regulatory network (GRN) algorithms while preserving every published statistical estimator exactly (maximum absolute error $0$ to $1.53 \times 10^{-13}$; downstream clustering ARI $= 1.0000$):
@@ -26,14 +30,14 @@
 
 Requires **Python $\ge 3.10$** (`numpy >= 1.23`, `scipy >= 1.10`).
 
-### Option 1: Install via pip (PyPI or GitHub)
+### Option 1: Install from PyPI (recommended)
 
 ```bash
-# Core package from PyPI (once published)
-python -m pip install "sclazy[anndata,fast]"
+# Core package
+python -m pip install sclazy
 
-# Or directly from GitHub
-python -m pip install "sclazy[anndata,fast] @ git+https://github.com/E1-Exploer/Fast-algorithms.git"
+# With AnnData + Numba acceleration (recommended)
+python -m pip install "sclazy[anndata,fast]"
 ```
 
 ### Option 2: Clone and install locally (recommended for reproducing benchmarks)
@@ -149,12 +153,13 @@ If you use `scLazy` in your research, please cite this software and the correspo
   title        = {{scLazy}: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses},
   year         = {2026},
   version      = {1.0.0},
-  url          = {https://github.com/E1-Exploer/Fast-algorithms}
+  doi          = {10.5281/zenodo.24834628},
+  url          = {https://doi.org/10.5281/zenodo.24834628}
 }
 ```
 
 Plain-text citation:
 
-> Zeng Y, Liu R, Xie H, Feng Z, Luo Y, Hou Y, Chen L. scLazy: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses (v1.0.0). GitHub, 2026. https://github.com/E1-Exploer/Fast-algorithms
+> Zeng Y, Liu R, Xie H, Feng Z, Luo Y, Hou Y, Chen L. scLazy: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses (v1.0.0). Zenodo, 2026. https://doi.org/10.5281/zenodo.24834628 (PyPI: `pip install sclazy`; GitHub: https://github.com/E1-Exploer/Fast-algorithms).
 
 You can also use GitHub's **"Cite this repository"** button powered by [CITATION.cff](CITATION.cff).
