@@ -1,2 +1,4 @@
 .legacy_pkgs/
 results_*.json
+!results_MacdeMacBook-Pro_local_arm64.json
+

@@ -1,0 +1,1044 @@
+{
+  "machine": {
+    "hostname": "MacdeMacBook-Pro.local",
+    "os": "Darwin",
+    "os_release": "25.6.0",
+    "os_version": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:11:03 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T8132",
+    "arch": "arm64",
+    "python_version": "3.11.14",
+    "logical_cores": 10,
+    "physical_cores": 10,
+    "cpu_brand": "Apple M4",
+    "ram_gb": 16.0,
+    "timestamp_utc": "2026-12-04T07:40:43.259447+00:00",
+    "macos_product": "26.6.2"
+  },
+  "records": [
+    {
+      "algorithm": "AUCell",
+      "tier": "small",
+      "actual_tier": "small",
+      "requested_dims": {
+        "n_cells": 100,
+        "n_genes": 200,
+        "n_sets": 15,
+        "set_size": 10
+      },
+      "task_dims": {
+        "n_cells": 100,
+        "n_genes": 200,
+        "n_sets": 15,
+        "set_size": 10
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.000601290725171566,
+        0.0006479164585471153,
+        0.0006124172359704971
+      ],
+      "fast_median_s": 0.0006124172359704971,
+      "official_times": [
+        0.028,
+        0.028,
+        0.028
+      ],
+      "official_median_s": 0.028,
+      "speedup_ratio": 45.72046368947866,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "AUCell",
+      "tier": "medium",
+      "actual_tier": "medium",
+      "requested_dims": {
+        "n_cells": 800,
+        "n_genes": 1000,
+        "n_sets": 150,
+        "set_size": 25
+      },
+      "task_dims": {
+        "n_cells": 800,
+        "n_genes": 1000,
+        "n_sets": 150,
+        "set_size": 25
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.0088809160515666,
+        0.008374541066586971,
+        0.008758500218391418
+      ],
+      "fast_median_s": 0.008758500218391418,
+      "official_times": [
+        1.206,
+        1.213,
+        1.26
+      ],
+      "official_median_s": 1.213,
+      "speedup_ratio": 138.49403091329478,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "AUCell",
+      "tier": "large",
+      "actual_tier": "large",
+      "requested_dims": {
+        "n_cells": 2000,
+        "n_genes": 2000,
+        "n_sets": 300,
+        "set_size": 40
+      },
+      "task_dims": {
+        "n_cells": 2000,
+        "n_genes": 2000,
+        "n_sets": 300,
+        "set_size": 40
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.04137562494724989,
+        0.04149479139596224,
+        0.04080858267843723
+      ],
+      "fast_median_s": 0.04137562494724989,
+      "official_times": [
+        6.957,
+        7.203,
+        6.939
+      ],
+      "official_median_s": 6.957,
+      "speedup_ratio": 168.1424754035627,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "GSVA",
+      "tier": "small",
+      "actual_tier": "small",
+      "requested_dims": {
+        "n_samples": 20,
+        "n_genes": 100,
+        "n_sets": 10,
+        "set_size": 10
+      },
+      "task_dims": {
+        "n_samples": 20,
+        "n_genes": 100,
+        "n_sets": 10,
+        "set_size": 10
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.00023012422025203705,
+        0.00021345727145671844,
+        0.00021470896899700165
+      ],
+      "fast_median_s": 0.00021470896899700165,
+      "official_times": [
+        0.025,
+        0.022,
+        0.022
+      ],
+      "official_median_s": 0.022,
+      "speedup_ratio": 102.4642803827502,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "GSVA",
+      "tier": "medium",
+      "actual_tier": "medium",
+      "requested_dims": {
+        "n_samples": 200,
+        "n_genes": 800,
+        "n_sets": 80,
+        "set_size": 25
+      },
+      "task_dims": {
+        "n_samples": 200,
+        "n_genes": 800,
+        "n_sets": 80,
+        "set_size": 25
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.009320874698460102,
+        0.009185874834656715,
+        0.009096000343561172
+      ],
+      "fast_median_s": 0.009185874834656715,
+      "official_times": [
+        0.188,
+        0.185,
+        0.179
+      ],
+      "official_median_s": 0.185,
+      "speedup_ratio": 20.13961689332267,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "GSVA",
+      "tier": "large",
+      "actual_tier": "large",
+      "requested_dims": {
+        "n_samples": 400,
+        "n_genes": 1500,
+        "n_sets": 120,
+        "set_size": 40
+      },
+      "task_dims": {
+        "n_samples": 400,
+        "n_genes": 1500,
+        "n_sets": 120,
+        "set_size": 40
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.038919249549508095,
+        0.037647707387804985,
+        0.037826250307261944
+      ],
+      "fast_median_s": 0.037826250307261944,
+      "official_times": [
+        0.462,
+        0.463,
+        0.457
+      ],
+      "official_median_s": 0.462,
+      "speedup_ratio": 12.213740358803276,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "scTenifoldKnk",
+      "tier": "small",
+      "actual_tier": "small",
+      "requested_dims": {
+        "n_cells": 100,
+        "n_genes": 40,
+        "n_ko": 8
+      },
+      "task_dims": {
+        "n_cells": 100,
+        "n_genes": 40,
+        "n_ko": 8
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 10,
+      "fast_times": [
+        0.07378533389419317,
+        0.0741122905164957,
+        0.0730882091447711
+      ],
+      "fast_median_s": 0.07378533389419317,
+      "official_times": [
+        1.194,
+        1.23,
+        2.185
+      ],
+      "official_median_s": 1.23,
+      "speedup_ratio": 16.669979453691944,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "scTenifoldKnk",
+      "tier": "medium",
+      "actual_tier": "medium",
+      "requested_dims": {
+        "n_cells": 200,
+        "n_genes": 200,
+        "n_ko": 8
+      },
+      "task_dims": {
+        "n_cells": 200,
+        "n_genes": 200,
+        "n_ko": 8
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 10,
+      "fast_times": [
+        0.08090345747768879,
+        0.0791832497343421,
+        0.07848804164677858
+      ],
+      "fast_median_s": 0.0791832497343421,
+      "official_times": [
+        43.963,
+        42.873,
+        42.876
+      ],
+      "official_median_s": 42.876,
+      "speedup_ratio": 541.4781553402765,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "scTenifoldKnk",
+      "tier": "large",
+      "actual_tier": "large",
+      "requested_dims": {
+        "n_cells": 400,
+        "n_genes": 400,
+        "n_ko": 8
+      },
+      "task_dims": {
+        "n_cells": 400,
+        "n_genes": 400,
+        "n_ko": 8
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 10,
+      "fast_times": [
+        0.2404425824061036,
+        0.21109133400022984,
+        0.2045873748138547
+      ],
+      "fast_median_s": 0.21109133400022984,
+      "official_times": [
+        387.186,
+        385.475,
+        385.233
+      ],
+      "official_median_s": 385.475,
+      "speedup_ratio": 1826.1052819893607,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "scTenifoldNet",
+      "tier": "small",
+      "actual_tier": "small",
+      "requested_dims": {
+        "n_cells": 100,
+        "n_genes": 40,
+        "nc_nNet": 10,
+        "nc_nCells": 500
+      },
+      "task_dims": {
+        "n_cells": 100,
+        "n_genes": 40,
+        "nc_nNet": 10,
+        "nc_nCells": 500
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 10,
+      "fast_times": [
+        0.0806098747998476,
+        0.07989333476871252,
+        0.08017329219728708
+      ],
+      "fast_median_s": 0.08017329219728708,
+      "official_times": [
+        0.32,
+        0.311,
+        0.321
+      ],
+      "official_median_s": 0.32,
+      "speedup_ratio": 3.991354118433323,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "scTenifoldNet",
+      "tier": "medium",
+      "actual_tier": "medium_capped",
+      "requested_dims": {
+        "n_cells": 500,
+        "n_genes": 1000,
+        "nc_nNet": 10,
+        "nc_nCells": 500
+      },
+      "task_dims": {
+        "n_cells": 500,
+        "n_genes": 400,
+        "nc_nNet": 10,
+        "nc_nCells": 500
+      },
+      "cap_reason": "official Rcpp estimate > 1800s; using 400 genes x 500 cells per ed_table4_cross_machine.xlsx",
+      "fast_cores": 10,
+      "official_cores": 10,
+      "fast_times": [
+        1.002400541678071,
+        0.9980741664767265,
+        1.0316749997437
+      ],
+      "fast_median_s": 1.002400541678071,
+      "official_times": [
+        120.435,
+        118.28,
+        117.464
+      ],
+      "official_median_s": 118.28,
+      "speedup_ratio": 117.99674389839524,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "scTenifoldNet",
+      "tier": "large",
+      "actual_tier": "large_capped",
+      "requested_dims": {
+        "n_cells": 800,
+        "n_genes": 2000,
+        "nc_nNet": 10,
+        "nc_nCells": 500
+      },
+      "task_dims": {
+        "n_cells": 500,
+        "n_genes": 400,
+        "nc_nNet": 10,
+        "nc_nCells": 500
+      },
+      "cap_reason": "official Rcpp estimate > 1800s; using 400 genes x 500 cells per ed_table4_cross_machine.xlsx",
+      "fast_cores": 10,
+      "official_cores": 10,
+      "fast_times": [
+        0.9888472491875291,
+        0.9749921662732959,
+        1.0214590420946479
+      ],
+      "fast_median_s": 0.9888472491875291,
+      "official_times": [
+        118.626,
+        117.719,
+        117.436
+      ],
+      "official_median_s": 117.719,
+      "speedup_ratio": 119.0466981596217,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "Arboreto",
+      "tier": "small",
+      "actual_tier": "small",
+      "requested_dims": {
+        "n_samples": 80,
+        "n_features": 15,
+        "n_targets": 20,
+        "n_trees": 40
+      },
+      "task_dims": {
+        "n_samples": 80,
+        "n_features": 15,
+        "n_targets": 20,
+        "n_trees": 40
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.023008999414741993,
+        0.024112166836857796,
+        0.020320208743214607
+      ],
+      "fast_median_s": 0.023008999414741993,
+      "official_times": [
+        0.13989266753196716,
+        0.14084537513554096,
+        0.14104220923036337
+      ],
+      "official_median_s": 0.14084537513554096,
+      "speedup_ratio": 6.1213168202916535,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "Arboreto",
+      "tier": "medium",
+      "actual_tier": "medium",
+      "requested_dims": {
+        "n_samples": 200,
+        "n_features": 25,
+        "n_targets": 60,
+        "n_trees": 80
+      },
+      "task_dims": {
+        "n_samples": 200,
+        "n_features": 25,
+        "n_targets": 60,
+        "n_trees": 80
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.04616933315992355,
+        0.04600937478244305,
+        0.04413979221135378
+      ],
+      "fast_median_s": 0.04600937478244305,
+      "official_times": [
+        0.8351497920230031,
+        0.8343780832365155,
+        0.8337511252611876
+      ],
+      "official_median_s": 0.8343780832365155,
+      "speedup_ratio": 18.134958085866234,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "Arboreto",
+      "tier": "large",
+      "actual_tier": "large",
+      "requested_dims": {
+        "n_samples": 400,
+        "n_features": 40,
+        "n_targets": 400,
+        "n_trees": 80
+      },
+      "task_dims": {
+        "n_samples": 400,
+        "n_features": 40,
+        "n_targets": 400,
+        "n_trees": 80
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.0532846674323082,
+        0.05404558312147856,
+        0.05463616643100977
+      ],
+      "fast_median_s": 0.05404558312147856,
+      "official_times": [
+        5.727502000518143,
+        5.721061875112355,
+        5.7213436253368855
+      ],
+      "official_median_s": 5.7213436253368855,
+      "speedup_ratio": 105.86144685453739,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "NMF",
+      "tier": "small",
+      "actual_tier": "small",
+      "requested_dims": {
+        "n_rows": 200,
+        "n_cols": 100,
+        "k": 8
+      },
+      "task_dims": {
+        "n_rows": 200,
+        "n_cols": 100,
+        "k": 8
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.001933833584189415,
+        0.0017190827056765556,
+        0.0018131248652935028
+      ],
+      "fast_median_s": 0.0018131248652935028,
+      "official_times": [
+        0.0007442496716976166,
+        0.0007276246324181557,
+        0.0007187081500887871
+      ],
+      "official_median_s": 0.0007276246324181557,
+      "speedup_ratio": 0.4013097202218172,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "NMF",
+      "tier": "medium",
+      "actual_tier": "medium",
+      "requested_dims": {
+        "n_rows": 2000,
+        "n_cols": 800,
+        "k": 20
+      },
+      "task_dims": {
+        "n_rows": 2000,
+        "n_cols": 800,
+        "k": 20
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.027546833269298077,
+        0.02701004222035408,
+        0.026884417049586773
+      ],
+      "fast_median_s": 0.02701004222035408,
+      "official_times": [
+        0.011693165637552738,
+        0.011290458030998707,
+        0.011852458119392395
+      ],
+      "official_median_s": 0.011693165637552738,
+      "speedup_ratio": 0.4329191913939722,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "NMF",
+      "tier": "large",
+      "actual_tier": "large",
+      "requested_dims": {
+        "n_rows": 4000,
+        "n_cols": 1200,
+        "k": 30
+      },
+      "task_dims": {
+        "n_rows": 4000,
+        "n_cols": 1200,
+        "k": 30
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.07326229102909565,
+        0.07307862490415573,
+        0.07274312525987625
+      ],
+      "fast_median_s": 0.07307862490415573,
+      "official_times": [
+        0.04056454170495272,
+        0.039154875092208385,
+        0.03869433421641588
+      ],
+      "official_median_s": 0.039154875092208385,
+      "speedup_ratio": 0.5357910763039245,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "WGCNA",
+      "tier": "small",
+      "actual_tier": "small",
+      "requested_dims": {
+        "n": 200
+      },
+      "task_dims": {
+        "n": 200
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.0009577497839927673,
+        0.0008088750764727592,
+        0.0007314169779419899
+      ],
+      "fast_median_s": 0.0008088750764727592,
+      "official_times": [
+        0.057,
+        0.056,
+        0.055
+      ],
+      "official_median_s": 0.056,
+      "speedup_ratio": 69.2319514209756,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "WGCNA",
+      "tier": "medium",
+      "actual_tier": "medium",
+      "requested_dims": {
+        "n": 800
+      },
+      "task_dims": {
+        "n": 800
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.004393124952912331,
+        0.0036656251177191734,
+        0.004555749706923962
+      ],
+      "fast_median_s": 0.004393124952912331,
+      "official_times": [
+        0.13,
+        0.127,
+        0.127
+      ],
+      "official_median_s": 0.127,
+      "speedup_ratio": 28.908806683453882,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "WGCNA",
+      "tier": "large",
+      "actual_tier": "large",
+      "requested_dims": {
+        "n": 2000
+      },
+      "task_dims": {
+        "n": 2000
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.03210883308202028,
+        0.03166866675019264,
+        0.033242540434002876
+      ],
+      "fast_median_s": 0.03210883308202028,
+      "official_times": [
+        1.123,
+        1.122,
+        1.126
+      ],
+      "official_median_s": 1.123,
+      "speedup_ratio": 34.97479952421058,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "NicheNet",
+      "tier": "small",
+      "actual_tier": "small",
+      "requested_dims": {
+        "n_ligands": 200,
+        "n_geneset": 200,
+        "n_background": 2000,
+        "n_genes": 2200
+      },
+      "task_dims": {
+        "n_ligands": 200,
+        "n_geneset": 200,
+        "n_background": 2000,
+        "n_genes": 2200
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.042,
+        0.035,
+        0.035
+      ],
+      "fast_median_s": 0.035,
+      "official_times": [
+        1.678,
+        1.824,
+        1.661
+      ],
+      "official_median_s": 1.678,
+      "speedup_ratio": 47.942857142857136,
+      "status": "ok",
+      "notes": "ok"
+    },
+    {
+      "algorithm": "NicheNet",
+      "tier": "medium",
+      "actual_tier": "medium",
+      "requested_dims": {
+        "n_ligands": 1226,
+        "n_geneset": 200,
+        "n_background": 8000,
+        "n_genes": 8200
+      },
+      "task_dims": {
+        "n_ligands": 1226,
+        "n_geneset": 200,
+        "n_background": 8000,
+        "n_genes": 8200
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.894,
+        0.892,
+        0.859
+      ],
+      "fast_median_s": 0.892,
+      "official_times": [
+        20.358,
+        20.23,
+        20.333
+      ],
+      "official_median_s": 20.333,
+      "speedup_ratio": 22.79484304932735,
+      "status": "ok",
+      "notes": "ok"
+    },
+    {
+      "algorithm": "NicheNet",
+      "tier": "large",
+      "actual_tier": "large",
+      "requested_dims": {
+        "n_ligands": 1226,
+        "n_geneset": 500,
+        "n_background": 33354,
+        "n_genes": 33854
+      },
+      "task_dims": {
+        "n_ligands": 1226,
+        "n_geneset": 500,
+        "n_background": 33354,
+        "n_genes": 33854
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        3.971,
+        3.913,
+        4.174
+      ],
+      "fast_median_s": 3.971,
+      "official_times": [
+        67.943,
+        68.243,
+        68.008
+      ],
+      "official_median_s": 68.008,
+      "speedup_ratio": 17.12616469403173,
+      "status": "ok",
+      "notes": "ok"
+    },
+    {
+      "algorithm": "CellChat",
+      "tier": "small",
+      "actual_tier": "small",
+      "requested_dims": {
+        "n_cells": 1000,
+        "n_clusters": 8,
+        "n_genes": 400,
+        "n_pairs": 200,
+        "n_boot": 20
+      },
+      "task_dims": {
+        "n_cells": 1000,
+        "n_clusters": 8,
+        "n_genes": 400,
+        "n_pairs": 200,
+        "n_boot": 20
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.07583958469331264,
+        0.07619529217481613,
+        0.07573725003749132
+      ],
+      "fast_median_s": 0.07583958469331264,
+      "official_times": [
+        1.027,
+        0.899,
+        0.916
+      ],
+      "official_median_s": 0.916,
+      "speedup_ratio": 12.078125212634118,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "CellChat",
+      "tier": "medium",
+      "actual_tier": "medium",
+      "requested_dims": {
+        "n_cells": 5000,
+        "n_clusters": 10,
+        "n_genes": 1000,
+        "n_pairs": 500,
+        "n_boot": 100
+      },
+      "task_dims": {
+        "n_cells": 5000,
+        "n_clusters": 10,
+        "n_genes": 1000,
+        "n_pairs": 500,
+        "n_boot": 100
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        2.486110083758831,
+        2.5519426250830293,
+        2.4933537915349007
+      ],
+      "fast_median_s": 2.4933537915349007,
+      "official_times": [
+        34.874,
+        34.191,
+        35.046
+      ],
+      "official_median_s": 34.874,
+      "speedup_ratio": 13.986783631909566,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "CellChat",
+      "tier": "large",
+      "actual_tier": "large_capped",
+      "requested_dims": {
+        "n_cells": 20000,
+        "n_clusters": 10,
+        "n_genes": 2000,
+        "n_pairs": 3233,
+        "n_boot": 100
+      },
+      "task_dims": {
+        "n_cells": 8000,
+        "n_clusters": 10,
+        "n_genes": 2000,
+        "n_pairs": 1000,
+        "n_boot": 100
+      },
+      "cap_reason": "estimated official CellChat > 1800s; using 8000x10x2000x1000x100 per ed_table4_cross_machine.xlsx",
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        6.031359499320388,
+        6.047863207757473,
+        5.965836082585156
+      ],
+      "fast_median_s": 6.031359499320388,
+      "official_times": [
+        82.866,
+        82.347,
+        82.301
+      ],
+      "official_median_s": 82.347,
+      "speedup_ratio": 13.653140723791847,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "CellOracle",
+      "tier": "small",
+      "actual_tier": "small",
+      "requested_dims": {
+        "n_targets": 80,
+        "n_cells": 800,
+        "n_tf": 50,
+        "n_bags": 100
+      },
+      "task_dims": {
+        "n_targets": 80,
+        "n_cells": 800,
+        "n_tf": 50,
+        "n_bags": 100
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.04974775016307831,
+        0.05027899984270334,
+        0.05051224958151579
+      ],
+      "fast_median_s": 0.05027899984270334,
+      "official_times": [
+        4.331216165795922,
+        4.394525291398168,
+        4.4437108328565955
+      ],
+      "official_median_s": 4.394525291398168,
+      "speedup_ratio": 87.4027984873672,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "CellOracle",
+      "tier": "medium",
+      "actual_tier": "medium",
+      "requested_dims": {
+        "n_targets": 200,
+        "n_cells": 2000,
+        "n_tf": 100,
+        "n_bags": 200
+      },
+      "task_dims": {
+        "n_targets": 200,
+        "n_cells": 2000,
+        "n_tf": 100,
+        "n_bags": 200
+      },
+      "cap_reason": null,
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.4807378342375159,
+        0.4720671670511365,
+        0.47156479116529226
+      ],
+      "fast_median_s": 0.4720671670511365,
+      "official_times": [
+        45.811538957990706,
+        45.92120404075831,
+        46.07734974939376
+      ],
+      "official_median_s": 45.92120404075831,
+      "speedup_ratio": 97.27684373309512,
+      "status": "ok",
+      "notes": null
+    },
+    {
+      "algorithm": "CellOracle",
+      "tier": "large",
+      "actual_tier": "large_capped",
+      "requested_dims": {
+        "n_targets": 500,
+        "n_cells": 5000,
+        "n_tf": 200,
+        "n_bags": 200
+      },
+      "task_dims": {
+        "n_targets": 200,
+        "n_cells": 2500,
+        "n_tf": 120,
+        "n_bags": 200
+      },
+      "cap_reason": "estimated CellOracle > 1800s; using 200x2500x120x200 per ed_table4_cross_machine.xlsx",
+      "fast_cores": 10,
+      "official_cores": 1,
+      "fast_times": [
+        0.5782444998621941,
+        0.5650052493438125,
+        0.5607146248221397
+      ],
+      "fast_median_s": 0.5650052493438125,
+      "official_times": [
+        57.94409762416035,
+        58.03557362500578,
+        58.104312292300165
+      ],
+      "official_median_s": 58.03557362500578,
+      "speedup_ratio": 102.71687509524436,
+      "status": "ok",
+      "notes": null
+    }
+  ]
+}
