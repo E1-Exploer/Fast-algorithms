@@ -1,19 +1,19 @@
-"""Figure 10. Large-tier direction, and Fast time relative to the fastest machine.
+"""Figure 5 (legacy filename fig10_cross_machine): Large-tier direction and relative Fast runtime.
 
 Reads manuscript/data/ed_table4_cross_machine.xlsx sheet S4明细.
-Does not recompute timings. The time ratio is 时间比（来源）.
-Panel A encodes only the sign of that ratio.
-Panel B is Fast seconds divided by the shortest Fast seconds of the same
-algorithm at the large tier. The reference is 1, the fastest machine
-on that algorithm. Panel B requires at least two usable machine results.
-Absolute seconds are not compared across algorithms. Missing cells include
-unreturned runs and runs excluded after timeout, crash or numerical failure.
-This script writes the figure only; it does not overwrite the XLSX workbooks.
+Panel A encodes the speedup sign (Official / Fast > 1 or < 1).
+Panel B plots relative Fast runtime (Fast seconds / fastest machine on that algorithm)
+with clear color-coding separating:
+  - Core scLazy algorithms (AUCell, GSVA, scTenifoldKnk)
+  - Stable companion Fast modules (Arboreto, WGCNA, CellChat, NicheNet, NMF)
+  - Excluded CellOracle regression module (causing the 121x-395x right-tail outliers)
+plus per-machine median markers (excluding CellOracle).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+import statistics
 
 import matplotlib
 
@@ -60,8 +60,14 @@ ALGORITHMS = [
     "scTenifoldNet",
 ]
 
+CORE_SCLAZY = {"AUCell", "GSVA", "scTenifoldKnk"}
+COMPANION_STABLE = {"Arboreto", "WGCNA", "CellChat", "NicheNet", "NMF"}
+EXCLUDED_CO = {"CellOracle"}
+
 BLUE = "#0072B2"
 ORANGE = "#D55E00"
+TEAL = "#1B9E77"
+SLATE_BLUE = "#5B84B1"
 MISSING = "#E6E6E6"
 INK = "#222222"
 
@@ -109,8 +115,8 @@ def main():
     ]
 
     n = len(MACHINES)
-    fig = plt.figure(figsize=(7.7, 5.55), layout="constrained")
-    grid = fig.add_gridspec(1, 3, width_ratios=[0.16, 1.28, 1.05], wspace=0.04)
+    fig = plt.figure(figsize=(8.6, 5.85), layout="constrained")
+    grid = fig.add_gridspec(1, 3, width_ratios=[0.16, 1.24, 1.25], wspace=0.05)
     ax_g = fig.add_subplot(grid[0, 0])
     ax_a = fig.add_subplot(grid[0, 1])
     ax_b = fig.add_subplot(grid[0, 2], sharey=ax_a)
@@ -124,7 +130,7 @@ def main():
     for group, idxs in bands.items():
         y = 0.5 * (min(idxs) + max(idxs))
         ax_g.plot([0.18, 0.18], [min(idxs) - 0.28, max(idxs) + 0.28], color="#BDBDBD", lw=1.0, solid_capstyle="round")
-        ax_g.text(0.38, y, group, ha="left", va="center", fontsize=7, color="#444444")
+        ax_g.text(0.36, y, group, ha="left", va="center", fontsize=7.2, color="#444444")
 
     for j, algo in enumerate(ALGORITHMS):
         for i, (key, _label, _group) in enumerate(MACHINES):
@@ -143,17 +149,19 @@ def main():
     ax_a.set_xticks(range(len(ALGORITHMS)))
     ax_a.set_xticklabels(ALGORITHMS, rotation=40, ha="right", fontsize=7.5)
     ax_a.set_yticks(range(n))
-    ax_a.set_yticklabels([lab for _k, lab, _g in MACHINES], fontsize=7.5)
+    ax_a.set_yticklabels([lab for _k, lab, _g in MACHINES], fontsize=7.8)
     ax_a.tick_params(length=0, colors=INK)
-    ax_a.set_title("A   Direction", loc="left", fontsize=10, color=INK, pad=6)
+    ax_a.set_title("A   Direction (Large tier)", loc="left", fontsize=9.8, fontweight="bold", color=INK, pad=6)
     for spine in ax_a.spines.values():
         spine.set_visible(False)
 
-    # Same-CPU pair: a quiet band behind the two 155H rows.
+    # Same-CPU pair shading (Ultra 7 155H Win10 vs Win11)
     for ax in (ax_a, ax_b):
         ax.axhspan(7.5, 9.5, color="#F4F7FB", zorder=0)
 
+    # Panel B: Relative Fast time with distinct algorithm-group encoding & median ticks
     relative_times = []
+    stable_by_row: dict[int, list[float]] = {i: [] for i in range(n)}
     for j, algo in enumerate(comparable_algorithms):
         if fastest[algo] is None:
             continue
@@ -163,41 +171,74 @@ def main():
                 continue
             rel = rec["Fast秒"] / fastest[algo]
             relative_times.append(rel)
-            dy = (j - (len(comparable_algorithms) - 1) / 2) * 0.028
-            ax_b.scatter(
-                rel,
-                i + dy,
-                s=16,
-                c=BLUE,
-                linewidths=0,
-                zorder=3,
-            )
-    ax_b.axvline(1, color=INK, lw=0.7, zorder=1)
+            dy = (j - (len(comparable_algorithms) - 1) / 2) * 0.032
+
+            if algo in CORE_SCLAZY:
+                ax_b.scatter(
+                    rel, i + dy, s=26, c=TEAL, edgecolors="white", linewidths=0.4, zorder=4
+                )
+                stable_by_row[i].append(rel)
+            elif algo in EXCLUDED_CO:
+                ax_b.scatter(
+                    rel, i + dy, s=24, facecolors="none", edgecolors=ORANGE, linewidths=1.2, zorder=3.5
+                )
+            else:
+                ax_b.scatter(
+                    rel, i + dy, s=16, c=SLATE_BLUE, alpha=0.85, linewidths=0, zorder=3
+                )
+                stable_by_row[i].append(rel)
+
+    # Per-machine median marker (vertical tick across stable algorithms, excl. CellOracle)
+    for i in range(n):
+        vals = stable_by_row[i]
+        if vals:
+            med = statistics.median(vals)
+            ax_b.plot([med, med], [i - 0.25, i + 0.25], color=INK, lw=1.7, solid_capstyle="round", zorder=5)
+
+    ax_b.axvline(1.0, color="#666666", lw=0.8, ls="--", zorder=1)
     ax_b.set_xscale("log")
-    ax_b.set_xlim(0.8, max(relative_times, default=1) * 1.15)
-    ax_b.set_xlabel("Fast seconds / fastest machine on that algorithm", fontsize=8)
-    ax_b.set_title("B   Relative Fast time (≥2 machines)", loc="left", fontsize=9, color=INK, pad=6)
+    ax_b.set_xlim(0.75, max(relative_times, default=1) * 1.35)
+    ax_b.grid(axis="x", which="major", color="#EFEFEF", lw=0.7, zorder=0)
+    ax_b.grid(axis="y", color="#EEEEEE", lw=0.6, zorder=0)
+    ax_b.set_xlabel("Fast seconds / fastest machine on that algorithm (log)", fontsize=8)
+    ax_b.set_title("B   Relative Fast time (≥2 machines)", loc="left", fontsize=9.8, fontweight="bold", color=INK, pad=6)
     ax_b.tick_params(axis="y", left=False, labelleft=False)
     ax_b.tick_params(axis="x", labelsize=7.5, colors=INK)
     ax_b.spines["top"].set_visible(False)
     ax_b.spines["right"].set_visible(False)
     ax_b.spines["left"].set_visible(False)
-    ax_b.grid(axis="y", color="#EEEEEE", lw=0.6, zorder=0)
 
-    handles = [
-        Line2D([0], [0], marker="s", color="none", markerfacecolor=BLUE, markersize=8, label="Ratio > 1"),
-        Line2D([0], [0], marker="s", color="none", markerfacecolor=ORANGE, markersize=8, label="Ratio < 1"),
-        Line2D([0], [0], marker="s", color="none", markerfacecolor=MISSING, markeredgecolor="#CCCCCC", markersize=8, label="No usable paired result"),
+    handles_a = [
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=BLUE, markersize=7.5, label="Fast >1× faster"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=ORANGE, markersize=7.5, label="Fast slower (<1×)"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=MISSING, markeredgecolor="#CCCCCC", markersize=7.5, label="Not available"),
     ]
     ax_a.legend(
-        handles=handles,
+        handles=handles_a,
         loc="upper center",
         bbox_to_anchor=(0.5, -0.24),
         ncol=3,
         frameon=False,
-        fontsize=7.5,
+        fontsize=7.2,
         handletextpad=0.3,
-        columnspacing=1.0,
+        columnspacing=0.8,
+    )
+
+    handles_b = [
+        Line2D([0], [0], marker="o", color="none", markerfacecolor=TEAL, markeredgecolor="none", markersize=6.2, label="Core scLazy"),
+        Line2D([0], [0], marker="o", color="none", markerfacecolor=SLATE_BLUE, markeredgecolor="none", markersize=5.0, label="Companion Fast"),
+        Line2D([0], [0], marker="o", color="none", markerfacecolor="none", markeredgecolor=ORANGE, markeredgewidth=1.2, markersize=5.8, label="CellOracle (excl.)"),
+        Line2D([0], [0], color=INK, linestyle="none", marker="|", markeredgewidth=1.7, markersize=9, label="Median (excl. CellOracle)"),
+    ]
+    ax_b.legend(
+        handles=handles_b,
+        loc="upper center",
+        bbox_to_anchor=(0.48, -0.24),
+        ncol=2,
+        frameon=False,
+        fontsize=7.2,
+        handletextpad=0.35,
+        columnspacing=0.9,
     )
 
     FIG.mkdir(parents=True, exist_ok=True)
