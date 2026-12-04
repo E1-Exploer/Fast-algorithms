@@ -2,11 +2,11 @@
 
 **License** — `scLazy` is released under the [MIT License](LICENSE). Third-party public datasets (`10x Genomics pbmc3k`, `paul15`) and upstream reference methods remain governed by their original terms.
 
-**scLazy** is a pure-CPU Python package with native `AnnData` integration that accelerates 13 established single-cell scoring, manifold autocorrelation, and gene regulatory network (GRN) algorithms while preserving every published statistical estimator exactly (maximum absolute error $0$ to $1.53 \times 10^{-13}$; downstream clustering ARI $= 1.0000$):
+**scLazy** is a pure-CPU Python package with native `AnnData` integration that accelerates 14 core single-cell scoring, manifold autocorrelation, and gene regulatory network (GRN) algorithms while preserving every published statistical estimator exactly (maximum absolute error $0$ to $1.53 \times 10^{-13}$; downstream clustering ARI $= 1.0000$):
 
-1. **Compute once, share across methods (`sclazy.Session`)**: Lazily computes and reuses three compatible intermediate representations—gene moments (`AddModuleScore`, `GSVA z-score/PLAGE`, complete Gamma-calibrated `VAM`), expression rankings (`AUCell`, `GSVA ssGSEA`, `singscore`, `VIPER/aREA`, `JASMINE`), and sparse cell-neighborhood graphs / GRN priors (`VISION`, `Hotspot`, `Moran's I`, `scTenifoldNet`, `scTenifoldKnk`, `cisTarget`)—while keeping each method's exact tie-breaking, control-sampling, and normalization rules unchanged.
-2. **Blocked streaming for time & memory wins (`Session.run_rank_family` / `run_moment_family`)**: Combines intermediate reuse with cell-blocked streaming so temporary rank arrays stay $O(G \times \text{chunk})$ rather than $O(G \times N)$, achieving **2.57×** cross-method speed-up and **94.3% peak memory reduction** (`1,068 MiB → 61 MiB` at 20,000 cells).
-3. **Order-of-magnitude single-method acceleration on CPU**: Achieves **3.8×–10.8×** over official R packages (`Seurat`, `GSVA`, `AUCell`), up to **42.4×** over `scanpy.tl.score_genes`, up to **47.9×** over same-language `naive-py` at 500 gene sets, and up to **1,980×** on large-scale `scTenifoldKnk` ladders, verified for cross-platform portability across 14 Windows, macOS (`arm64`/`x86_64`), and Linux machines.
+1. **Compute once, share across methods (`sclazy.Session`)**: Lazily computes and reuses three compatible intermediate representations—gene moments (`AddModuleScore`, `GSVA z-score/PLAGE`, complete Gamma-calibrated `VAM`), expression rankings (`AUCell`, `GSVA ssGSEA`, `singscore`, `VIPER/aREA`, `JASMINE`), and sparse cell-neighborhood graphs / GRN priors (`VISION`, `Hotspot`, `Moran's I`, `scTenifoldNet`, `scTenifoldKnk`; with `cisTarget` included as an optional companion module)—while keeping each method's exact tie-breaking, control-sampling, and normalization rules unchanged.
+2. **Blocked streaming for time & memory wins (`Session.run_rank_family` / `run_moment_family`)**: Combines intermediate reuse with cell-blocked streaming so temporary rank arrays stay $O(G \times \text{chunk})$ rather than $O(G \times N)$, achieving **2.57×** cross-method speed-up and **94.3%–97.2% peak memory reduction** (`7.38 GiB → 210.5 MiB` across three rank methods on 68,551 real `PBMC-68k` cells).
+3. **Order-of-magnitude single-method acceleration on CPU**: Achieves **3.8×–10.8×** over official R packages (`Seurat`, `GSVA`, `AUCell`), **6.3×–7.8×** over `decoupler` (`110.0×` on `CollecTRI` `VIPER`), **1.23×–1.65×** over `pyVIPER` with **27.4×** lower memory, up to **42.4×** over `scanpy.tl.score_genes`, and **224.9× (1-core) to 468.5× (8-core)** over same-machine official R `scTenifoldKnk` (verified across 14 Windows, macOS `arm64`/`x86_64`, and Linux configurations).
 
 ---
 
@@ -26,13 +26,13 @@
 
 Requires **Python $\ge 3.10$** (`numpy >= 1.23`, `scipy >= 1.10`).
 
-### Option 1: Direct install from GitHub (recommended for users)
+### Option 1: Install via pip (PyPI or GitHub)
 
 ```bash
-# Core package (NumPy + SciPy)
-python -m pip install "git+https://github.com/E1-Exploer/Fast-algorithms.git"
+# Core package from PyPI (once published)
+python -m pip install "sclazy[anndata,fast]"
 
-# With AnnData + Numba acceleration (recommended)
+# Or directly from GitHub
 python -m pip install "sclazy[anndata,fast] @ git+https://github.com/E1-Exploer/Fast-algorithms.git"
 ```
 

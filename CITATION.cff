@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use scLazy in your research, please cite this software using the metadata below."
 title: "scLazy: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses"
 version: "1.0.0"
-date-released: "2026-11-29"
+date-released: "2026-12-04"
 license: MIT
 repository-code: "https://github.com/E1-Exploer/Fast-algorithms"
 authors:

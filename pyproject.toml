@@ -7,19 +7,81 @@ name = "sclazy"
 version = "1.0.0"
 description = "Exact-equivalent acceleration and shared-intermediate engine for single-cell transcriptomics"
 readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.10"
+authors = [
+    {name = "Yuen Zeng"},
+    {name = "Ruiyan Liu"},
+    {name = "Hongjie Xie"},
+    {name = "Zhangchi Feng"},
+    {name = "Yangyifei Luo"},
+    {name = "Yongli Hou", email = "hylyt222qb@fmmu.edu.cn"},
+    {name = "Lihua Chen", email = "chenlh@fmmu.edu.cn"},
+]
+keywords = [
+    "single-cell",
+    "scRNA-seq",
+    "bioinformatics",
+    "anndata",
+    "gene-set-scoring",
+    "spatial-autocorrelation",
+    "gene-regulatory-network",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
 dependencies = [
     "numpy>=1.23",
     "scipy>=1.10",
 ]
+
+[project.urls]
+Homepage = "https://github.com/E1-Exploer/Fast-algorithms"
+Repository = "https://github.com/E1-Exploer/Fast-algorithms"
+Issues = "https://github.com/E1-Exploer/Fast-algorithms/issues"
 
 [project.optional-dependencies]
 anndata = ["anndata>=0.10", "pandas>=2.0"]
 fast = ["numba>=0.58"]
 dev = ["pytest>=8", "matplotlib>=3.7", "seaborn>=0.13", "scanpy>=1.10"]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = [
+    "sclazy",
+    "addmodulescorefast",
+    "aucellfast",
+    "cistargetfast",
+    "gsvafast",
+    "sctenifoldknkfast",
+    "sctenifoldfast",
+    "singscorefast",
+    "vamfast",
+    "viperfast",
+    "visionfast",
+    "cellworkflow",
+]
+
+[tool.setuptools.package-dir]
+sclazy = "src/sclazy"
+addmodulescorefast = "AddModuleScore-Fast/src/addmodulescorefast"
+aucellfast = "AUCell-Fast/src/aucellfast"
+cistargetfast = "CisTarget-Fast/src/cistargetfast"
+gsvafast = "GSVA-Fast/src/gsvafast"
+sctenifoldknkfast = "scTenifoldKnk-Fast/src/sctenifoldknkfast"
+sctenifoldfast = "scTenifoldNet-Fast/src/sctenifoldfast"
+singscorefast = "singscore-Fast/src/singscorefast"
+vamfast = "VAM-Fast/src/vamfast"
+viperfast = "VIPER-Fast/src/viperfast"
+visionfast = "VISION-Fast/src/visionfast"
+cellworkflow = "CellWorkflow/src/cellworkflow"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

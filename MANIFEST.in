@@ -1,0 +1,17 @@
+include LICENSE
+include README.md
+include CITATION.cff
+include .zenodo.json
+recursive-include src *.py
+recursive-include tests *.py
+recursive-include AddModuleScore-Fast/src *.py
+recursive-include AUCell-Fast/src *.py
+recursive-include CisTarget-Fast/src *.py
+recursive-include GSVA-Fast/src *.py
+recursive-include scTenifoldKnk-Fast/src *.py
+recursive-include scTenifoldNet-Fast/src *.py
+recursive-include singscore-Fast/src *.py
+recursive-include VAM-Fast/src *.py
+recursive-include VIPER-Fast/src *.py
+recursive-include VISION-Fast/src *.py
+recursive-include CellWorkflow/src *.py

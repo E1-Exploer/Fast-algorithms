@@ -1,0 +1,44 @@
+{
+  "title": "scLazy: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses",
+  "upload_type": "software",
+  "description": "Pure-CPU, AnnData-compatible Python engine that accelerates 14 established single-cell gene-set scoring, manifold autocorrelation, and GRN perturbation algorithms while maintaining exact mathematical equivalence through cross-method intermediate reuse and cell-blocked streaming.",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Zeng, Yuen",
+      "affiliation": "Department of Immunology, School of Basic Medical Sciences, Air Force Medical University, Xi'an, China"
+    },
+    {
+      "name": "Liu, Ruiyan",
+      "affiliation": "Department of Immunology, School of Basic Medical Sciences, Air Force Medical University, Xi'an, China"
+    },
+    {
+      "name": "Xie, Hongjie",
+      "affiliation": "WSE Laboratory, Beihang University, Beijing, China"
+    },
+    {
+      "name": "Feng, Zhangchi",
+      "affiliation": "SpeedAI; Beihang University, Beijing, China"
+    },
+    {
+      "name": "Luo, Yangyifei",
+      "affiliation": "SpeedAI"
+    },
+    {
+      "name": "Hou, Yongli",
+      "affiliation": "Department of Immunology, School of Basic Medical Sciences, Air Force Medical University, Xi'an, China"
+    },
+    {
+      "name": "Chen, Lihua",
+      "affiliation": "Department of Immunology, School of Basic Medical Sciences, Air Force Medical University, Xi'an, China"
+    }
+  ],
+  "keywords": [
+    "scLazy",
+    "single-cell RNA-seq",
+    "exact-equivalent acceleration",
+    "intermediate-result sharing",
+    "AnnData",
+    "bioinformatics"
+  ]
+}
