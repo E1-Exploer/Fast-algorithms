@@ -16,45 +16,74 @@ DEFAULT_MD = ROOT / "manuscript" / "sclazy_software_manuscript.md"
 DEFAULT_DOCX = Path(__file__).resolve().parent / "scLazy_manuscript_submission.docx"
 
 
+def _clean_math_to_unicode(text: str) -> str:
+    """Convert inline LaTeX math expressions to clean Unicode for Word readability."""
+    sub_map = str.maketrans("0123456789+-=()aeijknoprsx", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑᵢⱼₖₙₒₚᵣₛₓ")
+    sup_map = str.maketrans("0123456789+-=()", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾")
+
+    def _conv_math(expr: str) -> str:
+        s = expr.strip()
+        s = s.replace(r"\le", "≤").replace(r"\ge", "≥").replace(r"\times", "×")
+        s = s.replace(r"\sum", "Σ").replace(r"\cdot", "·").replace(r"\frac{1}{2}", "1/2")
+        s = s.replace(r"\tilde{X}", "X̃")
+        s = re.sub(r"\\text\{([^}]*)\}", r"\1", s)
+        s = re.sub(r"_\{([^}]*)\}", lambda m: m.group(1), s)
+        s = re.sub(r"\^\{([^}]*)\}", lambda m: m.group(1).translate(sup_map), s)
+        s = re.sub(r"\^(-?\d+)", lambda m: m.group(1).translate(sup_map), s)
+        s = re.sub(r"_([A-Za-z0-9]+)", r"_\1", s)
+        return s
+
+    # Replace $...$ math spans cleanly
+    text = re.sub(r"\$([^$]+)\$", lambda m: _conv_math(m.group(1)), text)
+    # Also clean any plain-text exponent like 10^-13 inside prose/code
+    text = re.sub(r"10\^(-?\d+)", lambda m: "10" + m.group(1).translate(sup_map), text)
+    return text
+
+
 def add_formatted_runs(p, text: str) -> None:
-    """Render simple inline markdown (**bold**, *italic*, `code`) into Word runs."""
-    # Clean simple LaTeX math notation to clean Unicode for Word readability
-    text = text.replace(r"$\le 10^{-13}$", "≤ 10⁻¹³")
-    text = text.replace(r"$\le 10^{-12}$", "≤ 10⁻¹²")
-    text = text.replace(r"$\le 1.96 \times 10^{-13}$", "≤ 1.96 × 10⁻¹³")
-    text = text.replace(r"$1.96 \times 10^{-13}$", "1.96 × 10⁻¹³")
-    text = text.replace(r"$\le 1.53 \times 10^{-13}$", "≤ 1.53 × 10⁻¹³")
-    text = text.replace(r"$\le 2.66 \times 10^{-14}$", "≤ 2.66 × 10⁻¹⁴")
-    text = text.replace(r"$1.53 \times 10^{-13}$", "1.53 × 10⁻¹³")
-    text = text.replace(r"$0$", "0")
-    text = text.replace(r"$= 1.0000$", "= 1.0000")
-    text = text.replace(r"$O(1)$", "O(1)")
-    text = text.replace(r"$O(G)$", "O(G)")
-    text = text.replace(r"$O(G \times \text{chunk})$", "O(G × chunk)")
-    text = text.replace(r"$O(G \times N)$", "O(G × N)")
-    text = text.replace(r"$O(\text{edges} \times \text{sets})$", "O(edges × sets)")
-    text = text.replace(r"$\ge 3.10$", "≥ 3.10")
-    text = re.sub(r"\$([^$]+)\$", r"\1", text)
+    """Render inline markdown (**bold**, *italic*, `code`, including nested `code` in bold) into Word runs."""
+    text = _clean_math_to_unicode(text)
+
+    def _emit_segment(seg: str, *, bold: bool = False, italic: bool = False) -> None:
+        code_pat = re.compile(r"`([^`]+)`")
+        pos = 0
+        for cm in code_pat.finditer(seg):
+            if cm.start() > pos:
+                r = p.add_run(seg[pos : cm.start()])
+                if bold:
+                    r.bold = True
+                if italic:
+                    r.italic = True
+            r = p.add_run(cm.group(1))
+            r.font.name = "Consolas"
+            r.font.size = Pt(9.5)
+            if bold:
+                r.bold = True
+            if italic:
+                r.italic = True
+            pos = cm.end()
+        if pos < len(seg):
+            r = p.add_run(seg[pos:])
+            if bold:
+                r.bold = True
+            if italic:
+                r.italic = True
 
     pattern = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)")
     pos = 0
     for m in pattern.finditer(text):
         if m.start() > pos:
-            p.add_run(text[pos : m.start()])
+            _emit_segment(text[pos : m.start()])
         tok = m.group(0)
         if tok.startswith("**") and tok.endswith("**"):
-            r = p.add_run(tok[2:-2])
-            r.bold = True
+            _emit_segment(tok[2:-2], bold=True)
         elif tok.startswith("*") and tok.endswith("*"):
-            r = p.add_run(tok[1:-1])
-            r.italic = True
+            _emit_segment(tok[1:-1], italic=True)
         elif tok.startswith("`") and tok.endswith("`"):
-            r = p.add_run(tok[1:-1])
-            r.font.name = "Consolas"
-            r.font.size = Pt(9.5)
+            _emit_segment(tok)
         pos = m.end()
     if pos < len(text):
-        p.add_run(text[pos:])
+        _emit_segment(text[pos:])
 
 
 def add_markdown_table(doc: Document, lines: list[str]) -> None:
@@ -164,9 +193,9 @@ def main() -> None:
             r.font.size = Pt(14.5)
             r.font.color.rgb = RGBColor(0x11, 0x22, 0x44)
         elif line.startswith("## "):
-            doc.add_heading(line[3:].strip(), level=1)
+            doc.add_heading(line[3:].strip().replace("`", ""), level=1)
         elif line.startswith("### "):
-            doc.add_heading(line[4:].strip(), level=2)
+            doc.add_heading(line[4:].strip().replace("`", ""), level=2)
         elif re.match(r"^\d+\.\s+", line) or line.startswith("- "):
             p = doc.add_paragraph(style="List Bullet" if line.startswith("- ") else "Normal")
             add_formatted_runs(p, line[2:] if line.startswith("- ") else line)
