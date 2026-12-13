@@ -1,13 +1,13 @@
 # scLazy: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses
 
-Yuen Zeng^1,2,#, Ruiyan Liu^1,#, Hongjie Xie^3, Zhangchi Feng^4,5, Yangyifei Luo^4, Huijie Zhang^6, Yongli Hou^1,* and Lihua Chen^1,2,*
+Yuen Zeng^1,2,#, Ruiyan Liu^1,#, Huijie Zhang^3,#, Hongjie Xie^4, Zhangchi Feng^5,6, Yangyifei Luo^5, Yongli Hou^1,* and Lihua Chen^1,2,*
 
 ^1 Department of Immunology, School of Basic Medical Sciences, Air Force Medical University, Xi'an, China  
 ^2 State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers, The Fourth Military Medical University, Xi'an, China  
-^3 WSE Laboratory, Beihang University, Beijing, China  
-^4 SpeedAI  
-^5 Beihang University, Beijing, China  
-^6 Department of Cell Biology, Air Force Medical University, Xi'an, China  
+^3 Department of Cell Biology, Air Force Medical University, Xi'an, China  
+^4 WSE Laboratory, Beihang University, Beijing, China  
+^5 SpeedAI  
+^6 Beihang University, Beijing, China  
 
 ^# These authors contributed equally.  
 ^* Corresponding authors: Yongli Hou (hylyt222qb@fmmu.edu.cn); Lihua Chen (chenlh@fmmu.edu.cn).
@@ -264,7 +264,7 @@ Three practical insights emerge from our benchmarks:
 - **Data availability:** All benchmarks use 100% public datasets: 10x Genomics `pbmc3k` and `pbmc3k_processed` (via `Scanpy`), `paul15` mouse hematopoiesis [23] (via `Scanpy`), 10x Genomics `PBMC-10k v3` (`pbmc_10k_v3_filtered_feature_bc_matrix.tar.gz`), 10x Genomics `PBMC-68k` (`fresh_68k_pbmc_donor_a_filtered_gene_bc_matrices.tar.gz`), CZ CELLxGENE Discover human 108,717-cell atlas (`3b751975-34bb-409a-a9b7-98380f0450ea.h5ad`), 10x Genomics Visium `V1_Human_Lymph_Node` spatial transcriptomics, human MSigDB Hallmark v2024.1 gene sets, human `CollecTRI` TF–target regulons (via `decoupler`), and the CZ CELLxGENE Discover human T/NK/ILC atlas (`03a99fe4-e8ce-47c6-b912-d088271cc319`). All reproduction scripts and raw benchmark JSONs are archived under `benchmarks/`.
 - **Competing interests:** The authors declare that they have no competing interests.
 - **Funding:** Supported by the National Natural Science Foundation of China (Grant No. 82371748 and 82603424), the Key Project of the Natural Science Basic Research Program of Shaanxi Province (2025SYS-SYSZD-091), and the Program of the State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers (2025GTEP002).
-- **Author contributions:** Y.Z., R.L., and H.X. designed the architecture, implemented the `scLazy` kernels, and ran the benchmarks; Z.F., Y.L., and H.Z. contributed cross-platform engineering, biological validation, and testing; Y.H. and L.C. supervised the study and revised the manuscript. All authors read and approved the final manuscript.
+- **Author contributions:** Y.Z., R.L., H.Z., and H.X. designed the architecture, implemented the `scLazy` kernels, and performed the benchmarks and biological validation; Z.F. and Y.L. contributed cross-platform engineering and testing; Y.H. and L.C. supervised the study and revised the manuscript. All authors read and approved the final manuscript.
 
 ---
 

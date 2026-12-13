@@ -14,6 +14,9 @@ authors:
   - family-names: Liu
     given-names: Ruiyan
     affiliation: "Air Force Medical University, Xi'an, China"
+  - family-names: Zhang
+    given-names: Huijie
+    affiliation: "Department of Cell Biology, Air Force Medical University, Xi'an, China"
   - family-names: Xie
     given-names: Hongjie
     affiliation: "Beihang University, Beijing, China"
@@ -23,9 +26,6 @@ authors:
   - family-names: Luo
     given-names: Yangyifei
     affiliation: "SpeedAI"
-  - family-names: Zhang
-    given-names: Huijie
-    affiliation: "Department of Cell Biology, Air Force Medical University, Xi'an, China"
   - family-names: Hou
     given-names: Yongli
     email: "hylyt222qb@fmmu.edu.cn"
