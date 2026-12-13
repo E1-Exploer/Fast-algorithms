@@ -33,7 +33,7 @@ from .jasmine import jasmine, jasmine_from_ranks  # noqa: E402
 from .session import Session  # noqa: E402
 from .vam_full import vam_full  # noqa: E402
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "Session",
