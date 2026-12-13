@@ -96,8 +96,8 @@ def make_fig2(data: dict) -> None:
     ax2.legend(frameon=False, fontsize=8, loc="upper left", ncol=1)
 
     fig.tight_layout()
-    for ext in ("png", "pdf"):
-        fig.savefig(OUT_DIR / f"fig2_single_method_decomposition.{ext}", bbox_inches="tight")
+    fig.savefig(OUT_DIR / "fig2_single_method_decomposition.png", bbox_inches="tight", pad_inches=0.1)
+    fig.savefig(OUT_DIR / "fig2_single_method_decomposition.pdf", bbox_inches="tight", pad_inches=0.65)
     plt.close(fig)
 
 
@@ -206,8 +206,8 @@ def make_fig3(data: dict) -> None:
     ax3.legend(frameon=False, fontsize=8, loc="upper left")
 
     fig.tight_layout()
-    for ext in ("png", "pdf"):
-        fig.savefig(OUT_DIR / f"fig3_equivalence_and_tenifold.{ext}", bbox_inches="tight")
+    fig.savefig(OUT_DIR / "fig3_equivalence_and_tenifold.png", bbox_inches="tight", pad_inches=0.1)
+    fig.savefig(OUT_DIR / "fig3_equivalence_and_tenifold.pdf", bbox_inches="tight", pad_inches=0.65)
     plt.close(fig)
 
 
@@ -261,8 +261,8 @@ def make_fig4(data: dict) -> None:
     )
 
     fig.tight_layout()
-    for ext in ("png", "pdf"):
-        fig.savefig(OUT_DIR / f"fig4_streaming_sharing_scale.{ext}", bbox_inches="tight")
+    fig.savefig(OUT_DIR / "fig4_streaming_sharing_scale.png", bbox_inches="tight", pad_inches=0.1)
+    fig.savefig(OUT_DIR / "fig4_streaming_sharing_scale.pdf", bbox_inches="tight", pad_inches=0.65)
     plt.close(fig)
 
 

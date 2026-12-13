@@ -45,18 +45,24 @@ def add_formatted_runs(p, text: str) -> None:
     text = _clean_math_to_unicode(text)
 
     def _emit_segment(seg: str, *, bold: bool = False, italic: bool = False) -> None:
-        code_pat = re.compile(r"`([^`]+)`")
+        # Handle inline `code` and ^superscript (e.g., ^1,2,# or ^1,* or ^* or ^#)
+        tok_pat = re.compile(r"(`[^`]+`|\^[0-9,#*]+)")
         pos = 0
-        for cm in code_pat.finditer(seg):
+        for cm in tok_pat.finditer(seg):
             if cm.start() > pos:
                 r = p.add_run(seg[pos : cm.start()])
                 if bold:
                     r.bold = True
                 if italic:
                     r.italic = True
-            r = p.add_run(cm.group(1))
-            r.font.name = "Consolas"
-            r.font.size = Pt(9.5)
+            t = cm.group(1)
+            if t.startswith("`") and t.endswith("`"):
+                r = p.add_run(t[1:-1])
+                r.font.name = "Consolas"
+                r.font.size = Pt(9.5)
+            else:
+                r = p.add_run(t[1:])
+                r.font.superscript = True
             if bold:
                 r.bold = True
             if italic:
@@ -69,21 +75,34 @@ def add_formatted_runs(p, text: str) -> None:
             if italic:
                 r.italic = True
 
+    # Protect ^... superscripts (which may contain '*') from matching *italic* spans
+    sup_placeholders: list[str] = []
+    def _stash_sup(m):
+        sup_placeholders.append(m.group(0))
+        return f"\x00SUP{len(sup_placeholders) - 1}\x00"
+
+    protected = re.sub(r"\^[0-9,#*]+", _stash_sup, text)
+
+    def _restore(s: str) -> str:
+        for idx_s, val_s in enumerate(sup_placeholders):
+            s = s.replace(f"\x00SUP{idx_s}\x00", val_s)
+        return s
+
     pattern = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)")
     pos = 0
-    for m in pattern.finditer(text):
+    for m in pattern.finditer(protected):
         if m.start() > pos:
-            _emit_segment(text[pos : m.start()])
+            _emit_segment(_restore(protected[pos : m.start()]))
         tok = m.group(0)
         if tok.startswith("**") and tok.endswith("**"):
-            _emit_segment(tok[2:-2], bold=True)
+            _emit_segment(_restore(tok[2:-2]), bold=True)
         elif tok.startswith("*") and tok.endswith("*"):
-            _emit_segment(tok[1:-1], italic=True)
+            _emit_segment(_restore(tok[1:-1]), italic=True)
         elif tok.startswith("`") and tok.endswith("`"):
-            _emit_segment(tok)
+            _emit_segment(_restore(tok))
         pos = m.end()
-    if pos < len(text):
-        _emit_segment(text[pos:])
+    if pos < len(protected):
+        _emit_segment(_restore(protected[pos:]))
 
 
 def add_markdown_table(doc: Document, lines: list[str]) -> None:
@@ -96,9 +115,15 @@ def add_markdown_table(doc: Document, lines: list[str]) -> None:
     if not rows:
         return
     ncols = max(len(r) for r in rows)
+    from docx.oxml import OxmlElement
+
     tbl = doc.add_table(rows=len(rows), cols=ncols)
     tbl.style = "Light Grid Accent 1"
     for r_idx, row in enumerate(rows):
+        trPr = tbl.rows[r_idx]._tr.get_or_add_trPr()
+        trPr.append(OxmlElement("w:cantSplit"))
+        if r_idx == 0:
+            trPr.append(OxmlElement("w:tblHeader"))
         for c_idx, val in enumerate(row):
             cell = tbl.cell(r_idx, c_idx)
             p = cell.paragraphs[0]

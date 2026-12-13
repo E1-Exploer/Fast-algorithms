@@ -212,8 +212,8 @@ def main() -> None:
 
     fig.tight_layout(h_pad=2.2, w_pad=2.8)
     for stem in ("fig5_scale68k_and_competitors", "figS2_scale68k_and_competitors"):
-        for ext_f in ("png", "pdf"):
-            fig.savefig(OUT_DIR / f"{stem}.{ext_f}", bbox_inches="tight")
+        fig.savefig(OUT_DIR / f"{stem}.png", bbox_inches="tight", pad_inches=0.1)
+        fig.savefig(OUT_DIR / f"{stem}.pdf", bbox_inches="tight", pad_inches=0.65)
     plt.close(fig)
     print(f"Generated upgraded 2x2 Fig. 5 in {OUT_DIR}")
 

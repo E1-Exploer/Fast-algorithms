@@ -160,8 +160,8 @@ def main() -> None:
     ax4.legend(handles=handles_d, frameon=False, fontsize=7.8, loc="lower right")
 
     fig.tight_layout()
-    for ext_f in ("png", "pdf"):
-        fig.savefig(OUT_DIR / f"fig6_nk_case_study_and_decoupler.{ext_f}", bbox_inches="tight")
+    fig.savefig(OUT_DIR / "fig6_nk_case_study_and_decoupler.png", bbox_inches="tight", pad_inches=0.1)
+    fig.savefig(OUT_DIR / "fig6_nk_case_study_and_decoupler.pdf", bbox_inches="tight", pad_inches=0.65)
     plt.close(fig)
     print(f"Generated 2x2 Fig. 6 in {OUT_DIR}")
 
