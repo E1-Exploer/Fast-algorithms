@@ -211,10 +211,11 @@ def main() -> None:
         ax4.text(mv * 1.15, yi, note, va="center", ha="left", fontsize=7.6)
 
     fig.tight_layout(h_pad=2.2, w_pad=2.8)
-    for ext_f in ("png", "pdf"):
-        fig.savefig(OUT_DIR / f"figS2_scale68k_and_competitors.{ext_f}", bbox_inches="tight")
+    for stem in ("fig5_scale68k_and_competitors", "figS2_scale68k_and_competitors"):
+        for ext_f in ("png", "pdf"):
+            fig.savefig(OUT_DIR / f"{stem}.{ext_f}", bbox_inches="tight")
     plt.close(fig)
-    print(f"Generated upgraded 2x2 Fig. S2 in {OUT_DIR}")
+    print(f"Generated upgraded 2x2 Fig. 5 in {OUT_DIR}")
 
 
 if __name__ == "__main__":
