@@ -43,8 +43,8 @@ def main() -> None:
     # ------------------------------------------------------------------
     a_labels = [
         "scLazy AUCell\n(exact, 1t)",
-        "pyucell Torch\n(min, approx)",
-        "pyucell SciPy\n(avg, approx)",
+        "pyucell Torch\n(min, alt. est.)",
+        "pyucell SciPy\n(avg, alt. est.)",
         "scLazy Stream\n(3 exact methods)",
         "decoupler AUCell\n(warmed, 1t)",
         "Native R AUCell\n(sparse, 1c)",
@@ -62,7 +62,7 @@ def main() -> None:
     rho_uc_auc = rig["per_pathway_across_cell_spearman"]["r_ucell_vs_sclazy_aucell"]["median"]
     a_notes = [
         "exact ref",
-        f"1.27× | approx (maxRank=1500)",
+        f"1.27× | alt. est. (maxRank=1500)",
         f"1.29× | vs R UCell ρ=1.000",
         "3 methods < warmed decoupler!",
         f"2.08× slower than scLazy AUCell",
