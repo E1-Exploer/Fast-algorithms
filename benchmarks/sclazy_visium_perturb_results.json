@@ -1,0 +1,1430 @@
+{
+  "visium_lymph_node": {
+    "n_spots": 4035,
+    "n_genes": 19813,
+    "n_edges_directed": 24792,
+    "n_hallmark_sets": 50,
+    "timings_s": {
+      "graph_build_and_stats": 0.0007830999966245145,
+      "morans_i_all_genes": 3.460498699998425,
+      "hotspot_all_genes": 2.5640176000015344,
+      "hallmark_aucell_plus_vision": 10.079286799998954
+    },
+    "exactness_vs_reference": {
+      "morans_I_max_abs_err": 2.525757381022231e-15,
+      "hotspot_C_max_abs_err": 1.1934897514720433e-15,
+      "vision_consistency_max_abs_err": 4.3298697960381105e-15
+    },
+    "spatial_summary": {
+      "morans_I_fdr05_count": 4810,
+      "hotspot_fdr05_count": 5447,
+      "rand200_null_moran_I_q99": 0.023775120751667135,
+      "rand200_null_hotspot_Z_q99": 2.6003751978604805,
+      "vision_hallmark_median": 0.19575829603047962,
+      "vision_null_q99": 0.021105904774132163,
+      "vision_hallmark_perm_sig_count": 50
+    },
+    "lymph_node_markers": [
+      {
+        "gene": "BCL6",
+        "morans_I": 0.1903669917222028,
+        "morans_z": 20.863368590448303,
+        "hotspot_C": 0.19036699172220395,
+        "hotspot_Z": 20.821160444831616,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      },
+      {
+        "gene": "MS4A1",
+        "morans_I": 0.4702081223026576,
+        "morans_z": 51.505839894720275,
+        "hotspot_C": 0.470208122302658,
+        "hotspot_Z": 51.428447066145104,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      },
+      {
+        "gene": "CR2",
+        "morans_I": 0.5965888425377343,
+        "morans_z": 65.32701313639836,
+        "hotspot_C": 0.5965888425377331,
+        "hotspot_Z": 65.25118613105495,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      },
+      {
+        "gene": "CXCL13",
+        "morans_I": 0.5364464141495942,
+        "morans_z": 58.74100314784624,
+        "hotspot_C": 0.5364464141495935,
+        "hotspot_Z": 58.67318046062551,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      },
+      {
+        "gene": "FDCSP",
+        "morans_I": 0.6939806750862635,
+        "morans_z": 75.9826078082872,
+        "hotspot_C": 0.6939806750862617,
+        "hotspot_Z": 75.9033005189747,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      },
+      {
+        "gene": "CD3D",
+        "morans_I": 0.28550964002347345,
+        "morans_z": 31.277412459541964,
+        "hotspot_C": 0.28550964002347345,
+        "hotspot_Z": 31.22727301458686,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      },
+      {
+        "gene": "CCL19",
+        "morans_I": 0.49609838067821876,
+        "morans_z": 54.330213133283834,
+        "hotspot_C": 0.4960983806782188,
+        "hotspot_Z": 54.26016289418286,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      },
+      {
+        "gene": "CCL21",
+        "morans_I": 0.6837417400200498,
+        "morans_z": 74.90683538438648,
+        "hotspot_C": 0.6837417400200537,
+        "hotspot_Z": 74.78342932770839,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      },
+      {
+        "gene": "CCR7",
+        "morans_I": 0.3167524281144607,
+        "morans_z": 34.69652829649659,
+        "hotspot_C": 0.3167524281144586,
+        "hotspot_Z": 34.64441533375291,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      },
+      {
+        "gene": "MZB1",
+        "morans_I": 0.329529287051493,
+        "morans_z": 36.09825110658171,
+        "hotspot_C": 0.32952928705149337,
+        "hotspot_Z": 36.04186889175832,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      },
+      {
+        "gene": "JCHAIN",
+        "morans_I": 0.47820096640673293,
+        "morans_z": 52.381539878143485,
+        "hotspot_C": 0.47820096640673465,
+        "hotspot_Z": 52.30265476358226,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      },
+      {
+        "gene": "IGHG1",
+        "morans_I": 0.7146350448038652,
+        "morans_z": 78.26408935784654,
+        "hotspot_C": 0.7146350448038669,
+        "hotspot_Z": 78.16234733106427,
+        "perm_p_moran": 0.009900990099009901,
+        "perm_p_hotspot": 0.009900990099009901
+      }
+    ],
+    "top15_morans_i_genes": [
+      {
+        "gene": "IGKC",
+        "I": 0.730956232265555,
+        "z": 80.04899693820676
+      },
+      {
+        "gene": "IGHG4",
+        "I": 0.722304980672771,
+        "z": 79.10228467397984
+      },
+      {
+        "gene": "IGHG1",
+        "I": 0.7146350448038652,
+        "z": 78.26408935784654
+      },
+      {
+        "gene": "FDCSP",
+        "I": 0.6939806750862635,
+        "z": 75.9826078082872
+      },
+      {
+        "gene": "CCL21",
+        "I": 0.6837417400200498,
+        "z": 74.90683538438648
+      },
+      {
+        "gene": "IGHG2",
+        "I": 0.6594696472713425,
+        "z": 72.21224484322802
+      },
+      {
+        "gene": "IGLC2",
+        "I": 0.6489066071128766,
+        "z": 71.06217113374865
+      },
+      {
+        "gene": "IGHG3",
+        "I": 0.6385662511251559,
+        "z": 69.9364318445595
+      },
+      {
+        "gene": "CR2",
+        "I": 0.5965888425377343,
+        "z": 65.32701313639836
+      },
+      {
+        "gene": "MT-CO1",
+        "I": 0.5926439369967066,
+        "z": 64.92603053971915
+      },
+      {
+        "gene": "MT-CO2",
+        "I": 0.5559484201534907,
+        "z": 60.905744345985944
+      },
+      {
+        "gene": "MT-CO3",
+        "I": 0.5553229584847352,
+        "z": 60.84774630380753
+      },
+      {
+        "gene": "CD74",
+        "I": 0.5499876004108791,
+        "z": 60.40837655823709
+      },
+      {
+        "gene": "IGLC1",
+        "I": 0.5379382228370317,
+        "z": 58.92119079669427
+      },
+      {
+        "gene": "CXCL13",
+        "I": 0.5364464141495942,
+        "z": 58.74100314784624
+      }
+    ],
+    "top15_hotspot_Z_genes": [
+      {
+        "gene": "IGKC",
+        "C": 0.7309562322655564,
+        "Z": 79.94745755272449
+      },
+      {
+        "gene": "IGHG4",
+        "C": 0.7223049806727704,
+        "Z": 79.00123732918458
+      },
+      {
+        "gene": "IGHG1",
+        "C": 0.7146350448038669,
+        "Z": 78.16234733106427
+      },
+      {
+        "gene": "FDCSP",
+        "C": 0.6939806750862617,
+        "Z": 75.9033005189747
+      },
+      {
+        "gene": "CCL21",
+        "C": 0.6837417400200537,
+        "Z": 74.78342932770839
+      },
+      {
+        "gene": "IGHG2",
+        "C": 0.6594696472713457,
+        "Z": 72.12869841621635
+      },
+      {
+        "gene": "IGLC2",
+        "C": 0.6489066071128758,
+        "Z": 70.97337862083057
+      },
+      {
+        "gene": "IGHG3",
+        "C": 0.6385662511251541,
+        "Z": 69.84241463842334
+      },
+      {
+        "gene": "CR2",
+        "C": 0.5965888425377331,
+        "Z": 65.25118613105495
+      },
+      {
+        "gene": "MT-CO1",
+        "C": 0.5926439369967069,
+        "Z": 64.81971683868271
+      },
+      {
+        "gene": "MT-CO2",
+        "C": 0.5559484201534903,
+        "Z": 60.80618887941561
+      },
+      {
+        "gene": "MT-CO3",
+        "C": 0.5553229584847347,
+        "Z": 60.737779762690906
+      },
+      {
+        "gene": "CD74",
+        "C": 0.5499876004108794,
+        "Z": 60.15423139917799
+      },
+      {
+        "gene": "IGLC1",
+        "C": 0.5379382228370297,
+        "Z": 58.8363452391047
+      },
+      {
+        "gene": "CXCL13",
+        "C": 0.5364464141495935,
+        "Z": 58.67318046062551
+      }
+    ],
+    "top10_vision_hallmarks": [
+      {
+        "pathway": "TNFA_SIGNALING_VIA_NFKB",
+        "consistency": 0.5106048581316429,
+        "perm_p": 0.009900990099009901
+      },
+      {
+        "pathway": "EPITHELIAL_MESENCHYMAL_TRANSITION",
+        "consistency": 0.47051190803678866,
+        "perm_p": 0.009900990099009901
+      },
+      {
+        "pathway": "INTERFERON_GAMMA_RESPONSE",
+        "consistency": 0.4425437416214847,
+        "perm_p": 0.009900990099009901
+      },
+      {
+        "pathway": "MYC_TARGETS_V1",
+        "consistency": 0.4335019969685977,
+        "perm_p": 0.009900990099009901
+      },
+      {
+        "pathway": "E2F_TARGETS",
+        "consistency": 0.39759485240897885,
+        "perm_p": 0.009900990099009901
+      },
+      {
+        "pathway": "INFLAMMATORY_RESPONSE",
+        "consistency": 0.38929916848921575,
+        "perm_p": 0.009900990099009901
+      },
+      {
+        "pathway": "UNFOLDED_PROTEIN_RESPONSE",
+        "consistency": 0.3881299557175143,
+        "perm_p": 0.009900990099009901
+      },
+      {
+        "pathway": "HYPOXIA",
+        "consistency": 0.38748700938901215,
+        "perm_p": 0.009900990099009901
+      },
+      {
+        "pathway": "COAGULATION",
+        "consistency": 0.37127764845634914,
+        "perm_p": 0.009900990099009901
+      },
+      {
+        "pathway": "INTERFERON_ALPHA_RESPONSE",
+        "consistency": 0.3658126895756617,
+        "perm_p": 0.009900990099009901
+      }
+    ],
+    "session_stats": {
+      "moment_computes": 1,
+      "moment_reuses": 1,
+      "rank_computes": 1,
+      "rank_reuses": 2,
+      "expression_vectors_sorted": 4035,
+      "graph_builds": 1,
+      "graph_reuses": 4
+    }
+  },
+  "papalexi_perturb_seq": {
+    "n_control_cells": 2009,
+    "n_panel_genes": 1008,
+    "knk_many_wall_s": 1.2014188000030117,
+    "excluded_low_power_targets": {
+      "MARCH8": "det=0.006 in control",
+      "IFNGR2": "only 4 cells"
+    },
+    "per_target": {
+      "IRF1": {
+        "n_ko_cells": 994,
+        "n_ols_fdr05_genes": 152,
+        "n_ols_fdr05_beta015_genes": 108,
+        "n_wilcox_fdr05_lfc025_genes": 102,
+        "ols_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.25121541061520575,
+            "delta_auprc_vs_prevalence": 0.15191054467677478,
+            "auroc": 0.7837375964718852,
+            "top100_tp": 30,
+            "top100_recall": 0.3,
+            "top100_odds_ratio": 5.139329007595191,
+            "expr_matched_null_auprc_mean": 0.2619831735017329,
+            "expr_matched_null_auprc_sd": 0.028884829226353735,
+            "perm_p_vs_expr_matched": 0.6567164179104478
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.3508964395946218,
+            "delta_auprc_vs_prevalence": 0.25159157365619084,
+            "auroc": 0.7228665931642777,
+            "top100_tp": 41,
+            "top100_recall": 0.41,
+            "top100_odds_ratio": 9.946402090247863,
+            "expr_matched_null_auprc_mean": 0.22764364811741344,
+            "expr_matched_null_auprc_sd": 0.029494889719562538,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_mean_expr": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.38921556447454675,
+            "delta_auprc_vs_prevalence": 0.2899106985361158,
+            "auroc": 0.8863395810363837,
+            "top100_tp": 44,
+            "top100_recall": 0.44,
+            "top100_odds_ratio": 11.869919335891613,
+            "expr_matched_null_auprc_mean": 0.39072577709062856,
+            "expr_matched_null_auprc_sd": 0.02261464708705116,
+            "perm_p_vs_expr_matched": 0.527363184079602
+          }
+        },
+        "ols_fdr05_beta015": {
+          "scTenifoldKnk": {
+            "n_pos": 108,
+            "pos_rate": 0.10724925521350546,
+            "auprc": 0.286412333722039,
+            "delta_auprc_vs_prevalence": 0.17916307850853352,
+            "auroc": 0.7920117002430684,
+            "top100_tp": 34,
+            "top100_recall": 0.3148148148148148,
+            "top100_odds_ratio": 5.80425896957158,
+            "expr_matched_null_auprc_mean": 0.3118723376594912,
+            "expr_matched_null_auprc_sd": 0.034293710407096334,
+            "perm_p_vs_expr_matched": 0.7810945273631841
+          },
+          "wt_coexpression": {
+            "n_pos": 108,
+            "pos_rate": 0.10724925521350546,
+            "auprc": 0.4057313716878217,
+            "delta_auprc_vs_prevalence": 0.2984821164743162,
+            "auroc": 0.7220883285955588,
+            "top100_tp": 46,
+            "top100_recall": 0.42592592592592593,
+            "top100_odds_ratio": 11.542238532110092,
+            "expr_matched_null_auprc_mean": 0.27946447037284894,
+            "expr_matched_null_auprc_sd": 0.031669858907624596,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          }
+        },
+        "wilcox_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.3265351743118942,
+            "delta_auprc_vs_prevalence": 0.22723030837346325,
+            "auroc": 0.8011466372657111,
+            "top100_tp": 35,
+            "top100_recall": 0.35,
+            "top100_odds_ratio": 6.971330342054658,
+            "expr_matched_null_auprc_mean": 0.32192696256485953,
+            "expr_matched_null_auprc_sd": 0.03296534749429659,
+            "perm_p_vs_expr_matched": 0.4228855721393035
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.460069722356969,
+            "delta_auprc_vs_prevalence": 0.36076485641853806,
+            "auroc": 0.7782800441014333,
+            "top100_tp": 50,
+            "top100_recall": 0.5,
+            "top100_odds_ratio": 16.980198019801982,
+            "expr_matched_null_auprc_mean": 0.29105540594075785,
+            "expr_matched_null_auprc_sd": 0.03681000996854569,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          }
+        },
+        "spearman_vs_ols_abs_t": {
+          "scTenifoldKnk": 0.3530830653386178,
+          "wt_coexpression": 0.15192228566866303,
+          "wt_mean_expr": 0.45299399626193637
+        },
+        "top10_knk_predicted_genes": [
+          "CA2",
+          "AZU1",
+          "HMGB2",
+          "PRTN3",
+          "STMN1",
+          "TOP2A",
+          "CENPF",
+          "NUCB2",
+          "RP11-301G19.1",
+          "TUBB4B"
+        ],
+        "top10_knk_ols_fdrs": [
+          1.9715590479267755e-24,
+          9.650688857889876e-06,
+          0.31065216789778427,
+          0.09410350683608089,
+          0.22050694191780865,
+          0.8465399230115057,
+          0.6781167924733609,
+          0.4341247095343634,
+          1.4857565335868514e-14,
+          0.9050139725287235
+        ]
+      },
+      "IFNGR1": {
+        "n_ko_cells": 701,
+        "n_ols_fdr05_genes": 291,
+        "n_ols_fdr05_beta015_genes": 204,
+        "n_wilcox_fdr05_lfc025_genes": 165,
+        "ols_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.29146833597346233,
+            "delta_auprc_vs_prevalence": 0.19216347003503137,
+            "auroc": 0.8011135611907387,
+            "top100_tp": 30,
+            "top100_recall": 0.3,
+            "top100_odds_ratio": 5.139329007595191,
+            "expr_matched_null_auprc_mean": 0.2797022229629581,
+            "expr_matched_null_auprc_sd": 0.03154987881700018,
+            "perm_p_vs_expr_matched": 0.3383084577114428
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.29965002766367965,
+            "delta_auprc_vs_prevalence": 0.2003451617252487,
+            "auroc": 0.7589746416758545,
+            "top100_tp": 34,
+            "top100_recall": 0.34,
+            "top100_odds_ratio": 6.5649273559839445,
+            "expr_matched_null_auprc_mean": 0.20694534343531426,
+            "expr_matched_null_auprc_sd": 0.02132773517304433,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_mean_expr": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.5169728290016404,
+            "delta_auprc_vs_prevalence": 0.41766796306320947,
+            "auroc": 0.9158434399117972,
+            "top100_tp": 53,
+            "top100_recall": 0.53,
+            "top100_odds_ratio": 20.40409972299169,
+            "expr_matched_null_auprc_mean": 0.46712435408228814,
+            "expr_matched_null_auprc_sd": 0.024746468754381256,
+            "perm_p_vs_expr_matched": 0.029850746268656716
+          }
+        },
+        "ols_fdr05_beta015": {
+          "scTenifoldKnk": {
+            "n_pos": 204,
+            "pos_rate": 0.2025819265143992,
+            "auprc": 0.5199755234809872,
+            "delta_auprc_vs_prevalence": 0.317393596966588,
+            "auroc": 0.8143359460845361,
+            "top100_tp": 56,
+            "top100_recall": 0.27450980392156865,
+            "top100_odds_ratio": 6.4936632240003025,
+            "expr_matched_null_auprc_mean": 0.4803623121021308,
+            "expr_matched_null_auprc_sd": 0.024841188549724957,
+            "perm_p_vs_expr_matched": 0.06965174129353234
+          },
+          "wt_coexpression": {
+            "n_pos": 204,
+            "pos_rate": 0.2025819265143992,
+            "auprc": 0.40687794735744104,
+            "delta_auprc_vs_prevalence": 0.20429602084304183,
+            "auroc": 0.7086110907625816,
+            "top100_tp": 53,
+            "top100_recall": 0.25980392156862747,
+            "top100_odds_ratio": 5.624144519715129,
+            "expr_matched_null_auprc_mean": 0.3611508277579146,
+            "expr_matched_null_auprc_sd": 0.019527692886351856,
+            "perm_p_vs_expr_matched": 0.01990049751243781
+          }
+        },
+        "wilcox_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.2900577032803359,
+            "delta_auprc_vs_prevalence": 0.19075283734190496,
+            "auroc": 0.7903638368246968,
+            "top100_tp": 27,
+            "top100_recall": 0.27,
+            "top100_odds_ratio": 4.247998519135545,
+            "expr_matched_null_auprc_mean": 0.30492030285677973,
+            "expr_matched_null_auprc_sd": 0.032724485476417806,
+            "perm_p_vs_expr_matched": 0.6417910447761194
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.2655616627896281,
+            "delta_auprc_vs_prevalence": 0.16625679685119715,
+            "auroc": 0.7698346196251378,
+            "top100_tp": 35,
+            "top100_recall": 0.35,
+            "top100_odds_ratio": 6.971330342054658,
+            "expr_matched_null_auprc_mean": 0.21911711708520254,
+            "expr_matched_null_auprc_sd": 0.02045114479216412,
+            "perm_p_vs_expr_matched": 0.01990049751243781
+          }
+        },
+        "spearman_vs_ols_abs_t": {
+          "scTenifoldKnk": 0.43376509786760903,
+          "wt_coexpression": 0.28958797766652294,
+          "wt_mean_expr": 0.4976364503581541
+        },
+        "top10_knk_predicted_genes": [
+          "CA2",
+          "AZU1",
+          "HMGB2",
+          "STMN1",
+          "PRTN3",
+          "NUCB2",
+          "TUBB4B",
+          "TOP2A",
+          "RP11-301G19.1",
+          "CENPF"
+        ],
+        "top10_knk_ols_fdrs": [
+          2.7363024329900234e-46,
+          5.882323628698867e-62,
+          0.0005753158284467462,
+          0.007463397728872829,
+          1.2344495852406022e-25,
+          8.768129539989205e-05,
+          8.025286290808583e-14,
+          0.40728924968139874,
+          0.001331058568279951,
+          0.011871765743438454
+        ]
+      },
+      "STAT2": {
+        "n_ko_cells": 576,
+        "n_ols_fdr05_genes": 166,
+        "n_ols_fdr05_beta015_genes": 134,
+        "n_wilcox_fdr05_lfc025_genes": 127,
+        "ols_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.41218719077763605,
+            "delta_auprc_vs_prevalence": 0.3128823248392051,
+            "auroc": 0.8272877618522603,
+            "top100_tp": 40,
+            "top100_recall": 0.4,
+            "top100_odds_ratio": 9.377433235434738,
+            "expr_matched_null_auprc_mean": 0.27413051649344977,
+            "expr_matched_null_auprc_sd": 0.029604993181592477,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.19812309547862378,
+            "delta_auprc_vs_prevalence": 0.0988182295401928,
+            "auroc": 0.6577067254685778,
+            "top100_tp": 26,
+            "top100_recall": 0.26,
+            "top100_odds_ratio": 3.9795955137155983,
+            "expr_matched_null_auprc_mean": 0.18145797752690299,
+            "expr_matched_null_auprc_sd": 0.018399498070828798,
+            "perm_p_vs_expr_matched": 0.17412935323383086
+          },
+          "wt_mean_expr": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.49277357209152217,
+            "delta_auprc_vs_prevalence": 0.3934687061530912,
+            "auroc": 0.9105181918412348,
+            "top100_tp": 51,
+            "top100_recall": 0.51,
+            "top100_odds_ratio": 18.044179165391288,
+            "expr_matched_null_auprc_mean": 0.45897573408032727,
+            "expr_matched_null_auprc_sd": 0.02738715443249661,
+            "perm_p_vs_expr_matched": 0.11442786069651742
+          }
+        },
+        "ols_fdr05_beta015": {
+          "scTenifoldKnk": {
+            "n_pos": 134,
+            "pos_rate": 0.13306852035749753,
+            "auprc": 0.5156934438941948,
+            "delta_auprc_vs_prevalence": 0.3826249235366973,
+            "auroc": 0.8491562804534031,
+            "top100_tp": 52,
+            "top100_recall": 0.3880597014925373,
+            "top100_odds_ratio": 10.831302717900655,
+            "expr_matched_null_auprc_mean": 0.35878116503343316,
+            "expr_matched_null_auprc_sd": 0.029022258848618872,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_coexpression": {
+            "n_pos": 134,
+            "pos_rate": 0.13306852035749753,
+            "auprc": 0.2552399702972543,
+            "delta_auprc_vs_prevalence": 0.12217144993975679,
+            "auroc": 0.6642560393906755,
+            "top100_tp": 33,
+            "top100_recall": 0.2462686567164179,
+            "top100_odds_ratio": 3.9434774676153985,
+            "expr_matched_null_auprc_mean": 0.23841684289294635,
+            "expr_matched_null_auprc_sd": 0.018533025521709174,
+            "perm_p_vs_expr_matched": 0.1890547263681592
+          }
+        },
+        "wilcox_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.3526933152951429,
+            "delta_auprc_vs_prevalence": 0.25338844935671195,
+            "auroc": 0.8002535832414553,
+            "top100_tp": 37,
+            "top100_recall": 0.37,
+            "top100_odds_ratio": 7.853865707731416,
+            "expr_matched_null_auprc_mean": 0.28382614630154973,
+            "expr_matched_null_auprc_sd": 0.03449948958435159,
+            "perm_p_vs_expr_matched": 0.03980099502487562
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.19001426441190408,
+            "delta_auprc_vs_prevalence": 0.0907093984734731,
+            "auroc": 0.6655457552370452,
+            "top100_tp": 22,
+            "top100_recall": 0.22,
+            "top100_odds_ratio": 3.0287232747778816,
+            "expr_matched_null_auprc_mean": 0.1820489899021881,
+            "expr_matched_null_auprc_sd": 0.01872107525016737,
+            "perm_p_vs_expr_matched": 0.31343283582089554
+          }
+        },
+        "spearman_vs_ols_abs_t": {
+          "scTenifoldKnk": 0.3915445626179814,
+          "wt_coexpression": 0.14401551456413966,
+          "wt_mean_expr": 0.4498597598131665
+        },
+        "top10_knk_predicted_genes": [
+          "CA2",
+          "AZU1",
+          "HMGB2",
+          "STMN1",
+          "PRTN3",
+          "NUCB2",
+          "TUBB4B",
+          "TOP2A",
+          "RP11-301G19.1",
+          "CENPF"
+        ],
+        "top10_knk_ols_fdrs": [
+          5.257942656656772e-29,
+          5.526029262491359e-42,
+          0.012649148602279977,
+          0.0007940155231597022,
+          1.2583551720658006e-16,
+          1.3527322620216349e-05,
+          1.6681496423631948e-27,
+          0.000513680671539133,
+          0.0002915820277370303,
+          1.991722967561938e-06
+        ]
+      },
+      "IRF7": {
+        "n_ko_cells": 750,
+        "n_ols_fdr05_genes": 205,
+        "n_ols_fdr05_beta015_genes": 144,
+        "n_wilcox_fdr05_lfc025_genes": 156,
+        "ols_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.543770377451107,
+            "delta_auprc_vs_prevalence": 0.44446551151267605,
+            "auroc": 0.8725137816979053,
+            "top100_tp": 43,
+            "top100_recall": 0.43,
+            "top100_odds_ratio": 11.189943289224953,
+            "expr_matched_null_auprc_mean": 0.26981416570490524,
+            "expr_matched_null_auprc_sd": 0.03354460950414672,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.3695362218985995,
+            "delta_auprc_vs_prevalence": 0.27023135596016856,
+            "auroc": 0.7391289966923926,
+            "top100_tp": 41,
+            "top100_recall": 0.41,
+            "top100_odds_ratio": 9.946402090247863,
+            "expr_matched_null_auprc_mean": 0.2158740820065313,
+            "expr_matched_null_auprc_sd": 0.027591064489031803,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_mean_expr": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.4595863925701032,
+            "delta_auprc_vs_prevalence": 0.36028152663167223,
+            "auroc": 0.8912017640573319,
+            "top100_tp": 44,
+            "top100_recall": 0.44,
+            "top100_odds_ratio": 11.869919335891613,
+            "expr_matched_null_auprc_mean": 0.39868509858417367,
+            "expr_matched_null_auprc_sd": 0.02311811983834685,
+            "perm_p_vs_expr_matched": 0.009950248756218905
+          }
+        },
+        "ols_fdr05_beta015": {
+          "scTenifoldKnk": {
+            "n_pos": 144,
+            "pos_rate": 0.14299900695134063,
+            "auprc": 0.5766290481214094,
+            "delta_auprc_vs_prevalence": 0.43363004117006876,
+            "auroc": 0.8510847173941033,
+            "top100_tp": 55,
+            "top100_recall": 0.3819444444444444,
+            "top100_odds_ratio": 11.155196758548714,
+            "expr_matched_null_auprc_mean": 0.37984974467457483,
+            "expr_matched_null_auprc_sd": 0.029777189284747874,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_coexpression": {
+            "n_pos": 144,
+            "pos_rate": 0.14299900695134063,
+            "auprc": 0.3781668961596388,
+            "delta_auprc_vs_prevalence": 0.23516788920829815,
+            "auroc": 0.6910325737092828,
+            "top100_tp": 44,
+            "top100_recall": 0.3055555555555556,
+            "top100_odds_ratio": 6.32831418130586,
+            "expr_matched_null_auprc_mean": 0.31236464164418715,
+            "expr_matched_null_auprc_sd": 0.02992107197304293,
+            "perm_p_vs_expr_matched": 0.03980099502487562
+          }
+        },
+        "wilcox_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.2596713125214062,
+            "delta_auprc_vs_prevalence": 0.16036644658297522,
+            "auroc": 0.7544873208379272,
+            "top100_tp": 25,
+            "top100_recall": 0.25,
+            "top100_odds_ratio": 3.7241787640892943,
+            "expr_matched_null_auprc_mean": 0.27189322615486544,
+            "expr_matched_null_auprc_sd": 0.0357182754129833,
+            "perm_p_vs_expr_matched": 0.5920398009950248
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.3716356135341631,
+            "delta_auprc_vs_prevalence": 0.2723307475957321,
+            "auroc": 0.755678059536935,
+            "top100_tp": 38,
+            "top100_recall": 0.38,
+            "top100_odds_ratio": 8.333248,
+            "expr_matched_null_auprc_mean": 0.220963673121095,
+            "expr_matched_null_auprc_sd": 0.030267111606122662,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          }
+        },
+        "spearman_vs_ols_abs_t": {
+          "scTenifoldKnk": 0.45633725684688814,
+          "wt_coexpression": 0.23536879220332454,
+          "wt_mean_expr": 0.4725262980555339
+        },
+        "top10_knk_predicted_genes": [
+          "CA2",
+          "AZU1",
+          "HMGB2",
+          "PRTN3",
+          "STMN1",
+          "TOP2A",
+          "CENPF",
+          "RP11-301G19.1",
+          "TUBB4B",
+          "NUCB2"
+        ],
+        "top10_knk_ols_fdrs": [
+          3.0309390564401545e-36,
+          1.4553702933419215e-42,
+          4.542821440938344e-07,
+          4.905780096709177e-30,
+          1.0670428614687729e-12,
+          1.1009660064294843e-07,
+          2.9255675989949245e-13,
+          4.5731685060384885e-09,
+          1.3483297172303005e-26,
+          5.8762309153944964e-12
+        ]
+      },
+      "ETV7": {
+        "n_ko_cells": 1789,
+        "n_ols_fdr05_genes": 77,
+        "n_ols_fdr05_beta015_genes": 54,
+        "n_wilcox_fdr05_lfc025_genes": 59,
+        "ols_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.2550436579659906,
+            "delta_auprc_vs_prevalence": 0.15573879202755964,
+            "auroc": 0.7535391400220507,
+            "top100_tp": 29,
+            "top100_recall": 0.29,
+            "top100_odds_ratio": 4.826984204606582,
+            "expr_matched_null_auprc_mean": 0.26780598100673636,
+            "expr_matched_null_auprc_sd": 0.031231462751315206,
+            "perm_p_vs_expr_matched": 0.6417910447761194
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.3624606846344984,
+            "delta_auprc_vs_prevalence": 0.2631558186960674,
+            "auroc": 0.7195810363836824,
+            "top100_tp": 39,
+            "top100_recall": 0.39,
+            "top100_odds_ratio": 8.8404388921938,
+            "expr_matched_null_auprc_mean": 0.25635618231062085,
+            "expr_matched_null_auprc_sd": 0.03301100432004392,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_mean_expr": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.45147508577918904,
+            "delta_auprc_vs_prevalence": 0.3521702198407581,
+            "auroc": 0.8853252480705622,
+            "top100_tp": 46,
+            "top100_recall": 0.46,
+            "top100_odds_ratio": 13.361754061105968,
+            "expr_matched_null_auprc_mean": 0.41044342881580786,
+            "expr_matched_null_auprc_sd": 0.022733973072415304,
+            "perm_p_vs_expr_matched": 0.05472636815920398
+          }
+        },
+        "ols_fdr05_beta015": {
+          "scTenifoldKnk": {
+            "n_pos": 54,
+            "pos_rate": 0.05362462760675273,
+            "auprc": 0.18186788092735068,
+            "delta_auprc_vs_prevalence": 0.12824325332059794,
+            "auroc": 0.7797598227818585,
+            "top100_tp": 19,
+            "top100_recall": 0.35185185185185186,
+            "top100_odds_ratio": 5.880497710187505,
+            "expr_matched_null_auprc_mean": 0.18526511980964103,
+            "expr_matched_null_auprc_sd": 0.03592137279353268,
+            "perm_p_vs_expr_matched": 0.48258706467661694
+          },
+          "wt_coexpression": {
+            "n_pos": 54,
+            "pos_rate": 0.05362462760675273,
+            "auprc": 0.28671150823154895,
+            "delta_auprc_vs_prevalence": 0.2330868806247962,
+            "auroc": 0.776262096304069,
+            "top100_tp": 25,
+            "top100_recall": 0.46296296296296297,
+            "top100_odds_ratio": 10.058031204400045,
+            "expr_matched_null_auprc_mean": 0.19011195483840024,
+            "expr_matched_null_auprc_sd": 0.03699796261208704,
+            "perm_p_vs_expr_matched": 0.009950248756218905
+          }
+        },
+        "wilcox_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.31213504369834333,
+            "delta_auprc_vs_prevalence": 0.21283017775991236,
+            "auroc": 0.7930871003307608,
+            "top100_tp": 34,
+            "top100_recall": 0.34,
+            "top100_odds_ratio": 6.5649273559839445,
+            "expr_matched_null_auprc_mean": 0.31222052030206227,
+            "expr_matched_null_auprc_sd": 0.03557369227174006,
+            "perm_p_vs_expr_matched": 0.4975124378109453
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.4398625954026658,
+            "delta_auprc_vs_prevalence": 0.34055772946423485,
+            "auroc": 0.7645534729878721,
+            "top100_tp": 45,
+            "top100_recall": 0.45,
+            "top100_odds_ratio": 12.592727862998133,
+            "expr_matched_null_auprc_mean": 0.31348340746582154,
+            "expr_matched_null_auprc_sd": 0.03478067956643571,
+            "perm_p_vs_expr_matched": 0.009950248756218905
+          }
+        },
+        "spearman_vs_ols_abs_t": {
+          "scTenifoldKnk": 0.27081436133126835,
+          "wt_coexpression": 0.25035825620256474,
+          "wt_mean_expr": 0.3670187773237962
+        },
+        "top10_knk_predicted_genes": [
+          "CA2",
+          "AZU1",
+          "HMGB2",
+          "PRTN3",
+          "STMN1",
+          "TOP2A",
+          "CENPF",
+          "NUCB2",
+          "RP11-301G19.1",
+          "CDC20"
+        ],
+        "top10_knk_ols_fdrs": [
+          0.010329636221076282,
+          0.21509331246780214,
+          0.37057684001447505,
+          0.0942189868274997,
+          0.16524817857208754,
+          0.7021195271883631,
+          0.46869637385919016,
+          0.09316604132023348,
+          0.9287546558115967,
+          0.016577577878134502
+        ]
+      },
+      "ATF2": {
+        "n_ko_cells": 794,
+        "n_ols_fdr05_genes": 203,
+        "n_ols_fdr05_beta015_genes": 147,
+        "n_wilcox_fdr05_lfc025_genes": 157,
+        "ols_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.5470737829686196,
+            "delta_auprc_vs_prevalence": 0.4477689170301887,
+            "auroc": 0.8733737596471886,
+            "top100_tp": 50,
+            "top100_recall": 0.5,
+            "top100_odds_ratio": 16.980198019801982,
+            "expr_matched_null_auprc_mean": 0.28285808705845705,
+            "expr_matched_null_auprc_sd": 0.02980985172287964,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.14810909748627307,
+            "delta_auprc_vs_prevalence": 0.048804231547842095,
+            "auroc": 0.6220066152149945,
+            "top100_tp": 16,
+            "top100_recall": 0.16,
+            "top100_odds_ratio": 1.9029795875494555,
+            "expr_matched_null_auprc_mean": 0.14043986454839852,
+            "expr_matched_null_auprc_sd": 0.011684643598761785,
+            "perm_p_vs_expr_matched": 0.23383084577114427
+          },
+          "wt_mean_expr": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.4765189821602056,
+            "delta_auprc_vs_prevalence": 0.37721411622177464,
+            "auroc": 0.9108599779492833,
+            "top100_tp": 47,
+            "top100_recall": 0.47,
+            "top100_odds_ratio": 14.180714472879728,
+            "expr_matched_null_auprc_mean": 0.4269055331962386,
+            "expr_matched_null_auprc_sd": 0.02465485027671855,
+            "perm_p_vs_expr_matched": 0.029850746268656716
+          }
+        },
+        "ols_fdr05_beta015": {
+          "scTenifoldKnk": {
+            "n_pos": 147,
+            "pos_rate": 0.14597815292949354,
+            "auprc": 0.5997659217846897,
+            "delta_auprc_vs_prevalence": 0.4537877688551961,
+            "auroc": 0.85374940673944,
+            "top100_tp": 60,
+            "top100_recall": 0.40816326530612246,
+            "top100_odds_ratio": 14.007830687830689,
+            "expr_matched_null_auprc_mean": 0.40913962174124874,
+            "expr_matched_null_auprc_sd": 0.02705415660149002,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_coexpression": {
+            "n_pos": 147,
+            "pos_rate": 0.14597815292949354,
+            "auprc": 0.2230592513677056,
+            "delta_auprc_vs_prevalence": 0.07708109843821206,
+            "auroc": 0.6377709223224174,
+            "top100_tp": 27,
+            "top100_recall": 0.1836734693877551,
+            "top100_odds_ratio": 2.4451689389448727,
+            "expr_matched_null_auprc_mean": 0.20569282507289607,
+            "expr_matched_null_auprc_sd": 0.012999080025767504,
+            "perm_p_vs_expr_matched": 0.11442786069651742
+          }
+        },
+        "wilcox_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.32623188867078723,
+            "delta_auprc_vs_prevalence": 0.22692702273235626,
+            "auroc": 0.7685997794928335,
+            "top100_tp": 33,
+            "top100_recall": 0.33,
+            "top100_odds_ratio": 6.179807956104252,
+            "expr_matched_null_auprc_mean": 0.2812801984320381,
+            "expr_matched_null_auprc_sd": 0.032059759255476626,
+            "perm_p_vs_expr_matched": 0.07462686567164178
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.14813595271616836,
+            "delta_auprc_vs_prevalence": 0.048831086777737384,
+            "auroc": 0.6190628445424478,
+            "top100_tp": 18,
+            "top100_recall": 0.18,
+            "top100_odds_ratio": 2.2437832874196513,
+            "expr_matched_null_auprc_mean": 0.1410427161213988,
+            "expr_matched_null_auprc_sd": 0.012665394840332647,
+            "perm_p_vs_expr_matched": 0.2935323383084577
+          }
+        },
+        "spearman_vs_ols_abs_t": {
+          "scTenifoldKnk": 0.45525235588598006,
+          "wt_coexpression": 0.11186924633574087,
+          "wt_mean_expr": 0.46167708493371007
+        },
+        "top10_knk_predicted_genes": [
+          "CA2",
+          "AZU1",
+          "HMGB2",
+          "PRTN3",
+          "STMN1",
+          "TOP2A",
+          "CENPF",
+          "NUCB2",
+          "RP11-301G19.1",
+          "TUBB4B"
+        ],
+        "top10_knk_ols_fdrs": [
+          3.912886756316558e-44,
+          4.5246550885516547e-67,
+          8.08040024795357e-05,
+          2.9691779773512226e-26,
+          1.5460321397292988e-15,
+          0.0004297037137596587,
+          2.5799199073091857e-09,
+          5.832624738373271e-13,
+          3.63977852561717e-09,
+          1.0033513441141178e-34
+        ]
+      },
+      "CAV1": {
+        "n_ko_cells": 409,
+        "n_ols_fdr05_genes": 210,
+        "n_ols_fdr05_beta015_genes": 161,
+        "n_wilcox_fdr05_lfc025_genes": 138,
+        "ols_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.5533216083526801,
+            "delta_auprc_vs_prevalence": 0.4540167424142491,
+            "auroc": 0.8885777287761853,
+            "top100_tp": 50,
+            "top100_recall": 0.5,
+            "top100_odds_ratio": 16.980198019801982,
+            "expr_matched_null_auprc_mean": 0.28692584068286103,
+            "expr_matched_null_auprc_sd": 0.03321799783889465,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.3642935881879198,
+            "delta_auprc_vs_prevalence": 0.26498872224948883,
+            "auroc": 0.8048732083792723,
+            "top100_tp": 41,
+            "top100_recall": 0.41,
+            "top100_odds_ratio": 9.946402090247863,
+            "expr_matched_null_auprc_mean": 0.2829831246089005,
+            "expr_matched_null_auprc_sd": 0.03207331168127686,
+            "perm_p_vs_expr_matched": 0.009950248756218905
+          },
+          "wt_mean_expr": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.4978647206049382,
+            "delta_auprc_vs_prevalence": 0.39855985466650723,
+            "auroc": 0.9099007717750827,
+            "top100_tp": 48,
+            "top100_recall": 0.48,
+            "top100_odds_ratio": 15.053696145124716,
+            "expr_matched_null_auprc_mean": 0.429007428017368,
+            "expr_matched_null_auprc_sd": 0.02399711742240992,
+            "perm_p_vs_expr_matched": 0.014925373134328358
+          }
+        },
+        "ols_fdr05_beta015": {
+          "scTenifoldKnk": {
+            "n_pos": 161,
+            "pos_rate": 0.15988083416087387,
+            "auprc": 0.6270692547361723,
+            "delta_auprc_vs_prevalence": 0.4671884205752984,
+            "auroc": 0.8662981072786808,
+            "top100_tp": 67,
+            "top100_recall": 0.4161490683229814,
+            "top100_odds_ratio": 17.3454157782516,
+            "expr_matched_null_auprc_mean": 0.4238769726674975,
+            "expr_matched_null_auprc_sd": 0.029680625924934485,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          },
+          "wt_coexpression": {
+            "n_pos": 161,
+            "pos_rate": 0.15988083416087387,
+            "auprc": 0.5087571536095088,
+            "delta_auprc_vs_prevalence": 0.34887631944863495,
+            "auroc": 0.7958313143327019,
+            "top100_tp": 58,
+            "top100_recall": 0.36024844720496896,
+            "top100_odds_ratio": 10.69923273657289,
+            "expr_matched_null_auprc_mean": 0.41806036235129723,
+            "expr_matched_null_auprc_sd": 0.02568549028750924,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          }
+        },
+        "wilcox_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.3102081701082136,
+            "delta_auprc_vs_prevalence": 0.21090330416978265,
+            "auroc": 0.8029217199558987,
+            "top100_tp": 34,
+            "top100_recall": 0.34,
+            "top100_odds_ratio": 6.5649273559839445,
+            "expr_matched_null_auprc_mean": 0.2894999498132896,
+            "expr_matched_null_auprc_sd": 0.03279019613296228,
+            "perm_p_vs_expr_matched": 0.24875621890547264
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.3933457637830881,
+            "delta_auprc_vs_prevalence": 0.29404089784465715,
+            "auroc": 0.8163506063947078,
+            "top100_tp": 42,
+            "top100_recall": 0.42,
+            "top100_odds_ratio": 10.549711447147345,
+            "expr_matched_null_auprc_mean": 0.29476543669658045,
+            "expr_matched_null_auprc_sd": 0.03119071365578951,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          }
+        },
+        "spearman_vs_ols_abs_t": {
+          "scTenifoldKnk": 0.45922464447088224,
+          "wt_coexpression": 0.33004706478354423,
+          "wt_mean_expr": 0.5147727464390218
+        },
+        "top10_knk_predicted_genes": [
+          "CA2",
+          "AZU1",
+          "HMGB2",
+          "PRTN3",
+          "STMN1",
+          "TOP2A",
+          "CENPF",
+          "NUCB2",
+          "RP11-301G19.1",
+          "TUBB4B"
+        ],
+        "top10_knk_ols_fdrs": [
+          5.514360071068492e-49,
+          7.700394626498283e-76,
+          7.930488907484666e-05,
+          8.14690008508094e-36,
+          1.3630431473378145e-13,
+          8.132799268131513e-07,
+          3.111996629633927e-11,
+          7.643855869674549e-12,
+          3.7460406374979673e-10,
+          4.678709894324077e-35
+        ]
+      },
+      "CD274": {
+        "n_ko_cells": 235,
+        "n_ols_fdr05_genes": 68,
+        "n_ols_fdr05_beta015_genes": 57,
+        "n_wilcox_fdr05_lfc025_genes": 61,
+        "ols_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.246786555231087,
+            "delta_auprc_vs_prevalence": 0.14748168929265604,
+            "auroc": 0.7233517089305403,
+            "top100_tp": 27,
+            "top100_recall": 0.27,
+            "top100_odds_ratio": 4.247998519135545,
+            "expr_matched_null_auprc_mean": 0.24040583557270864,
+            "expr_matched_null_auprc_sd": 0.026549475107718327,
+            "perm_p_vs_expr_matched": 0.39303482587064675
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.21315520164536522,
+            "delta_auprc_vs_prevalence": 0.11385033570693424,
+            "auroc": 0.7325248070562295,
+            "top100_tp": 25,
+            "top100_recall": 0.25,
+            "top100_odds_ratio": 3.7241787640892943,
+            "expr_matched_null_auprc_mean": 0.1665793496160221,
+            "expr_matched_null_auprc_sd": 0.017410177870105008,
+            "perm_p_vs_expr_matched": 0.01990049751243781
+          },
+          "wt_mean_expr": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.4294880101882515,
+            "delta_auprc_vs_prevalence": 0.33018314424982054,
+            "auroc": 0.787728776185226,
+            "top100_tp": 46,
+            "top100_recall": 0.46,
+            "top100_odds_ratio": 13.361754061105968,
+            "expr_matched_null_auprc_mean": 0.35818667023805817,
+            "expr_matched_null_auprc_sd": 0.02288467867765504,
+            "perm_p_vs_expr_matched": 0.014925373134328358
+          }
+        },
+        "ols_fdr05_beta015": {
+          "scTenifoldKnk": {
+            "n_pos": 57,
+            "pos_rate": 0.05660377358490566,
+            "auprc": 0.20880692553795274,
+            "delta_auprc_vs_prevalence": 0.15220315195304707,
+            "auroc": 0.7970083102493075,
+            "top100_tp": 18,
+            "top100_recall": 0.3157894736842105,
+            "top100_odds_ratio": 4.9304948216340625,
+            "expr_matched_null_auprc_mean": 0.19525284308736332,
+            "expr_matched_null_auprc_sd": 0.035880519331352306,
+            "perm_p_vs_expr_matched": 0.3383084577114428
+          },
+          "wt_coexpression": {
+            "n_pos": 57,
+            "pos_rate": 0.05660377358490566,
+            "auprc": 0.15928196857103594,
+            "delta_auprc_vs_prevalence": 0.10267819498613028,
+            "auroc": 0.8305632502308403,
+            "top100_tp": 17,
+            "top100_recall": 0.2982456140350877,
+            "top100_odds_ratio": 4.489169808531086,
+            "expr_matched_null_auprc_mean": 0.12114724129025177,
+            "expr_matched_null_auprc_sd": 0.015090501523233272,
+            "perm_p_vs_expr_matched": 0.014925373134328358
+          }
+        },
+        "wilcox_top100": {
+          "scTenifoldKnk": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.35675185436143586,
+            "delta_auprc_vs_prevalence": 0.2574469884230049,
+            "auroc": 0.8270452039691291,
+            "top100_tp": 36,
+            "top100_recall": 0.36,
+            "top100_odds_ratio": 7.400456703323117,
+            "expr_matched_null_auprc_mean": 0.3512821772367254,
+            "expr_matched_null_auprc_sd": 0.04063372300511571,
+            "perm_p_vs_expr_matched": 0.4626865671641791
+          },
+          "wt_coexpression": {
+            "n_pos": 100,
+            "pos_rate": 0.09930486593843098,
+            "auprc": 0.2947688924821318,
+            "delta_auprc_vs_prevalence": 0.19546402654370082,
+            "auroc": 0.8237706725468578,
+            "top100_tp": 33,
+            "top100_recall": 0.33,
+            "top100_odds_ratio": 6.179807956104252,
+            "expr_matched_null_auprc_mean": 0.21223378989439787,
+            "expr_matched_null_auprc_sd": 0.01828628468554957,
+            "perm_p_vs_expr_matched": 0.004975124378109453
+          }
+        },
+        "spearman_vs_ols_abs_t": {
+          "scTenifoldKnk": 0.2358138031818199,
+          "wt_coexpression": 0.22433853793712646,
+          "wt_mean_expr": 0.24959031923722996
+        },
+        "top10_knk_predicted_genes": [
+          "CA2",
+          "AZU1",
+          "HMGB2",
+          "STMN1",
+          "PRTN3",
+          "TOP2A",
+          "CENPF",
+          "TUBB4B",
+          "RP11-301G19.1",
+          "NUCB2"
+        ],
+        "top10_knk_ols_fdrs": [
+          6.29827679947469e-06,
+          5.352937719871409e-16,
+          0.8211241399461868,
+          0.8054203002144399,
+          0.00022945466120167469,
+          0.8366091026767298,
+          0.9453059063075483,
+          0.02605184276822913,
+          0.9036880303257542,
+          0.9304336824429219
+        ]
+      }
+    },
+    "summary_across_8_targets_ols_top100": {
+      "median_auprc_knk": 0.3518277633755492,
+      "mean_auprc_knk": 0.3876083649169736,
+      "median_auprc_coexpr": 0.3252732336291507,
+      "mean_auprc_coexpr": 0.28827804457369766,
+      "median_auprc_wt_mean": 0.4680526873651544,
+      "mean_auprc_wt_mean": 0.46423689460879963,
+      "targets_knk_beats_coexpr": 5,
+      "targets_knk_beats_expr_matched_null": 6
+    }
+  }
+}

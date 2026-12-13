@@ -108,10 +108,14 @@ class ModuleScorePlan:
         self.denominators = np.asarray(denominators, dtype=np.float64)
 
     def score(self, expression):
-        expression = np.asarray(expression, dtype=np.float64)
+        if not sparse.issparse(expression):
+            expression = np.asarray(expression, dtype=np.float64)
         if expression.ndim != 2 or expression.shape[1] != self.n_genes:
             raise ValueError("expression must be cells × genes matching the plan")
-        means = (expression @ self.memberships) / self.denominators
+        sums = expression @ self.memberships
+        if sparse.issparse(sums):
+            sums = sums.toarray()
+        means = sums / self.denominators
         nsets = len(self.features)
         return means[:, :nsets] - means[:, nsets:]
 
@@ -138,20 +142,29 @@ def prepare_module_score(
     ``gene_means`` may reuse means computed on the same cells, genes and
     expression values. It does not change sampling or the control pools.
     """
-    expression = np.asarray(expression, dtype=np.float64)
-    if expression.ndim != 2:
+    if not hasattr(expression, "shape"):
+        expression = np.asarray(expression, dtype=np.float64)
+    if len(expression.shape) != 2:
         raise ValueError("expression must be cells × genes")
     sets = [np.atleast_1d(np.asarray(s, dtype=np.intp)) for s in features]
     if not sets:
         raise ValueError("need at least one feature set")
 
-    n_cells, n_genes = expression.shape
-    if gene_means is None:
-        gene_means = expression.mean(axis=0)
-    else:
+    n_genes = expression.shape[1]
+    if gene_means is not None:
         gene_means = np.asarray(gene_means, dtype=np.float64)
         if gene_means.shape != (n_genes,) or not np.isfinite(gene_means).all():
             raise ValueError("gene_means must be finite and match the gene axis")
+    if control_indices is not None:
+        controls = [np.asarray(control_indices[j], dtype=np.intp) for j in range(len(sets))]
+        return ModuleScorePlan(n_genes, sets, controls, np.zeros(n_genes, dtype=np.intp))
+
+    if gene_means is None:
+        if sparse.issparse(expression):
+            sums = expression.astype(np.float64, copy=False).sum(axis=0)
+            gene_means = np.asarray(sums).ravel() / expression.shape[0]
+        else:
+            gene_means = np.asarray(expression, dtype=np.float64).mean(axis=0)
     rng = np.random.default_rng(int(seed))
     jitter = rng.normal(loc=0.0, scale=1.0, size=n_genes) / 1e30
     order = np.argsort(gene_means, kind="mergesort")
@@ -160,15 +173,9 @@ def prepare_module_score(
     bins = np.empty(n_genes, dtype=np.intp)
     bins[order] = ordered_bins
 
-    pools = ({int(label): np.flatnonzero(bins == label) for label in np.unique(bins)}
-             if control_indices is None else None)
-    controls = []
-    for j, feat in enumerate(sets):
-        if control_indices is None:
-            ctrl_idx = sample_control_genes(feat, bins, ctrl=ctrl, rng=rng, bin_pools=pools)
-        else:
-            ctrl_idx = np.asarray(control_indices[j], dtype=np.intp)
-        controls.append(ctrl_idx)
+    pools = {int(label): np.flatnonzero(bins == label) for label in np.unique(bins)}
+    controls = [sample_control_genes(feat, bins, ctrl=ctrl, rng=rng, bin_pools=pools)
+                for feat in sets]
     return ModuleScorePlan(n_genes, sets, controls, bins)
 
 

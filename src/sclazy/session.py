@@ -13,20 +13,22 @@ and lazily computes and reuses three compatible intermediate families:
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextlib import ExitStack
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 import numpy as np
 from scipy import sparse
 
 from .graph_stats import SharedCellGraph, weights_from_distances
-from .jasmine import jasmine_from_ranks
+from .jasmine import _build_membership_csr, _jasmine_block, jasmine_from_ranks
 from .vam_full import vam_full
 
 
 def _ensure_subpackages_on_path() -> None:
     """Allow monorepo editable use even if subpackages were not individually installed."""
     import sys
-    from pathlib import Path
 
     root = Path(__file__).resolve().parents[2]
     for sub in (
@@ -50,17 +52,40 @@ def _ensure_subpackages_on_path() -> None:
 _ensure_subpackages_on_path()
 
 
-def _extract_matrix(data: Any, layer: str | None = None) -> tuple[np.ndarray | sparse.spmatrix, list[str] | None, list[str] | None]:
+def _is_backed(mat: Any) -> bool:
+    return (hasattr(mat, "shape") and hasattr(mat, "__getitem__")
+            and not isinstance(mat, np.ndarray) and not sparse.issparse(mat))
+
+
+def _slice_dense_chunk(mat, start, stop) -> np.ndarray:
+    from gsvafast.gsva import _row_block
+
+    part = _row_block(mat, start, stop)
+    if sparse.issparse(part):
+        part = part.toarray()
+    return np.asarray(part, dtype=np.float64)
+
+
+def _score_buffer(directory, name, shape, dtype, cleanup):
+    if directory is None:
+        return np.empty(shape, dtype=dtype)
+    # Unique paths keep repeated calls in one directory independent.
+    with NamedTemporaryFile(dir=directory, prefix=f"{name}-", suffix=".dat", delete=False) as file:
+        path = Path(file.name)
+    cleanup.callback(path.unlink)
+    array = np.memmap(path, mode="w+", shape=shape, dtype=dtype)
+    cleanup.callback(array._mmap.close)
+    return array
+
+
+def _extract_matrix(data: Any, layer: str | None = None) -> tuple[Any, list[str] | None, list[str] | None]:
     """Extract cells x genes matrix and optional cell/gene names from AnnData or array."""
     if hasattr(data, "X") and hasattr(data, "var_names") and hasattr(data, "obs_names"):
         mat = data.layers[layer] if layer is not None else data.X
         return mat, list(map(str, data.obs_names)), list(map(str, data.var_names))
-    if sparse.issparse(data):
+    if sparse.issparse(data) or _is_backed(data):
         return data, None, None
-    arr = np.asarray(data, dtype=np.float64)
-    if arr.ndim != 2:
-        raise ValueError("data must be a 2D cells x genes matrix or an AnnData object")
-    return arr, None, None
+    return np.asarray(data, dtype=np.float64), None, None
 
 
 class Session:
@@ -81,6 +106,10 @@ class Session:
         graph: SharedCellGraph | None = None,
     ) -> None:
         mat, cell_names, gene_names = _extract_matrix(data, layer=layer)
+        if len(mat.shape) != 2:
+            raise ValueError("data must be a 2D cells x genes matrix or an AnnData object")
+        if sparse.issparse(mat):
+            mat = mat.tocsr(copy=False)
         self._cells_x_genes = mat
         self._genes_x_cells: np.ndarray | None = None
         self.cell_names = cell_names
@@ -104,6 +133,7 @@ class Session:
             "moment_reuses": 0,
             "rank_computes": 0,
             "rank_reuses": 0,
+            "expression_vectors_sorted": 0,
             "graph_builds": 0,
             "graph_reuses": 0,
         }
@@ -114,6 +144,12 @@ class Session:
                 self._genes_x_cells = np.asarray(
                     self._cells_x_genes.T.toarray(), dtype=np.float64
                 )
+            elif _is_backed(self._cells_x_genes):
+                gxc = np.empty((self.n_genes, self.n_cells))
+                for start in range(0, self.n_cells, 1024):
+                    stop = min(start + 1024, self.n_cells)
+                    gxc[:, start:stop] = _slice_dense_chunk(self._cells_x_genes, start, stop).T
+                self._genes_x_cells = gxc
             else:
                 self._genes_x_cells = np.ascontiguousarray(
                     np.asarray(self._cells_x_genes, dtype=np.float64).T
@@ -168,11 +204,10 @@ class Session:
 
         # Lazy path: compute ONLY means and sample variances directly on cells x genes
         mat = self._cells_x_genes
-        n = self.n_cells
-        if sparse.issparse(mat):
-            means = np.asarray(mat.mean(axis=0)).ravel().astype(np.float64)
-            m2 = np.asarray(mat.power(2).sum(axis=0)).ravel().astype(np.float64)
-            variances = np.maximum((m2 - n * means * means) / (n - 1.0), 0.0)
+        if sparse.issparse(mat) or _is_backed(mat):
+            from gsvafast.gsva import _gene_moments
+
+            means, variances = _gene_moments(mat, 1024)
         else:
             arr = np.asarray(mat, dtype=np.float64)
             means = arr.mean(axis=0)
@@ -194,6 +229,7 @@ class Session:
 
         gxc = self._get_dense_gxc()
         shared = shared_expression_ranks(gxc, seed=seed)
+        self.stats["expression_vectors_sorted"] = self.stats.get("expression_vectors_sorted", 0) + self.n_cells
         self._ranks_cache[seed] = shared
         self.stats["rank_computes"] += 1
         return shared
@@ -233,9 +269,14 @@ class Session:
     # ------------------------------------------------------------------
     def gsva_zscore(self, gene_sets: Sequence[Sequence[int | str]]) -> np.ndarray:
         """GSVA z-score (cells x sets), reusing shared standardized expression."""
-        from gsvafast import zscore_from_scaled
+        from gsvafast import zscore_from_scaled, zscore_sparse
 
         sets = self._resolve_gene_sets(gene_sets)
+        mat = self._cells_x_genes
+        if self._scaled_gxc is None and (sparse.issparse(mat) or _is_backed(mat)):
+            means, variances, _ = self._get_moments(need_scaled=False)
+            return zscore_sparse(mat, sets, gene_means=means, gene_variances=variances,
+                                 block_size=1024)
         _, _, scaled = self._get_moments(need_scaled=True)
         return zscore_from_scaled(scaled, sets).T
 
@@ -254,15 +295,24 @@ class Session:
         nbin: int = 24,
         ctrl: int = 50,
         seed: int = 1,
+        control_indices: Sequence[Sequence[int]] | None = None,
     ) -> np.ndarray:
         """Seurat AddModuleScore (cells x sets), reusing shared gene means."""
-        from addmodulescorefast import add_module_score
+        from addmodulescorefast import prepare_module_score
+        from gsvafast.gsva import _row_block
 
         sets = self._resolve_gene_sets(gene_sets)
         means, _, _ = self._get_moments(need_scaled=False)
-        return add_module_score(
-            self._get_dense_gxc().T, sets, nbin=nbin, ctrl=ctrl, seed=seed, gene_means=means
-        )
+        mat = self._cells_x_genes
+        plan = prepare_module_score(mat, sets, nbin=nbin, ctrl=ctrl, seed=seed,
+                                    gene_means=means, control_indices=control_indices)
+        if sparse.issparse(mat) or _is_backed(mat):
+            scores = np.empty((self.n_cells, len(sets)))
+            for start in range(0, self.n_cells, 1024):
+                stop = min(start + 1024, self.n_cells)
+                scores[start:stop] = plan.score(_row_block(mat, start, stop))
+            return scores
+        return plan.score(mat)
 
     def vam(
         self,
@@ -337,7 +387,7 @@ class Session:
         seed: int | None = 21,
         block_size: int = 256,
     ) -> dict[str, np.ndarray]:
-        """JASMINE (cells x sets), reusing shared expression sort with O(1) rank shift."""
+        """JASMINE (cells x sets), reusing shared ranks on nonnegative blocks."""
         sets = self._resolve_gene_sets(gene_sets)
         shared = self._get_ranks(seed=seed)
         res = jasmine_from_ranks(
@@ -429,76 +479,124 @@ class Session:
         jasmine_method: str = "oddsratio",
         sample_chunk: int = 256,
         n_jobs: int = 1,
+        area_plan: Any = None,
+        area_method: str = "auto",
+        memmap_dir: str | Path | None = None,
+        out_dtype=np.float64,
     ) -> dict[str, np.ndarray]:
-        """Stream AUCell + ssGSEA + JASMINE in cell blocks, discarding each rank block immediately.
+        """Stream AUCell, ssGSEA, JASMINE and optional aREA over shared cell ranks.
 
-        Combines Operator C (blocking/streaming) and Operator D (intermediate reuse)
-        so peak memory stays O(n_genes * sample_chunk) instead of O(n_genes * n_cells).
+        Results are cells x sets (or regulons). With memmap_dir, each result
+        owns a separate file accessible via its filename attribute. All
+        reductions use float64 before casting to the requested floating dtype.
+        expression_vectors_sorted counts full gene vectors in the shared sort.
         """
         from aucellfast import AUCellPlan
-        from cellworkflow.ranking import shared_expression_ranks
+        from cellworkflow.ranking import _matrix_tail_shift_from_blocks, shared_expression_ranks
         from gsvafast import SSGSEAPlan
 
+        if not isinstance(sample_chunk, (int, np.integer)) or sample_chunk < 1:
+            raise ValueError("sample_chunk must be a positive integer")
+        if jasmine_method not in ("oddsratio", "likelihood"):
+            raise ValueError("jasmine_method must be 'oddsratio' or 'likelihood'")
+        dtype = np.dtype(out_dtype)
+        if dtype.kind != "f":
+            raise ValueError("out_dtype must be a floating-point dtype")
         sets = self._resolve_gene_sets(gene_sets)
-        n_sets = len(sets)
-        n_cells = self.n_cells
-        n_genes = self.n_genes
-
+        n_cells, n_genes = self.n_cells, self.n_genes
+        if not n_cells:
+            raise ValueError("expression must contain at least one cell")
         auc_plan = AUCellPlan(sets, n_genes, auc_threshold=auc_threshold)
         ssgsea_plan = SSGSEAPlan(sets, n_genes)
-
-        auc_out = np.empty((n_cells, n_sets), dtype=np.float64)
-        ssgsea_out = np.empty((n_sets, n_cells), dtype=np.float64)
-        jas_mr = np.zeros((n_sets, n_cells), dtype=np.float64)
-        jas_en = np.zeros((n_sets, n_cells), dtype=np.float64)
-
+        membership, set_sizes = _build_membership_csr(sets, n_genes)
+        membership_t = membership.T.tocsr()
         mat = self._cells_x_genes
-        is_sp = sparse.issparse(mat)
-        mat_csr = mat.tocsr(copy=False) if is_sp else np.asarray(mat, dtype=np.float64)
-
         chunks = [(s, min(s + sample_chunk, n_cells)) for s in range(0, n_cells, sample_chunk)]
-        workers = max(1, int(n_jobs))
+        method = area_method
+        shift = None
+        widths = dict.fromkeys(("aucell", "ssgsea", "jasmine"), len(sets))
+        if area_plan is not None:
+            if (len(area_plan.genes) != n_genes or
+                    (self.gene_names is not None and list(area_plan.genes) != self.gene_names)):
+                raise ValueError("area_plan.genes must match the session gene axis and order")
+            if method == "auto":
+                method = "loop" if len(area_plan.targets) > 1000 else "matrix"
+            if method not in ("loop", "matrix"):
+                raise ValueError("area_method must be auto, matrix or loop")
+            if method == "matrix" and area_plan.unsigned.nnz:
+                blocks = (_slice_dense_chunk(mat, start, stop).T for start, stop in chunks)
+                shift = _matrix_tail_shift_from_blocks(n_genes, blocks)
+            widths.update(viper_es=len(area_plan.names), viper_nes=len(area_plan.names))
 
-        def _process_chunk(bounds: tuple[int, int]) -> None:
-            start, stop = bounds
-            block_cxg = mat_csr[start:stop].toarray() if is_sp else mat_csr[start:stop]
-            block_gxc = np.ascontiguousarray(block_cxg.T, dtype=np.float64)
-            shared = shared_expression_ranks(block_gxc, seed=seed)
-            auc_out[start:stop] = auc_plan.score(shared.aucell.T, n_jobs=1)
-            ssgsea_out[:, start:stop] = ssgsea_plan.score(
-                shared.average, shared.descending_positions, alpha=alpha, normalize=False
-            )
-            jas_sub = jasmine_from_ranks(
-                block_gxc, shared.average, sets, method=jasmine_method, block_size=stop - start
-            )
-            jas_mr[:, start:stop] = jas_sub["mean_rank"]
-            jas_en[:, start:stop] = jas_sub["enrichment"]
+        directory = Path(memmap_dir) if memmap_dir is not None else None
+        if directory is not None:
+            directory.mkdir(parents=True, exist_ok=True)
+        with ExitStack() as rollback, ExitStack() as scratch:
+            result = {key: _score_buffer(directory, key, (n_cells, width), dtype, rollback)
+                      for key, width in widths.items()}
+            shape = (n_cells, len(sets))
+            mr = result["jasmine"]
+            ss = result["ssgsea"]
+            if dtype != np.float64:
+                mr = _score_buffer(directory, "mean-rank", shape, np.float64, scratch)
+                if normalize_ssgsea:
+                    ss = _score_buffer(directory, "ssgsea-raw", shape, np.float64, scratch)
+            en = _score_buffer(directory, "enrichment", shape, np.float64, scratch)
 
-        if workers <= 1 or len(chunks) <= 1:
-            for b in chunks:
-                _process_chunk(b)
-        else:
-            from concurrent.futures import ThreadPoolExecutor
+            def _process_chunk(bounds: tuple[int, int]) -> None:
+                start, stop = bounds
+                block = np.ascontiguousarray(_slice_dense_chunk(mat, start, stop).T)
+                shared = shared_expression_ranks(block, seed=seed)
+                result["aucell"][start:stop] = auc_plan.score(shared.aucell.T, n_jobs=1)
+                ss[start:stop] = ssgsea_plan.score(
+                    shared.average, shared.descending_positions, alpha=alpha, normalize=False
+                ).T
+                mean_rank, enrichment = _jasmine_block(
+                    block, shared.average, membership_t, set_sizes, jasmine_method
+                )
+                mr[start:stop] = mean_rank.T
+                en[start:stop] = enrichment.T
+                if area_plan is not None:
+                    area = area_plan.score_from_ranks(shared.average, block_size=stop - start,
+                                                      method=method, matrix_tail_shift=shift)
+                    result["viper_es"][start:stop] = area.es.T
+                    result["viper_nes"][start:stop] = area.nes.T
 
-            with ThreadPoolExecutor(max_workers=min(workers, len(chunks))) as pool:
-                list(pool.map(_process_chunk, chunks))
+            workers = min(int(n_jobs), len(chunks))
+            if workers <= 1:
+                for bounds in chunks:
+                    _process_chunk(bounds)
+            else:
+                from concurrent.futures import ThreadPoolExecutor
+
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    list(pool.map(_process_chunk, chunks))
+
+            if normalize_ssgsea:
+                span = float(np.ptp(ss))
+                if span <= 0 or not np.isfinite(span):
+                    span = 1.0
+                for start, stop in chunks:
+                    np.divide(ss[start:stop], span, out=result["ssgsea"][start:stop])
+
+            mr_min, en_min = mr.min(axis=0), en.min(axis=0)
+            mr_span, en_span = mr.max(axis=0) - mr_min, en.max(axis=0) - en_min
+            mr_span[mr_span == 0] = 1
+            en_span[en_span == 0] = 1
+            for start, stop in chunks:
+                norm_mr = (mr[start:stop] - mr_min) / mr_span
+                norm_en = (en[start:stop] - en_min) / en_span
+                result["jasmine"][start:stop] = 0.5 * (norm_mr + norm_en)
+
+            if directory is not None:
+                for array in result.values():
+                    array.flush()
+            rollback.pop_all()
 
         self.stats["rank_computes"] += 1
-        self.stats["rank_reuses"] += 2
-
-        if normalize_ssgsea:
-            span = float(np.ptp(ssgsea_out))
-            if span > 0 and np.isfinite(span):
-                ssgsea_out /= span
-
-        from .jasmine import _minmax_normalize_rows
-
-        jas_scores = 0.5 * (_minmax_normalize_rows(jas_mr) + _minmax_normalize_rows(jas_en))
-        return {
-            "aucell": auc_out,
-            "ssgsea": ssgsea_out.T,
-            "jasmine": jas_scores.T,
-        }
+        self.stats["rank_reuses"] += 2 + int(area_plan is not None)
+        self.stats["expression_vectors_sorted"] = self.stats.get("expression_vectors_sorted", 0) + n_cells
+        return result
 
     def run_moment_family(
         self,

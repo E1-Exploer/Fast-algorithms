@@ -69,6 +69,71 @@ def test_jasmine_exact_equivalence_and_shared_rank_reuse(method):
         assert np.max(np.abs(from_sparse[key] - ref[key])) < 1e-13
 
 
+@pytest.mark.parametrize("method", ["oddsratio", "likelihood"])
+def test_signed_jasmine_positive_only_ranks(method):
+    expr = _synthetic_expression(40, 19)
+    expr[:, :4] = -1
+    expr[::2, 5:11] -= 1.5
+    expr[1:7, 5:11] = 2  # ties among expressed genes
+    sets = [[1, 1, 3, 6], [0, 5, 9, 12], [2, 8]]
+    ref = jasmine_reference(expr, sets, method=method)
+    ranks = shared_expression_ranks(expr).average
+    for matrix in (expr, sparse.csc_matrix(expr)):
+        for result in (jasmine(matrix, sets, method=method, block_size=4),
+                       jasmine_from_ranks(matrix, ranks, sets, method=method, block_size=4)):
+            for key in ref:
+                np.testing.assert_allclose(result[key], ref[key], rtol=0, atol=1e-13)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_jasmine_rejects_nonfinite_even_in_signed_chunk(bad):
+    expr = np.array([[-1., bad], [2., 3.]])
+    with pytest.raises(ValueError, match="finite"):
+        jasmine(expr, [[0]])
+    with pytest.raises(ValueError, match="finite"):
+        jasmine_from_ranks(sparse.csr_matrix(expr), np.ones_like(expr), [[0]])
+
+
+def test_shared_jasmine_uses_shortcut_only_on_nonnegative_chunks(monkeypatch):
+    from importlib import import_module
+
+    module = import_module("sclazy.jasmine")
+    rankdata = module.rankdata
+    calls = []
+
+    def count_ranks(values, **kwargs):
+        calls.append(values.copy())
+        return rankdata(values, **kwargs)
+
+    x = np.array([[0., 2., -1.], [2., 2., 0.], [1., 0., 3.], [1., 0., 3.]])
+    ranks = shared_expression_ranks(x).average
+    before = jasmine_from_ranks(x[:, :2], ranks[:, :2], [[0, 2]])
+    monkeypatch.setattr(module, "rankdata", count_ranks)
+    fast = jasmine_from_ranks(x[:, :2], ranks[:, :2], [[0, 2]], block_size=1)
+    for key in before:
+        np.testing.assert_array_equal(fast[key], before[key])
+    assert not calls
+    jasmine_from_ranks(x, ranks, [[0, 2]], block_size=1)
+    assert len(calls) == 1
+    np.testing.assert_array_equal(calls[0], [3., 3.])
+
+
+@pytest.mark.parametrize("method", ["morans_i", "hotspot_autocorrelation"])
+def test_graph_int32_csr_matches_float64(method):
+    rng = np.random.default_rng(42)
+    x = rng.integers(-4, 9, (39, 10), dtype=np.int32)
+    x[:, 0] = 0
+    x[:, 1] = 70000
+    x[:, 2] *= 100000
+    indices = (np.arange(len(x))[:, None] + [1, 3, 7]) % len(x)
+    graph = SharedCellGraph.from_neighbors(indices, rng.uniform(.1, 2, indices.shape))
+    evaluate = getattr(graph, method)
+    expected = evaluate(x.astype(np.float64), block_size=3)
+    actual = evaluate(sparse.csr_matrix(x), block_size=3)
+    for key in expected:
+        np.testing.assert_allclose(actual[key], expected[key], atol=1e-13, rtol=0)
+
+
 def test_shared_cell_graph_vision_hotspot_morans_exact():
     rng = np.random.RandomState(123)
     n_cells, n_feats, k = 80, 35, 10

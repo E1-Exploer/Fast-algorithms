@@ -17,6 +17,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 RW_PATH = ROOT / "benchmarks" / "sclazy_real_world_results.json"
+RIGOR_PATH = ROOT / "benchmarks" / "sclazy_rigor_results.json"
 KO_PATH = ROOT / "benchmarks" / "sclazy_nk_cd226_results.json"
 NPZ_PATH = ROOT / "benchmarks" / "nk_case_study_plotdata.npz"
 OUT_DIR = Path(__file__).resolve().parent
@@ -34,6 +35,7 @@ plt.rcParams.update({
 
 def main() -> None:
     rw = json.loads(RW_PATH.read_text(encoding="utf-8"))
+    rig = json.loads(RIGOR_PATH.read_text(encoding="utf-8"))["pbmc10k_competitors"]
     ko = json.loads(KO_PATH.read_text(encoding="utf-8"))
     npz = np.load(NPZ_PATH, allow_pickle=True)
 
@@ -43,9 +45,10 @@ def main() -> None:
     fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(12.6, 8.6))
 
     # Panel A: Head-to-head on REAL PBMC-10k (11,537 cells x 5,154 genes, 50 real Hallmark sets)
+    # Using warmed steady-state decoupler 2.1.4 timings from sclazy_rigor_results.json
     tasks = [
-        ("AUCell\n(vs decoupler)", p10k["AUCell_vs_decoupler"]["decoupler"]["median_s"], p10k["AUCell_vs_decoupler"]["sclazy"]["median_s"], p10k["AUCell_vs_decoupler"]["speedup"]),
-        ("z-score\n(vs decoupler)", p10k["zscore_vs_decoupler"]["decoupler"]["median_s"], p10k["zscore_vs_decoupler"]["sclazy"]["median_s"], p10k["zscore_vs_decoupler"]["speedup"]),
+        ("AUCell\n(vs warmed\ndecoupler)", rig["decoupler_aucell"]["warmed"]["median_s"], rig["sclazy_aucell_1t"]["median_s"], rig["speedups"]["sclazy_aucell_vs_warmed_decoupler_aucell"]),
+        ("z-score\n(vs warmed\ndecoupler)", rig["decoupler_zscore"]["warmed"]["median_s"], rig["sclazy_zscore_dense_1t"]["median_s"], rig["speedups"]["sclazy_zscore_dense_vs_warmed_decoupler_zscore"]),
         ("AddModuleScore\n(vs Scanpy)", p10k["AddModuleScore_vs_Scanpy"]["scanpy"]["median_s"], p10k["AddModuleScore_vs_Scanpy"]["sclazy"]["median_s"], p10k["AddModuleScore_vs_Scanpy"]["speedup"]),
         ("FamB Streaming\n(3 methods)", p10k["FamilyB_streaming_real10k"]["independent"]["median_s"], p10k["FamilyB_streaming_real10k"]["streaming"]["median_s"], p10k["FamilyB_streaming_real10k"]["speedup"]),
     ]

@@ -1,0 +1,136 @@
+{
+  "pbmc68k_theoretical_memory": {
+    "shared_ranks_only_1f64_2u32_gib": 4.920514926314354,
+    "shared_ranks_plus_dense_expr_f64_gib": 7.380772389471531
+  },
+  "pbmc68k_4method_ablation": {
+    "separate_1t": {
+      "mode": "pbmc68k_separate_1t",
+      "n_cells": 68551,
+      "n_genes": 4817,
+      "nnz": 15221204,
+      "n_hallmark_sets": 50,
+      "n_collectri_tfs": 173,
+      "n_collectri_edges": 14563,
+      "area_method_used": "loop",
+      "expression_vectors_sorted": 274204,
+      "wall_s": 90.88871800000197,
+      "baseline_rss_mib": 758.8984375,
+      "peak_rss_mib": 1152.265625,
+      "delta_rss_mib": 393.3671875
+    },
+    "shared_1t": {
+      "mode": "pbmc68k_shared_1t",
+      "n_cells": 68551,
+      "n_genes": 4817,
+      "n_hallmark_sets": 50,
+      "n_collectri_tfs": 173,
+      "n_collectri_edges": 14563,
+      "expression_vectors_sorted": 68551,
+      "wall_s": 33.92081080000207,
+      "baseline_rss_mib": 759.84765625,
+      "peak_rss_mib": 1093.80859375,
+      "delta_rss_mib": 333.9609375
+    },
+    "shared_4t": {
+      "mode": "pbmc68k_shared_4t",
+      "n_cells": 68551,
+      "n_genes": 4817,
+      "n_hallmark_sets": 50,
+      "n_collectri_tfs": 173,
+      "n_collectri_edges": 14563,
+      "expression_vectors_sorted": 68551,
+      "wall_s": 21.350228099996457,
+      "baseline_rss_mib": 758.61328125,
+      "peak_rss_mib": 1231.1796875,
+      "delta_rss_mib": 472.56640625
+    },
+    "speedup_shared1t_vs_separate1t": 2.679438252106769,
+    "speedup_shared4t_vs_separate1t": 4.257037328796363,
+    "exactness_shared1t_vs_separate1t_max_abs_err": {
+      "aucell": 0.0,
+      "ssgsea": 0.0,
+      "jasmine": 0.0,
+      "viper_es": 0.0,
+      "viper_nes": 0.0
+    }
+  },
+  "pbmc68k_sparse_moments": {
+    "mode": "pbmc68k_sparse_moments",
+    "n_cells": 68551,
+    "n_genes": 4817,
+    "n_sets": 50,
+    "gsva_zscore": {
+      "wall_s": 0.838267300001462,
+      "baseline_rss_mib": 758.25390625,
+      "peak_rss_mib": 785.81640625,
+      "delta_rss_mib": 27.5625,
+      "subset1500_max_abs_err_vs_dense": 3.7481129311345285e-13,
+      "shape": [
+        68551,
+        50
+      ]
+    },
+    "add_module_score": {
+      "wall_s": 0.9595948000060162,
+      "baseline_rss_mib": 784.60546875,
+      "peak_rss_mib": 813.9296875,
+      "delta_rss_mib": 29.32421875,
+      "subset1500_max_abs_err_vs_dense": 0.0,
+      "shape": [
+        68551,
+        50
+      ]
+    }
+  },
+  "human108k_backed_rank_family": {
+    "mode": "human108k_backed_rank",
+    "n_cells": 108717,
+    "n_genes": 21648,
+    "nnz": 28870411,
+    "n_hallmark_sets": 50,
+    "n_collectri_tfs": 266,
+    "n_collectri_edges": 28716,
+    "cold_open_s": 0.8641567999948165,
+    "wall_s": 285.0548697999984,
+    "baseline_rss_mib": 928.5703125,
+    "peak_rss_mib": 1752.91015625,
+    "delta_rss_mib": 824.33984375,
+    "memmap_disk_mib": 565.6814117431641,
+    "expression_vectors_sorted": 108717,
+    "subset512_backed_vs_inmemory_max_abs_err": {
+      "aucell": 0.0,
+      "ssgsea": 0.0,
+      "jasmine": 0.0,
+      "viper_es": 0.0,
+      "viper_nes": 0.0
+    }
+  },
+  "human108k_backed_moments": {
+    "mode": "human108k_backed_moments",
+    "n_cells": 108717,
+    "n_genes": 21648,
+    "nnz": 28870411,
+    "n_sets": 50,
+    "gsva_zscore": {
+      "wall_s": 3.8961423999935505,
+      "baseline_rss_mib": 798.51953125,
+      "peak_rss_mib": 864.65234375,
+      "delta_rss_mib": 66.1328125,
+      "shape": [
+        108717,
+        50
+      ]
+    },
+    "add_module_score": {
+      "wall_s": 2.3814544000051683,
+      "baseline_rss_mib": 851.05078125,
+      "peak_rss_mib": 904.11328125,
+      "delta_rss_mib": 53.0625,
+      "shape": [
+        108717,
+        50
+      ]
+    }
+  }
+}

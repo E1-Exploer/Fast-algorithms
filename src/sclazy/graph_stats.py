@@ -194,7 +194,9 @@ class SharedCellGraph:
 
         for start in range(0, p, block_size):
             end = min(start + block_size, p)
-            x = feat_csc[:, start:end].toarray() if is_sp else np.array(feat_csc[:, start:end], dtype=np.float64, copy=True)
+            part = feat_csc[:, start:end]
+            x = (part.toarray().astype(np.float64, copy=False) if is_sp
+                 else np.array(part, dtype=np.float64, copy=True))
             if not np.isfinite(x).all():
                 raise ValueError("features must be finite")
             mu = means_all[start:end] if means_all is not None else x.mean(axis=0)
@@ -290,7 +292,9 @@ class SharedCellGraph:
 
         for start in range(0, p, block_size):
             end = min(start + block_size, p)
-            x = feat_csc[:, start:end].toarray() if is_sp else np.array(feat_csc[:, start:end], dtype=np.float64, copy=True)
+            part = feat_csc[:, start:end]
+            x = (part.toarray().astype(np.float64, copy=False) if is_sp
+                 else np.array(part, dtype=np.float64, copy=True))
             if not np.isfinite(x).all():
                 raise ValueError("features must be finite")
             constant = np.ptp(x, axis=0) == 0

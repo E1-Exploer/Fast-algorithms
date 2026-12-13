@@ -21,6 +21,8 @@ def add_formatted_runs(p, text: str) -> None:
     # Clean simple LaTeX math notation to clean Unicode for Word readability
     text = text.replace(r"$\le 10^{-13}$", "≤ 10⁻¹³")
     text = text.replace(r"$\le 10^{-12}$", "≤ 10⁻¹²")
+    text = text.replace(r"$\le 1.96 \times 10^{-13}$", "≤ 1.96 × 10⁻¹³")
+    text = text.replace(r"$1.96 \times 10^{-13}$", "1.96 × 10⁻¹³")
     text = text.replace(r"$\le 1.53 \times 10^{-13}$", "≤ 1.53 × 10⁻¹³")
     text = text.replace(r"$\le 2.66 \times 10^{-14}$", "≤ 2.66 × 10⁻¹⁴")
     text = text.replace(r"$1.53 \times 10^{-13}$", "1.53 × 10⁻¹³")

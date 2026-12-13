@@ -127,18 +127,21 @@ def test_only_one_expression_sort_per_block(monkeypatch):
 
 def test_numpy_tie_grouping_needs_no_hidden_sparse_index_sort(monkeypatch):
     from cellworkflow.ranking import _derive_from_order_numpy
-    import scipy.sparse._compressed as compressed
+    from scipy.sparse import csr_matrix
 
     expression, _, _ = _problem()
     order = np.argsort(-expression, axis=0, kind="stable")
     permutation = np.random.RandomState(21).permutation(expression.shape[0])
 
-    def forbidden(*args, **kwargs):
-        raise AssertionError("priority columns are already ordered within each tie group")
+    sort_indices = csr_matrix.sort_indices
+
+    def check_sorted(matrix):
+        assert matrix.has_sorted_indices, "tie groups must already be ordered by priority"
+        return sort_indices(matrix)
 
     # SciPy's constructor checks canonical order before considering an
     # actual CSR index sort. Already increasing priorities skip that sort.
-    monkeypatch.setattr(compressed, "csr_sort_indices", forbidden)
+    monkeypatch.setattr(csr_matrix, "sort_indices", check_sorted)
     average, positions, auc = _derive_from_order_numpy(expression, order, permutation)
     np.testing.assert_array_equal(average, rankdata(expression, axis=0))
     np.testing.assert_array_equal(auc.T, rank_expression(expression.T, seed=21, n_jobs=1))

@@ -135,9 +135,14 @@ def _validate_bundle(expression, area_plan, sample_chunk):
 def _matrix_tail_shift(expression, sample_chunk):
     """R matrix aREA needs one global extreme-tie shift across all cells."""
     ngenes, ncells = expression.shape
+    blocks = (_expression_block(expression, start, start + sample_chunk)
+              for start in range(0, ncells, sample_chunk))
+    return _matrix_tail_shift_from_blocks(ngenes, blocks)
+
+
+def _matrix_tail_shift_from_blocks(ngenes, blocks):
     extreme_ties = ngenes
-    for start in range(0, ncells, sample_chunk):
-        part = _expression_block(expression, start, start + sample_chunk)
+    for part in blocks:
         if not np.isfinite(part).all():
             raise ValueError("expression must be finite")
         low = (part == part.min(axis=0)).sum(axis=0).min()

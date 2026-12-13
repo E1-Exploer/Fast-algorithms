@@ -12,6 +12,7 @@ from .gsva import (
     ssgsea_from_ranks,
     zscore,
     zscore_from_scaled,
+    zscore_sparse,
 )
 
 __all__ = [
@@ -26,5 +27,6 @@ __all__ = [
     "ssgsea_from_ranks",
     "zscore",
     "zscore_from_scaled",
+    "zscore_sparse",
 ]
 __version__ = "0.2.2"

@@ -70,7 +70,7 @@ def jasmine_from_ranks(
 
     Parameters
     ----------
-    expression : genes x cells nonnegative dense or sparse matrix.
+    expression : genes x cells finite dense or sparse matrix.
     average_ranks : genes x cells ascending average ranks over all genes
         (1 = lowest, n_genes = highest; identical to CellWorkflow SharedRanks.average).
     gene_sets : sequence of 0-based integer gene index sequences.
@@ -81,69 +81,81 @@ def jasmine_from_ranks(
     -------
     dict with keys 'scores', 'mean_rank', 'enrichment' (all sets x cells).
     """
+    if average_ranks.shape != expression.shape:
+        raise ValueError("average_ranks shape must match expression (genes x cells)")
+    return _jasmine(expression, average_ranks, gene_sets, method, block_size)
+
+
+def _jasmine_block(part, r_block, membership_t, set_sizes, method):
+    """Return unnormalized components for one genes x cells block."""
+    if not np.isfinite(part).all():
+        raise ValueError("JASMINE requires finite expression")
+
+    n_genes = part.shape[0]
+    pos_mask = part > 0.0
+    n_exp = pos_mask.sum(axis=0).astype(np.float64)
+    if np.any(part < 0):
+        r_exp = np.zeros(part.shape, dtype=np.float64)
+        for cell, mask in enumerate(pos_mask.T):
+            r_exp[mask, cell] = rankdata(part[mask, cell], method="average")
+    else:
+        if r_block is None:
+            r_block = rankdata(part, axis=0, method="average")
+        n_zeros = float(n_genes) - n_exp
+        r_exp = np.where(pos_mask, r_block - n_zeros[None, :], 0.0)
+
+    # Batched sparse-dense matrix multiplies across all gene sets at once
+    a = membership_t @ pos_mask.astype(np.float64)  # sets x block (expressed in set)
+    rank_sum = membership_t @ r_exp  # sets x block
+
+    # MeanRank = (rank_sum / a) / n_exp
+    denom_mr = a * n_exp[None, :]
+    mr_block = np.zeros_like(a)
+    valid_mr = denom_mr > 0.0
+    mr_block[valid_mr] = rank_sum[valid_mr] / denom_mr[valid_mr]
+
+    # Contingency counts per (set, cell):
+    # a = expressed in set, b = unexpressed in set
+    # c = expressed outside set, d = unexpressed outside set
+    b = set_sizes[:, None] - a
+    c = n_exp[None, :] - a
+    d = (float(n_genes) - set_sizes[:, None]) - c
+
+    en_block = np.zeros_like(a)
+    if method == "oddsratio":
+        # Match JASMINE OR_Calc: a*d / (b*c), with 0 when a==0 or denominator==0
+        num = a * d
+        den = b * c
+        ok = (a > 0.0) & (den > 0.0)
+        en_block[ok] = num[ok] / den[ok]
+    else:
+        # Match JASMINE LH_Calc: (a / (a + b)) / (c / (c + d)) = a*(c+d) / (c*(a+b))
+        num = a * (c + d)
+        den = c * (a + b)
+        ok = (a > 0.0) & (den > 0.0)
+        en_block[ok] = num[ok] / den[ok]
+    return mr_block, en_block
+
+
+def _jasmine(expression, average_ranks, gene_sets, method, block_size):
     if method not in ("oddsratio", "likelihood"):
         raise ValueError("method must be 'oddsratio' or 'likelihood'")
     n_genes, n_cells = expression.shape
-    if average_ranks.shape != (n_genes, n_cells):
-        raise ValueError("average_ranks shape must match expression (genes x cells)")
-
     membership, set_sizes = _build_membership_csr(gene_sets, n_genes)
-    n_sets = len(set_sizes)
-    membership_t = membership.T.tocsr()  # sets x genes
-
-    mean_rank = np.zeros((n_sets, n_cells), dtype=np.float64)
-    enrich = np.zeros((n_sets, n_cells), dtype=np.float64)
-
+    membership_t = membership.T.tocsr()
+    mean_rank = np.empty((len(set_sizes), n_cells), dtype=np.float64)
+    enrich = np.empty_like(mean_rank)
     is_sp = sparse.issparse(expression)
     expr_csc = expression.tocsc(copy=False) if is_sp else np.asarray(expression, dtype=np.float64)
-
+    if block_size < 1:
+        raise ValueError("block_size must be positive")
     for start in range(0, n_cells, block_size):
         stop = min(start + block_size, n_cells)
-        part = expr_csc[:, start:stop].toarray() if is_sp else expr_csc[:, start:stop]
-        if np.any(part < 0) or not np.isfinite(part).all():
-            raise ValueError("JASMINE requires finite nonnegative expression")
-
-        pos_mask = part > 0.0  # genes x block
-        n_exp = pos_mask.sum(axis=0).astype(np.float64)  # (block,)
-        n_zeros = float(n_genes) - n_exp
-
-        # Exact expressed-only ascending average rank from full-background rank:
-        # r_exp(g, c) = (r_full(g, c) - n_zeros[c]) * 1[x_{g,c} > 0]
-        r_block = average_ranks[:, start:stop]
-        r_exp = np.where(pos_mask, r_block - n_zeros[None, :], 0.0)
-
-        # Batched sparse-dense matrix multiplies across all gene sets at once
-        a = membership_t @ pos_mask.astype(np.float64)  # sets x block (expressed in set)
-        rank_sum = membership_t @ r_exp  # sets x block
-
-        # MeanRank = (rank_sum / a) / n_exp
-        denom_mr = a * n_exp[None, :]
-        mr_block = np.zeros_like(a)
-        valid_mr = denom_mr > 0.0
-        mr_block[valid_mr] = rank_sum[valid_mr] / denom_mr[valid_mr]
-        mean_rank[:, start:stop] = mr_block
-
-        # Contingency counts per (set, cell):
-        # a = expressed in set, b = unexpressed in set
-        # c = expressed outside set, d = unexpressed outside set
-        b = set_sizes[:, None] - a
-        c = n_exp[None, :] - a
-        d = (float(n_genes) - set_sizes[:, None]) - c
-
-        en_block = np.zeros_like(a)
-        if method == "oddsratio":
-            # Match JASMINE OR_Calc: a*d / (b*c), with 0 when a==0 or denominator==0
-            num = a * d
-            den = b * c
-            ok = (a > 0.0) & (den > 0.0)
-            en_block[ok] = num[ok] / den[ok]
-        else:
-            # Match JASMINE LH_Calc: (a / (a + b)) / (c / (c + d)) = a*(c+d) / (c*(a+b))
-            num = a * (c + d)
-            den = c * (a + b)
-            ok = (a > 0.0) & (den > 0.0)
-            en_block[ok] = num[ok] / den[ok]
-        enrich[:, start:stop] = en_block
+        part = expr_csc[:, start:stop]
+        ranks = None if average_ranks is None else average_ranks[:, start:stop]
+        mean_rank[:, start:stop], enrich[:, start:stop] = _jasmine_block(
+            part.toarray() if is_sp else part, ranks, membership_t, set_sizes, method
+        )
 
     norm_mr = _minmax_normalize_rows(mean_rank)
     norm_en = _minmax_normalize_rows(enrich)
@@ -163,35 +175,7 @@ def jasmine(
     block_size: int = 256,
 ) -> dict[str, np.ndarray]:
     """Standalone JASMINE scoring (genes x cells) with blocked ranking."""
-    n_genes, n_cells = expression.shape
-    is_sp = sparse.issparse(expression)
-    expr_csc = expression.tocsc(copy=False) if is_sp else np.asarray(expression, dtype=np.float64)
-
-    membership, set_sizes = _build_membership_csr(gene_sets, n_genes)
-    n_sets = len(set_sizes)
-    membership_t = membership.T.tocsr()
-
-    mean_rank = np.zeros((n_sets, n_cells), dtype=np.float64)
-    enrich = np.zeros((n_sets, n_cells), dtype=np.float64)
-
-    for start in range(0, n_cells, block_size):
-        stop = min(start + block_size, n_cells)
-        part = expr_csc[:, start:stop].toarray() if is_sp else expr_csc[:, start:stop]
-        ranks = rankdata(part, axis=0, method="average")
-        sub = jasmine_from_ranks(
-            part, ranks, gene_sets, method=method, block_size=stop - start
-        )
-        mean_rank[:, start:stop] = sub["mean_rank"]
-        enrich[:, start:stop] = sub["enrichment"]
-
-    norm_mr = _minmax_normalize_rows(mean_rank)
-    norm_en = _minmax_normalize_rows(enrich)
-    scores = 0.5 * (norm_mr + norm_en)
-    return {
-        "scores": scores,
-        "mean_rank": mean_rank,
-        "enrichment": enrich,
-    }
+    return _jasmine(expression, None, gene_sets, method, block_size)
 
 
 def jasmine_reference(

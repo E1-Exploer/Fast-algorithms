@@ -9,6 +9,7 @@ from contextlib import nullcontext
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+from scipy import sparse
 
 try:
     from threadpoolctl import threadpool_limits
@@ -178,6 +179,109 @@ def zscore_from_scaled(Z: ArrayLike, gene_sets: GeneSets) -> NDArray[np.float64]
     scores = np.empty((len(sets), Z.shape[1]), dtype=np.float64)
     for i, indices in enumerate(sets):
         scores[i] = Z[indices].sum(axis=0) / np.sqrt(float(indices.size))
+    return scores
+
+
+def _row_block(mat, start, stop):
+    """Read cells from an array or backed dataset, preserving sparse storage."""
+    if not sparse.issparse(mat) and getattr(mat, "format", None) == "csc":
+        # AnnData reads full compressed columns before filtering their rows.
+        # Tile that axis too, bounding the temporary read to a cell block.
+        n_cells, n_genes = mat.shape
+        width = max(1, (stop - start) * n_genes // n_cells)
+        return sparse.hstack(
+            [mat[start:stop, j:j + width] for j in range(0, n_genes, width)],
+            format="csr",
+        )
+    block = mat[start:stop]
+    return block if sparse.issparse(block) else np.asarray(block, dtype=np.float64)
+
+
+def _float_blocks(mat, block_size):
+    n_cells = mat.shape[0]
+    for start in range(0, n_cells, block_size):
+        block = _row_block(mat, start, min(start + block_size, n_cells))
+        if sparse.issparse(block):
+            block = block.tocsr().astype(np.float64, copy=False)
+            if not block.has_canonical_format:
+                block = block.copy()
+                block.sum_duplicates()
+        yield start, block
+
+
+def _gene_moments(mat, block_size):
+    """Two-pass float64 means and centered sums of squares over cell blocks."""
+    n_cells, n_genes = mat.shape
+    means = np.zeros(n_genes)
+    ss = np.zeros(n_genes)
+    for _, block in _float_blocks(mat, block_size):
+        # Carry the reduction across chunk boundaries in cell order. This
+        # matters both for nearly constant genes and ties in control bins.
+        if sparse.issparse(block):
+            np.add.at(means, block.indices, block.data)
+        else:
+            means = np.vstack((means, block)).sum(axis=0)
+    means /= n_cells
+    if n_cells == 1:
+        return means, np.full(n_genes, np.nan)
+    for _, block in _float_blocks(mat, block_size):
+        if sparse.issparse(block):
+            cols = block.indices
+            implicit = block.shape[0] - np.bincount(cols, minlength=n_genes)
+            ss += implicit * np.square(means)
+            ss += np.bincount(cols, np.square(block.data - means[cols]), minlength=n_genes)
+        else:
+            ss += np.square(block - means).sum(axis=0)
+    return means, ss / (n_cells - 1)
+
+
+def zscore_sparse(expr_cxg, gene_sets: GeneSets, *, gene_means=None,
+                  gene_variances=None, block_size=4096) -> NDArray[np.float64]:
+    """Score sparse or backed cells x genes in blocks. Return cells x sets."""
+    if len(expr_cxg.shape) != 2 or expr_cxg.shape[0] < 2:
+        raise ValueError("need at least 2 samples to scale a cells x genes matrix")
+    if not isinstance(block_size, (int, np.integer)) or block_size < 1:
+        raise ValueError("block_size must be a positive integer")
+    n_cells, n_genes = expr_cxg.shape
+    sets = _validate_sets(gene_sets, n_genes)
+    if sparse.issparse(expr_cxg):
+        expr_cxg = expr_cxg.tocsr(copy=False)
+    if gene_means is None or gene_variances is None:
+        means, variances = _gene_moments(expr_cxg, block_size)
+        if gene_means is None:
+            gene_means = means
+        if gene_variances is None:
+            gene_variances = variances
+    mu = np.asarray(gene_means, dtype=np.float64)
+    sd = np.sqrt(np.asarray(gene_variances, dtype=np.float64))
+    if mu.shape != (n_genes,) or sd.shape != (n_genes,):
+        raise ValueError("gene moments must match the gene axis")
+    sd[sd == 0] = 1.0
+    sizes = np.array([len(indices) for indices in sets])
+    rows = np.concatenate(sets)
+    cols = np.repeat(np.arange(len(sets)), sizes)
+    weights = sparse.csr_matrix(
+        (1.0 / sd[rows] / np.sqrt(sizes[cols]), (rows, cols)),
+        shape=(n_genes, len(sets)),
+    )
+    offset = mu @ weights
+    scores = np.empty((n_cells, len(sets)))
+    for start, block in _float_blocks(expr_cxg, block_size):
+        stop = start + block.shape[0]
+        if sparse.issparse(block):
+            # Fully stored columns can be centered before the product without
+            # filling any implicit zeros. This avoids cancellation for genes
+            # with a large baseline relative to their sample deviation.
+            full = np.bincount(block.indices, minlength=n_genes) == stop - start
+            correction = offset
+            if np.any(full):
+                center = np.where(full, mu, 0.0)
+                block = block.copy()
+                block.data -= center[block.indices]
+                correction = (mu - center) @ weights
+            scores[start:stop] = (block @ weights).toarray() - correction
+        else:
+            scores[start:stop] = (block - mu) @ weights
     return scores
 
 
