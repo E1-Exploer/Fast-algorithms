@@ -1,0 +1,201 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue!60!black,
+  citecolor=black
+}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Supplementary Data for: scLazy: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses}\\[8pt]
+{\normalsize Yuen Zeng\textsuperscript{1,2,\#}, Ruiyan Liu\textsuperscript{1,\#}, Huijie Zhang\textsuperscript{3,\#}, Ling Liu\textsuperscript{4,\#}, Hongjie Xie\textsuperscript{5}, Zhangchi Feng\textsuperscript{6,7}, Yangyifei Luo\textsuperscript{6}, Yongli Hou\textsuperscript{1,$\ast$} and Lihua Chen\textsuperscript{1,2,$\ast$}}\\[6pt]
+{\footnotesize
+\textsuperscript{1}Department of Immunology, School of Basic Medical Sciences, Air Force Medical University, Xi'an, China\\
+\textsuperscript{2}State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers, The Fourth Military Medical University, Xi'an, China\\
+\textsuperscript{3}Department of Cell Biology, Air Force Medical University, Xi'an, China\\
+\textsuperscript{4}Department of Plastic Surgery, Xijing Hospital, Fourth Military Medical University, 127 Changle West Road, Xi'an, 710032, China\\
+\textsuperscript{5}WSE Laboratory, Beihang University, Beijing, China;\quad
+\textsuperscript{6}SpeedAI;\quad
+\textsuperscript{7}Beihang University, Beijing, China\\
+\textsuperscript{\#}These authors contributed equally.\quad
+\textsuperscript{$\ast$}Corresponding authors: hylyt222qb@fmmu.edu.cn; chenlh@fmmu.edu.cn
+}
+\end{center}
+
+\hrule
+\vspace{8pt}
+
+\section*{Supplementary Methods}
+
+\subsection*{Benchmarking protocols and software environment}
+\begin{itemize}
+\item \textbf{Protocol 1 (strict single-threaded parity):} All BLAS, OpenMP, Numba, and PyTorch thread pools are pinned to 1 (\texttt{OMP\_NUM\_THREADS=1}, \texttt{OPENBLAS\_NUM\_THREADS=1}, \texttt{MKL\_NUM\_THREADS=1}, \texttt{NUMBA\_NUM\_THREADS=1}, \texttt{torch.set\_num\_threads(1)}). Every Python kernel---including decoupler and scLazy---is warmed up before timing to exclude cold JIT compilation, and runtimes report the median of 3 timed repeats (1 repeat for slow reference baselines exceeding 10 s). Python working-array allocations are tracked via \texttt{tracemalloc}, while large-scale 68k/108k ablation and out-of-core runs record pure wall-clock time and independent child-process OS peak RSS / $\Delta$RSS via \texttt{psutil} without \texttt{tracemalloc} instrumentation overhead. Primary benchmarks ran on a 14-core / 20-thread Intel x86\_64 host with 31.8 GB RAM (Windows x86\_64) using Python 3.10.11 (NumPy 2.1.3, SciPy 1.15.3, Numba 0.65.1, AnnData 0.11.4, Scanpy 1.11.5, decoupler 2.1.4, pyucell 0.8.0, viper-in-python 2.1.2) and R 4.6.0 (GSVA 2.4.4, AUCell 1.32.0, UCell 2.16.0, Seurat 5.5.1, scTenifoldKnk 1.1, scTenifoldNet 1.4).
+\item \textbf{Protocol 2 (multi-core deployment and cross-platform portability):} Same-machine matched-core scaling tests (\texttt{nCores=8} vs.\ \texttt{n\_jobs=8} for scTenifoldKnk; 1--8 threads for streaming) and 14-machine out-of-the-box portability checks (\texttt{benchmarks/cross\_machine\_kit/}). On Apple Silicon (arm64 macOS), inner BLAS threads are capped (\texttt{VECLIB\_MAXIMUM\_THREADS=1}, \texttt{OPENBLAS\_NUM\_THREADS=1}) when outer Python workers span all logical cores to prevent BLAS oversubscription.
+\item \textbf{Deployment guidelines:} On 8--16 GB laptops with $>20{,}000$ genes, \texttt{sample\_chunk=128--256} and \texttt{n\_jobs=1--2} prevent concurrent chunk buffers from inflating OS working sets; on 32+ GB workstations, \texttt{sample\_chunk=256--512} and \texttt{n\_jobs=2--4} reach the memory-bandwidth optimum.
+\end{itemize}
+
+\section*{Supplementary Tables}
+
+\begin{table}[h!]
+\caption*{{\bfseries Supplementary Table S1.} Core 14 algorithms in scLazy, their shared intermediates, and exact-equivalent optimization classes.}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}p{2.0cm}p{2.5cm}p{4.3cm}X@{}}
+\toprule
+Family & Algorithm & Shared intermediate(s) reused & Key exact-equivalent optimizations \\
+\midrule
+\textbf{A. Moments} & AddModuleScore & Gene means & Vectorized bin assignment, sparse CSR matmul, batched control subtraction \\
+& GSVA z-score & Gene means, variances, z-scaled matrix & Single standardization + sparse membership matmul (dense \& sparse CSR/backed) \\
+& GSVA PLAGE & Gene means, variances, z-scaled matrix & Single standardization + compact per-set SVD \\
+& VAM (complete) & Gene means, sample variances & Blocked squared-expression sparse matmul + cached per-gene squares for Gamma null \\
+\midrule
+\textbf{B. Rankings} & AUCell & Shared expression sort (0-based random ties) & Linear cursor tie resolution + Numba/NumPy actual-length member reduction \\
+& GSVA ssGSEA & Shared expression sort (average ranks + positions) & Single sort + blocked weighted empirical CDF + two-pass \texttt{float64} global \texttt{ptp} \\
+& singscore & Cached min-tie ranks & Width-grouped batched scoring across signatures \\
+& VIPER / aREA & Shared expression sort (average ranks) & Sparse regulon matmul + blocked streaming inside \texttt{run\_rank\_family} \\
+& JASMINE & Shared expression sort ($O(1)$ zero-shift) & $r_{\mathrm{exp}} = r_{\mathrm{full}} - Z_c$ (automatic positive-only fallback on negative chunks) + sparse contingency matmul \\
+\midrule
+\textbf{C. Graph \& GRN} & VISION Geary's C & \texttt{SharedCellGraph} ($W$, degrees, $S_0$) & Blocked quadratic form without $O(\mathrm{edges} \times \mathrm{sets})$ intermediates \\
+& Hotspot & \texttt{SharedCellGraph} ($W, S_0, S_1$) + gene moments & Precomputed analytical variance $S_1$ + batched $W Z_{\mathrm{block}}$ \\
+& Moran's $I$ & \texttt{SharedCellGraph} ($W, S_0, S_1, S_2$) + gene means & Precomputed Cliff--Ord invariants + blocked $W \tilde{X}_{\mathrm{block}}$ \\
+& scTenifoldNet & Shared \texttt{pcnet} GRN \& CP-denoised tensor & Secular-equation eigenvalue updates + sparse internal priors + batched manifold alignment \\
+& scTenifoldKnk & Shared WT \texttt{pcnet} GRN \& CP-denoised tensor & Batched virtual knockout (\texttt{sc\_tenifold\_knk\_many}) reusing one WT network across target genes \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+
+\begin{table}[h!]
+\caption*{{\bfseries Supplementary Table S2.} Single-method single-threaded performance and exactness on public pbmc3k ($2{,}700$ cells $\times$ $2{,}000$ HVGs, 50 sets; 500 features for graph kernels).}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}p{2.5cm}p{2.2cm}p{2.8cm}p{1.2cm}p{1.7cm}p{1.4cm}X@{}}
+\toprule
+Method & Official R (s) & Python baseline (s) & scLazy (s) & Speed-up vs.\ Py & Speed-up vs.\ R & Max abs.\ error \\
+\midrule
+AddModuleScore & 0.460 (Seurat) & 4.426 (\texttt{score\_genes}) & \textbf{0.120} & \textbf{36.75$\times$} & \textbf{3.8$\times$} & --- ($0.0$ identical controls) \\
+singscore & --- & 7.824 (naive-py) & \textbf{0.344} & \textbf{22.76$\times$} & --- & $0.00$ \\
+JASMINE & --- & 1.789 (naive-py) & \textbf{0.240} & \textbf{7.44$\times$} & --- & $2.22 \times 10^{-16}$ \\
+AUCell & 2.550 (AUCell) & 1.680 (naive-py) & \textbf{0.237} & \textbf{7.10$\times$} & \textbf{10.8$\times$} & $0.00$ \\
+GSVA ssGSEA & 4.380 (GSVA) & --- & \textbf{0.619} & --- & \textbf{7.1$\times$} & $2.94 \times 10^{-15}$ (vs.\ R) \\
+GSVA PLAGE & 0.780 (GSVA) & 0.260 (naive-py) & \textbf{0.131} & \textbf{1.99$\times$} & \textbf{6.0$\times$} & $1.96 \times 10^{-13}$ (vs.\ R) \\
+GSVA z-score & 0.360 (GSVA) & 0.074 (naive-py) & \textbf{0.052} & \textbf{1.42$\times$} & \textbf{6.9$\times$} & $5.15 \times 10^{-14}$ (vs.\ R) \\
+Moran's $I$ & --- & 0.099 (naive-py) & \textbf{0.027} & \textbf{3.71$\times$} & --- & $4.21 \times 10^{-14}$ \\
+VISION Geary's C & --- & 0.199 (naive-py) & \textbf{0.054} & \textbf{3.69$\times$} & --- & $7.33 \times 10^{-15}$ \\
+Hotspot & --- & 0.119 (naive-py) & \textbf{0.034} & \textbf{3.55$\times$} & --- & $4.61 \times 10^{-14}$ \\
+VAM (full Gamma) & --- & 0.305 (naive-py) & \textbf{0.287} & \textbf{1.06$\times$} & --- & $7.66 \times 10^{-15}$ (dist $2.36 \times 10^{-11}$, CDF $5.88 \times 10^{-15}$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[h!]
+\caption*{{\bfseries Supplementary Table S3.} Cross-method sharing scaling ladder (1,000--20,000 cells tiled from pbmc3k, 2,000 HVGs, 50 gene sets, Protocol 1).}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}p{1.2cm}p{2.9cm}p{2.9cm}p{2.9cm}p{3.0cm}X@{}}
+\toprule
+Cells & Family B Indep.\ Time / Mem & Family B Cached Time / Mem & Family B Stream Time / Mem & Stream Gain \& Mem Change & Family A Indep $\to$ Stream \\
+\midrule
+1,000 & 0.40 s / 53 MiB & 0.21 s / 83 MiB & \textbf{0.18 s / 23 MiB} & \textbf{2.18$\times$}, \textbf{$-$57.3\%} mem & 0.28 s $\to$ 0.24 s (\textbf{1.15$\times$}) \\
+2,700 & 1.09 s / 144 MiB & 0.51 s / 224 MiB & \textbf{0.53 s / 25 MiB} & \textbf{2.04$\times$}, \textbf{$-$82.4\%} mem & 0.61 s $\to$ 0.50 s (\textbf{1.22$\times$}) \\
+5,000 & 2.45 s / 267 MiB & 0.99 s / 415 MiB & \textbf{0.96 s / 29 MiB} & \textbf{2.55$\times$}, \textbf{$-$89.2\%} mem & 1.02 s $\to$ 0.89 s (\textbf{1.14$\times$}) \\
+10,000 & 4.95 s / 534 MiB & 2.18 s / 830 MiB & \textbf{1.94 s / 37 MiB} & \textbf{2.55$\times$}, \textbf{$-$93.2\%} mem & 1.99 s $\to$ 1.67 s (\textbf{1.19$\times$}) \\
+20,000 & 9.97 s / 1,068 MiB & 4.02 s / 1,660 MiB & \textbf{3.87 s / 61 MiB} & \textbf{2.57$\times$}, \textbf{$-$94.3\%} mem & 3.98 s $\to$ 3.30 s (\textbf{1.21$\times$}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[h!]
+\caption*{{\bfseries Supplementary Table S4.} Feature comparison of scLazy (v1.1.0) against representative single-cell frameworks (decoupler 2.1.4, pyVIPER 2.1.2, UCell 2.16.0 / pyucell 0.8.0).}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}p{2.1cm}p{1.9cm}p{2.7cm}p{2.7cm}p{2.0cm}p{2.7cm}X@{}}
+\toprule
+Framework & Pure CPU & Exact-equivalent & Multi-family scope & Intermediate reuse & Streaming / OOC RAM & AnnData \\
+\midrule
+\textbf{scLazy} & \textbf{Yes} & \textbf{Yes} ($\le 1.96 \times 10^{-13}$) & \textbf{Yes} (14 alg., 3 fam. + Visium) & \textbf{Yes} (\texttt{Session}) & \textbf{Yes} (stream + \texttt{backed='r'}) & \textbf{Yes} \\
+decoupleR & Yes (opt.\ GPU) & Mixed (method-dep.) & Partial (scoring only) & No (per-call) & No & Yes \\
+pyVIPER & Yes (opt.\ GPU) & Yes (VIPER family) & No (VIPER only) & No & Partial (cell chunks) & Yes \\
+scGSVA & Yes (R/C++) & Yes (GSVA family) & No (gene-set only) & No & Partial (chunked) & No (R) \\
+UCell & Yes (R/Bioc) & No (alt.\ Mann--Whitney $U$) & No (signature only) & No & Yes (chunked ranks) & No (R) \\
+rapids-singlecell & No (CUDA) & Approx./GPU float & Partial (Scanpy) & No & No (GPU VRAM) & Yes \\
+BPCells & Yes (R/C++) & Yes (storage/linear) & Infrastructure layer & No & Yes (disk bitpacking) & Partial \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+\section*{Supplementary Figures}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.92\textwidth,trim=36 36 36 36,clip]{../../figures_v2/fig2_single_method_decomposition.pdf}
+\caption*{{\bfseries Supplementary Figure S1.} Single-method single-threaded benchmarks on pbmc3k. \textbf{A.} Same-language speed-up of scLazy over faithful naive-py baselines and \texttt{scanpy.tl.score\_genes}. \textbf{B.} Three-way decomposition separating R-to-Python language effects from algorithmic optimization.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.92\textwidth,trim=36 36 36 36,clip]{../../figures_v2/fig3_equivalence_and_tenifold.pdf}
+\caption*{{\bfseries Supplementary Figure S2.} Numerical exactness and same-machine scTenifold GRN acceleration. \textbf{A.} Maximum absolute error of scLazy outputs against reference formulas across 10 benchmarked kernels. \textbf{B.} Same-machine, same-thread runtime ladder comparing official R scTenifoldKnk/scTenifoldNet against pure-CPU scLazy (\texttt{pcnet\_backend="secular"}) on real pbmc3k slices ($224.9\times$ at 1 core and $468.5\times$ at 8 cores at 320 genes; R exceeds 240 s at 640 genes while scLazy finishes in 0.43 s). \textbf{C.} Additional cross-method speed-up ($1.48\times$--$1.57\times$) from sharing \texttt{pcnet}/CP-tensor construction across scTenifoldNet and three scTenifoldKnk knockouts.}
+\end{figure}
+
+\clearpage
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.92\textwidth,trim=36 36 36 36,clip]{../../figures_v2/fig4_streaming_sharing_scale.pdf}
+\caption*{{\bfseries Supplementary Figure S3.} Scaling of cross-method rank sharing (AUCell + ssGSEA + JASMINE) from 1,000 to 20,000 cells. \textbf{A.} Median runtime comparing independent calls, in-memory \texttt{Session} caching, and blocked streaming. \textbf{B.} Peak traced memory showing that blocked streaming resolves the caching memory overhead, cutting peak memory by 94.3\% at 20,000 cells.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.92\textwidth,trim=36 36 36 36,clip]{../../figures_v2/figS1_extended_benchmarks.pdf}
+\caption*{{\bfseries Supplementary Figure S4.} Extended public validation. \textbf{A.} Cross-dataset consistency between pbmc3k and paul15 (mouse hematopoiesis, $2{,}730 \times 2{,}000$). \textbf{B.} Speed-up growth across 10--500 gene sets. \textbf{C.} Multi-thread scaling from 1 to 8 threads on 10,000 cells.}
+\end{figure}
+
+\clearpage
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.90\textwidth]{../../figures/fig10_cross_machine.pdf}
+\caption*{{\bfseries Supplementary Figure S5.} Cross-platform portability across 14 hardware configurations (large tier; 4 core scLazy modules plus 6 standalone companion kernels, 303 paired records). \textbf{A.} Speed-up direction consistency across machines and operating systems. \textbf{B.} Relative Fast runtime per machine normalized to the fastest configuration on each multi-machine algorithm.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.90\textwidth,trim=36 36 36 36,clip]{../../figures_v2/fig6_nk_case_study_and_decoupler.pdf}
+\caption*{{\bfseries Supplementary Figure S6.} Real-world PBMC-10k + MSigDB Hallmark validation and NK-cell biological case study. \textbf{A.} Single-threaded runtime against warmed decoupler v2.1.4 and \texttt{scanpy.tl.score\_genes} on 11,537 real PBMC cells and 50 Hallmark pathways. \textbf{B.} Mean AUCell Z-score heatmap of top NK-enriched Hallmark pathways across eight immune lineages. \textbf{C.} Shared-graph Hotspot $C$ versus Cliff--Ord Moran's $I$ across all 4,627 genes highlighting NK cytotoxic markers. \textbf{D.} Virtual knockout of \textit{CD226} (\textit{DNAM-1}) in 687 CZ CELLxGENE CD16$^+$ CD56$^{\mathrm{dim}}$ NK cells (0.43 s, 8 cores; \texttt{***} indicates FDR $< 10^{-3}$).}
+\end{figure}
+
+\clearpage
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.94\textwidth]{../../figures_v2/figS3_visium_spatial_lymph_node.pdf}
+\caption*{{\bfseries Supplementary Figure S7.} Spatial transcriptomics single-graph sharing on 10x Visium \texttt{V1\_Human\_Lymph\_Node} (4,035 spots $\times$ 19,813 genes). \textbf{A--B.} Complementary spatial expression maps of germinal-center marker \textit{FDCSP} and T-cell zone chemokine \textit{CCL21}. \textbf{C.} Spatial Moran's $I$ and Hotspot $Z$ for 12 canonical lymph-node markers versus within-slice coordinate permutation null 99th percentile ($0.024$). \textbf{D.} Top 10 spatially consistent MSigDB Hallmark pathways via VISION (50/50 significant vs.\ permutation null $q_{99} = 0.021$).}
+\end{figure}
+
+\end{document}

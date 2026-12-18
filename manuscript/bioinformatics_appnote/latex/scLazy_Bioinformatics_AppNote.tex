@@ -1,0 +1,190 @@
+\documentclass[webpdf,contemporary,large,namedate,nocrop]{oup-authoring-template}
+
+\providecommand{\societylogo}{}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{newtxtext,newtxmath}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\raggedbottom
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\dbltextfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{4pt plus 1pt minus 1pt}
+\captionsetup{skip=3pt}
+\setlength{\bibsep}{-0.8pt}
+\renewcommand{\bibfont}{\fontsize{6.3}{7.3}\selectfont}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\bfseries,
+  commentstyle=\itshape\color{black!60},
+  stringstyle=\color{black!75},
+  columns=fullflexible,
+  breaklines=true,
+  frame=tb,
+  framerule=0.4pt,
+  aboveskip=4pt,
+  belowskip=4pt,
+  xleftmargin=2pt,
+  xrightmargin=2pt
+}
+
+\begin{document}
+
+\journaltitle{Bioinformatics}
+\DOI{DOI HERE}
+\copyrightyear{2026}
+\pubyear{2026}
+\access{Advance Access Publication Date: Day Month Year}
+\appnotes{Application Note}
+
+\firstpage{1}
+
+\subtitle{Systems biology}
+
+\title[scLazy: exact-equivalent shared-intermediate single-cell engine]{scLazy: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses}
+
+\author[1,2,\#]{Yuen Zeng}
+\author[1,\#]{Ruiyan Liu}
+\author[3,\#]{Huijie Zhang}
+\author[4,\#]{Ling Liu}
+\author[5]{Hongjie Xie}
+\author[6,7]{Zhangchi Feng}
+\author[6]{Yangyifei Luo}
+\author[1,$\ast$]{Yongli Hou}
+\author[1,2,$\ast$]{Lihua Chen}
+
+\address[1]{\orgdiv{Department of Immunology, School of Basic Medical Sciences}, \orgname{Air Force Medical University}, \orgaddress{Xi'an, China}}
+\address[2]{\orgdiv{State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers}, \orgname{The Fourth Military Medical University}, \orgaddress{Xi'an, China}}
+\address[3]{\orgdiv{Department of Cell Biology}, \orgname{Air Force Medical University}, \orgaddress{Xi'an, China}}
+\address[4]{\orgdiv{Department of Plastic Surgery, Xijing Hospital}, \orgname{Fourth Military Medical University}, \orgaddress{127 Changle West Road, Xi'an, 710032, China}}
+\address[5]{\orgdiv{WSE Laboratory}, \orgname{Beihang University}, \orgaddress{Beijing, China}}
+\address[6]{\orgname{SpeedAI}}
+\address[7]{\orgname{Beihang University}, \orgaddress{Beijing, China}}
+
+\corresp[\#]{These authors contributed equally. \textsuperscript{$\ast$}Corresponding authors: \href{mailto:hylyt222qb@fmmu.edu.cn}{hylyt222qb@fmmu.edu.cn}; \href{mailto:chenlh@fmmu.edu.cn}{chenlh@fmmu.edu.cn}}
+
+\received{Date}{0}{Year}
+\revised{Date}{0}{Year}
+\accepted{Date}{0}{Year}
+
+\abstract{
+\subheading{Summary:} Single-cell and spatial transcriptomic workflows routinely chain gene-set scoring, graph autocorrelation, and gene regulatory network (GRN) analyses on one expression matrix, repeatedly recomputing identical gene moments, cell rankings, sparse graphs, and network priors. We present \textbf{scLazy}, a pure-CPU, AnnData-compatible Python package accelerating 14 established algorithms across three shared-intermediate families while preserving published estimators ($0$ to $1.96 \times 10^{-13}$ max error vs.\ R GSVA and reference kernels; VAM distance $2.36 \times 10^{-11}$, Gamma CDF $5.88 \times 10^{-15}$; ARI $= 1.0000$). Through \texttt{Session}, scLazy unifies blocked shared-rank streaming (AUCell, ssGSEA, JASMINE, VIPER/aREA), native sparse/backed moment scoring (AddModuleScore, GSVA z-score/PLAGE, VAM), and shared graph/GRN kernels (VISION, Hotspot, Moran's $I$, scTenifoldNet/Knk). Across public pbmc3k, paul15, PBMC-10k, PBMC-68k, a 108,717-cell \texttt{.h5ad} atlas, and 10x Visium lymph-node data, scLazy cuts 4-method PBMC-68k cell sorts by 75\% ($2.68\times$ 1-thread, $4.26\times$ 4-thread; $0.0$ error), streams $108{,}717 \times 21{,}648$ cells out-of-core in 1.71 GiB peak OS RSS, and accelerates same-machine R scTenifoldKnk by $224.9\times$--$468.5\times$.
+\subheading{Availability and implementation:} \texttt{pip install sclazy} (\url{https://pypi.org/project/sclazy/}); source, CI tests, and benchmarks at \url{https://github.com/E1-Exploer/Fast-algorithms} (MIT license) and archived on Zenodo (DOI: 10.5281/zenodo.24834628).
+\subheading{Contact:} \href{mailto:hylyt222qb@fmmu.edu.cn}{hylyt222qb@fmmu.edu.cn}; \href{mailto:chenlh@fmmu.edu.cn}{chenlh@fmmu.edu.cn}
+\subheading{Supplementary information:} Supplementary data are available at \textit{Bioinformatics} online.
+}
+
+\keywords{single-cell RNA-seq, spatial transcriptomics, gene-set scoring, out-of-core streaming, intermediate reuse}
+
+\maketitle
+
+\section{Introduction}
+
+Single-cell RNA sequencing (scRNA-seq) and spatial transcriptomics studies routinely run multiple complementary downstream tools on the same expression matrix to cross-validate pathway activity, transcription factor (TF) enrichment, spatial/manifold autocorrelation, and gene-network perturbation \citep{wolf2018scanpy,stuart2019comprehensive,amezquita2020orchestrating,lahnemann2020eleven}. Typical analyses combine rank-based scorers (AUCell, GSVA ssGSEA, singscore, VIPER/aREA, JASMINE), moment-based scorers (Seurat AddModuleScore, GSVA z-score/PLAGE, Gamma-calibrated VAM), graph autocorrelation statistics (VISION, Hotspot, Moran's $I$), and tensor GRN frameworks (scTenifoldNet, scTenifoldKnk) \citep{hanzelmann2013gsva,aibar2017scenic,foroutan2018single,frost2020vam,noureen2022signature,alvarez2016functional,detomaso2019functional,detomaso2021hotspot,osorio2020sctenifoldnet,osorio2022sctenifoldknk}.
+
+Because these algorithms were released as independent R or Python packages, multi-method workflows incur two dominant computational penalties: (i) \textbf{redundant preparation}, where identical gene means/variances, cell expression rankings, sparse neighbor graphs, or denoised networks are recomputed per gene set or per method; and (ii) \textbf{unnecessary dense materialization}, where full cell $\times$ gene arrays are allocated even when the target statistic only reads a compact summary. Existing acceleration strategies target distinct niches: GPU engines (rapids-singlecell; \citealp{dicks2024rapids}) require CUDA hardware; disk-backed layers (BPCells; \citealp{parks2024bpcells}) focus on storage primitives; alternative estimators (UCell; \citealp{andreatta2021ucell}) define new statistics; and single-method ports (pyVIPER, \citealp{wang2026pyviper}; FastSCODE, \citealp{sung2025fastscode}) or multi-method wrappers (decoupleR; \citealp{badia2022decoupler}) execute preparations independently per call.
+
+Here, we introduce \textbf{scLazy}, a pure-CPU Python package operating at a complementary systems layer: \textbf{cross-method intermediate reuse} paired with \textbf{cell-blocked and out-of-core streaming}. Requiring only NumPy \citep{harris2020array} and SciPy \citep{virtanen2020scipy} (with optional AnnData \citep{virshup2023scverse} and Numba \citep{lam2015numba}), scLazy accelerates 14 core algorithms while preserving every published mathematical formula, tie-breaking rule, and normalization convention to machine precision.
+
+\section{Implementation and architecture}
+
+The primary entry point is \texttt{sclazy.Session(data, layer=None)}, which binds to a dense array, sparse CSR/CSC matrix, or disk-backed \texttt{AnnData(..., backed='r')} object and lazily constructs and tracks three compatible intermediate families via transparent reuse counters (\texttt{session.stats}; Fig.~\ref{fig:workflow} and Supplementary Table S1):
+
+\begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
+\item \textbf{Shared gene moments (Family A):} Computes per-gene means and sample variances ($n-1$ denominator) once. For sparse CSR/CSC and \texttt{backed='r'} inputs, AddModuleScore and GSVA z-score execute directly via chunked sparse matrix multiplications without densifying the full matrix. Full standardized expression is materialized only when GSVA PLAGE reads it and released immediately in \texttt{Session.run\_moment\_family()}.
+\item \textbf{Shared expression rankings (Family B):} Performs a single stable descending sort per cell chunk and derives method-specific tie conventions in $O(G)$ linear passes without re-sorting: randomized 0-based ties (AUCell), ascending average ranks (VIPER/aREA, ssGSEA), and expressed-only ranks (JASMINE). On nonnegative expression chunks, zeros are strictly smaller than all expressed ($x_{gc} > 0$) entries, recovering JASMINE's expressed-only average rank in $O(1)$ time as $r_{\mathrm{exp}}(g, c) = r_{\mathrm{full}}(g, c) - Z_c$ (where $Z_c$ is the per-cell zero count; chunks containing negative values automatically fall back to exact positive-only ranking).
+\item \textbf{Shared cell/spatial graph and GRN priors (Family C):} \texttt{SharedCellGraph} constructs the sparse CSR adjacency matrix $W$ once---accepting KNN indices/distances or any arbitrary physical spatial graph (\texttt{set\_graph(sparse\_matrix=W)})---and precomputes degrees and Cliff--Ord invariants ($S_0, S_1, S_2$; \citealp{cliff1981spatial}) shared by VISION, Hotspot, and Moran's $I$. For GRN analyses, scTenifoldNet and scTenifoldKnk share CPM normalization, principal-component regression (\texttt{pcnet\_backend="secular"}), and CP tensor denoising, with \texttt{sc\_tenifold\_knk\_many} reusing one wild-type network across multiple knockouts.
+\end{enumerate}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.64\textwidth,trim=10 10 10 10,clip]{../../figures/fig1_workflow.png}
+\caption{Overall architecture of scLazy: three shared-intermediate families (Moments, Rankings, Graph \& GRN) and four exact-equivalent execution operators (batched evaluation, summary retention, blocked/out-of-core streaming, and cross-method reuse).}
+\label{fig:workflow}
+\end{figure*}
+
+To resolve the time--memory trade-off of naive in-memory caching, \texttt{Session.run\_rank\_family} (\texttt{area\_plan=plan}, \texttt{sample\_chunk=256}, \texttt{memmap\_dir=...}) streams cells in blocks, sharing one sort across AUCell, ssGSEA, JASMINE, and VIPER/aREA while bounding temporary rank memory to $O(G \times \mathrm{chunk})$. Cross-cell normalizations (ssGSEA global range \texttt{ptp} and JASMINE per-set min--max) accumulate in \texttt{float64} across all chunks and rescale in a second linear pass, maintaining algebraic equivalence with full in-memory execution.
+
+\begin{lstlisting}[caption={Unified multi-family \texttt{Session} workflow supporting \texttt{backed='r'} and spatial graphs.},label={lst:workflow}]
+import sclazy
+sess = sclazy.Session(adata)  # dense, CSR, or backed='r' .h5ad
+sess.set_graph(indices=knn_idx, distances=knn_dist)  # or sparse_matrix=W
+rank_res = sess.run_rank_family(
+    gene_sets, area_plan=plan, sample_chunk=256, n_jobs=4,
+    memmap_dir="scores_tmp"
+)
+z_sc = sess.gsva_zscore(gene_sets)
+hs, mi = sess.hotspot(), sess.morans_i()
+\end{lstlisting}
+
+\section{Benchmarks and applications}
+
+All single-threaded benchmarks pinned BLAS, OpenMP, Numba, and PyTorch to 1 thread with explicit JIT warmup (Protocol 1; full details in Supplementary Methods). Large-scale 68k/108k benchmarks measured pure wall-clock time and independent child-process OS peak RSS / $\Delta$RSS via \texttt{psutil}. Table~\ref{tab:summary} summarizes key performance and exactness results across six public datasets.
+
+\begin{table*}[!t]
+\caption{Summary of scLazy exactness, speed-up, and memory performance across public single-cell and spatial benchmarks.}
+\label{tab:summary}
+\centering
+\fontsize{6.8}{8.0}\selectfont
+\renewcommand{\arraystretch}{0.88}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}p{3.6cm}p{2.9cm}p{3.1cm}X@{}}
+\toprule
+Benchmark \& Dataset & Comparison / Mode & Speed-up & Memory / Resource & Max abs.\ error \\
+\midrule
+pbmc3k ($2{,}700 \times 2{,}000$, 50 sets) & Official R Seurat/GSVA/AUCell (1t) & \textbf{3.8$\times$--10.8$\times$} & --- & $0$ to $1.96 \times 10^{-13}$ (vs.\ R GSVA) \\
+pbmc3k (50 sets; 500 graph genes) & Scanpy / naive-py (1t) & \textbf{3.55$\times$--36.75$\times$} (VAM 1.06$\times$) & --- & $0$ to $1.53 \times 10^{-13}$ (VAM dist $2.36 \times 10^{-11}$, CDF $5.88 \times 10^{-15}$) \\
+pbmc3k scTenifoldKnk (320 genes) & Same-machine R scTenifoldKnk (1c / 8c) & \textbf{224.9$\times$ / 468.5$\times$} & Sub-second (0.56 / 0.25 s) & $< 10^{-15}$ WT / $< 10^{-8}$ KO (fixed input) \\
+PBMC-10k ($11{,}537 \times 5{,}154$, 50 Hallmark) & Warmed decoupler / sparse R AUCell, UCell (1t) & \textbf{2.08$\times$--2.86$\times$} / \textbf{5.71$\times$--7.89$\times$} & 72.8 MiB (3-method stream) & $0$ (stream vs.\ standalone) \\
+PBMC-10k CollecTRI (188 TFs) & pyVIPER (avg / ord) / decoupler (1t) & \textbf{1.23$\times$--1.65$\times$} / \textbf{110.0$\times$} & 68.6 MiB (\textbf{27.4$\times$} lower vs.\ pyVIPER) & $8.88 \times 10^{-14}$ vs.\ pyVIPER (avg) \\
+PBMC-68k CSR ($68{,}551 \times 4{,}817$, 4-method) & 4 separate chunked vs.\ shared-sort (1t / 4t) & \textbf{2.68$\times$} (1t) / \textbf{4.26$\times$} (4t) & \textbf{$-$75\%} sorts; sparse moments $< 30$ MiB $\Delta$RSS & \textbf{0.0} (all 68,551 cells, 5 outputs) \\
+human\_108k \texttt{.h5ad} ($108{,}717 \times 21{,}648$) & \texttt{backed='r'} + \texttt{memmap\_dir} (4 rank / 2 moment) & 285.1 s (1t) / 2.38--3.90 s & \textbf{1.71 GiB} OS RSS (53--66 MiB moment $\Delta$RSS) & \textbf{0.0} (512-cell slice vs.\ in-memory) \\
+10x Visium Lymph Node ($4{,}035 \times 19{,}813$) & Single physical 6-NN graph (Moran+Hotspot+VISION) & 3.46 / 2.56 / 10.08 s & 1 graph build, 4 reuses & $1.19 \times 10^{-15}$ to $4.33 \times 10^{-15}$ \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Single-method acceleration, numerical equivalence, and portability}
+
+On pbmc3k ($2{,}700 \times 2{,}000$ HVGs, 50 sets), three-way decomposition separates language effects from algorithmic optimization: scLazy accelerates official R Seurat ($3.8\times$), GSVA ($6.0\times$--$7.1\times$), and AUCell ($10.8\times$), while outperforming same-language naive-py by $3.55\times$--$22.76\times$ and \texttt{scanpy.tl.score\_genes} by $36.75\times$ (up to $42.4\times$ at 500 sets; Supplementary Figs.\ S1--S4 and Table S2). Under exact per-gene null sampling, Gamma-calibrated VAM is dominated by random permutation loops ($1.06\times$). Direct score comparisons against official R GSVA 2.4.4 yield maximum absolute errors of $2.94 \times 10^{-15}$ (ssGSEA), $5.15 \times 10^{-14}$ (z-score), and $1.96 \times 10^{-13}$ (PLAGE, sign-aligned), with downstream clustering ARI $= 1.0000$.
+
+On scTenifoldKnk (320 real pbmc3k genes), same-machine benchmarks against official R reach \textbf{224.9$\times$} at 1 core (125.83 s $\to$ 0.559 s) and \textbf{468.5$\times$} at 8 cores (115.12 s $\to$ 0.246 s), completing 640 genes in 0.428 s while R exceeds 240 s (scTenifoldNet: $148.5\times$ at 320 genes; cross-method GRN sharing adds $1.48\times$--$1.57\times$; Supplementary Fig.\ S2). Fixed-input unit tests confirm $< 10^{-15}$ WT-network error and $< 10^{-8}$ KO agreement against R. Replicating on paul15 \citep{paul2015transcriptional} ($2{,}730 \times 2{,}000$) reproduces all speed-ups (errors $\le 2.66 \times 10^{-14}$), and 14-machine cross-OS tests (Windows, macOS arm64/x86\_64, Linux; 303 paired records) confirm consistent direction across platforms (Supplementary Figs.\ S4--S5).
+
+\subsection{Competitor breadth, 68k shared-sorting ablation, and 108k out-of-core streaming}
+
+On non-resampled 10x PBMC-10k ($11{,}537 \times 5{,}154$) with all 50 human MSigDB Hallmark pathways \citep{liberzon2015molecular} (Fig.~\ref{fig:scale}A), scLazy outperforms warmed decoupler 2.1.4 \citep{badia2022decoupler} by \textbf{2.08$\times$} on AUCell (6.21 s $\to$ 2.99 s) and \textbf{2.86$\times$} on z-score (1.53 s $\to$ 0.54 s dense; 0.57 s sparse), pyucell 0.8.0 by $1.27\times$--$1.29\times$, native sparse R AUCell by \textbf{5.71$\times$} (17.06 s), and native sparse R UCell 2.16.0 \citep{andreatta2021ucell} by \textbf{7.89$\times$} (23.57 s). Notably, 3-method \texttt{Session.run\_rank\_family} (6.06 s, 72.8 MiB) runs faster than warmed decoupler computing AUCell alone. Per-pathway across-cell Spearman concordance between R UCell and pyucell is $1.0000$, versus $0.318$ against AUCell and $0.642$ against JASMINE, highlighting that UCell is an alternative Mann--Whitney $U$ estimator rather than a drop-in substitute. On 188 human CollecTRI \citep{mullerdott2023expanding} TFs (Fig.~\ref{fig:scale}B), blocked scLazy \texttt{AreaPlan} (3.02 s, 68.6 MiB) matches pyVIPER (SciPy average ties) to $8.88 \times 10^{-14}$ while running \textbf{1.23$\times$} faster with \textbf{27.4$\times$} less memory, and \textbf{110.0$\times$} faster than \texttt{decoupler.mt.viper}.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.73\textwidth,trim=36 36 36 36,clip]{../../figures_v2/fig5_scale68k_and_competitors.pdf}
+\caption{Large-scale competitor breadth, 68k shared-sorting ablation, and 108k out-of-core \texttt{.h5ad} streaming. \textbf{A.} Single-threaded PBMC-10k rank-scorer runtimes (warmed Python + native sparse R). \textbf{B.} VIPER/aREA on 188 CollecTRI TFs vs.\ pyVIPER and decoupler. \textbf{C.} Controlled 4-method shared-sorting ablation and sparse CSR moment scoring on PBMC-68k (68,551 cells). \textbf{D.} Independent-process \texttt{psutil} OS RSS and $\Delta$RSS of \texttt{backed='r'} out-of-core streaming on $108{,}717 \times 21{,}648$ cells vs.\ theoretical full-dense memory (52.6 GiB).}
+\label{fig:scale}
+\end{figure*}
+
+On 10x PBMC-68k \citep{zheng2017massively} ($68{,}551 \times 4{,}817$ CSR, 50 Hallmark sets + 173 CollecTRI TFs; Fig.~\ref{fig:scale}C), full \texttt{SharedRanks} (1 \texttt{float64} + 2 \texttt{uint32}) would require 4.92 GiB (7.38 GiB with dense $X$). Running AUCell, ssGSEA, JASMINE, and VIPER/aREA as four separate 256-cell chunked passes requires 274,204 cell sorts and \textbf{90.89 s} (1,152.3 MiB peak RSS). Unifying all four consumers in \texttt{Session.run\_rank\_family(..., area\_plan=plan)} cuts cell sorts by \textbf{75\%} (68,551 sorts), reducing wall time to \textbf{33.92 s} (\textbf{2.68$\times$} same-thread sharing gain; 1,093.8 MiB RSS) and \textbf{21.35 s} at 4 threads (\textbf{4.26$\times$}), with \textbf{0.0 maximum absolute error} across all 68,551 cells for all five output matrices. Native sparse \texttt{gsva\_zscore} (0.84 s, 27.6 MiB $\Delta$RSS) and \texttt{add\_module\_score} (0.96 s, 29.3 MiB $\Delta$RSS) finish in under 1 s without densification.
+
+On a real CZ CELLxGENE \citep{czi2025cellxgene} $108{,}717 \times 21{,}648$ \texttt{.h5ad} atlas (28.87M nonzeros, 50 Hallmark sets + 266 TFs; Fig.~\ref{fig:scale}D), full dense $X$ plus \texttt{SharedRanks} would require \textbf{52.6 GiB}. Opening in \texttt{backed='r'} takes 0.864 s, and streaming all four rank methods with \texttt{memmap\_dir} (565.7 MiB on disk) completes in \textbf{285.05 s} (1 thread) at \textbf{1,752.9 MiB (1.71 GiB)} peak OS RSS (824.3 MiB $\Delta$RSS; $0.0$ error verified on a 512-cell in-memory slice). Backed moment scoring takes \textbf{3.90 s} (z-score, 66.1 MiB $\Delta$RSS) and \textbf{2.38 s} (AddModuleScore, 53.1 MiB $\Delta$RSS).
+
+\subsection{Immunological and spatial transcriptomics applications}
+
+In a human PBMC NK-cell workflow (\texttt{pbmc3k\_processed}, $2{,}638 \times 4{,}627$, 50 Hallmark sets; Supplementary Fig.\ S6), running 10 cross-family methods in one \texttt{Session} completed in \textbf{2.39 s}, consistently enriching canonical NK effector pathways (\textit{ALLOGRAFT\_REJECTION} mean AUROC $0.835$) and ranking cytotoxic markers (\textit{NKG7} \#6, \textit{GZMB} \#8, \textit{PRF1} \#25, \textit{GNLY} \#37) at the top of Hotspot/Moran's $I$. On 687 CZ CELLxGENE CD16$^+$ CD56$^{\mathrm{dim}}$ NK cells, scTenifoldKnk virtual knockout of \textit{CD226} finished in \textbf{0.43 s} (8 cores), identifying \textit{CD226} (\#1, $p_{\mathrm{adj}} = 6.69 \times 10^{-99}$) and \textit{JUN} (\#2, $p_{\mathrm{adj}} = 9.82 \times 10^{-5}$).
+
+On 10x Visium \texttt{V1\_Human\_Lymph\_Node} spatial transcriptomics \citep{stahl2016visualization} (4,035 spots $\times$ 19,813 genes; Supplementary Fig.\ S7), attaching one physical 6-NN Gaussian spatial graph enabled simultaneous all-gene Moran's $I$ (3.46 s, 4,810 FDR $< 0.05$), Hotspot (2.56 s, 5,447 FDR $< 0.05$), and 50-Hallmark VISION (10.08 s, 50/50 significant vs.\ 100 coordinate permutations; errors $1.19 \times 10^{-15}$ to $4.33 \times 10^{-15}$), sharply resolving germinal-center (\textit{FDCSP} $I=0.694$, \textit{CR2}, \textit{CXCL13}), T-zone (\textit{CCL21} $I=0.684$, \textit{CCL19}), and plasma (\textit{IGHG1} $I=0.715$, \textit{JCHAIN}) microanatomy.
+
+\section{Conclusion}
+
+scLazy provides a unified, pip-installable, exact-equivalent CPU engine for multi-family single-cell and spatial analyses. By combining cross-method intermediate reuse with sparse evaluation and \texttt{backed='r'} out-of-core streaming, it preserves upstream statistical definitions unchanged while scaling $>100{,}000$-cell multi-method workflows to standard 16 GB workstations (\texttt{sample\_chunk=128--256}, \texttt{n\_jobs=2--4}). Its \texttt{Session} abstraction cleanly decouples workflow orchestration from compute kernels, supporting future GPU extensions without altering user code.
+
+\section*{Declarations}
+\noindent\textbf{Conflict of interest:} None declared.
+\textbf{Funding:} National Natural Science Foundation of China (82371748, 82603424); Key Project of the Natural Science Basic Research Program of Shaanxi Province (2025SYS-SYSZD-091); State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers (2025GTEP002).
+\textbf{Data availability:} All benchmarks use 100\% public datasets (pbmc3k, paul15, PBMC-10k, PBMC-68k, CZ CELLxGENE \texttt{3b751975-\allowbreak 34bb-\allowbreak 409a-\allowbreak a9b7-\allowbreak 98380f0450ea} and \texttt{03a99fe4-\allowbreak e8ce-\allowbreak 47c6-\allowbreak b912-\allowbreak d088271cc319}, 10x Visium \texttt{V1\_Human\_\allowbreak Lymph\_Node}, MSigDB Hallmark, CollecTRI); reproduction scripts and raw JSON outputs are archived at \url{https://github.com/E1-Exploer/Fast-algorithms}.
+
+\bibliographystyle{oup-abbrvnat}
+\bibliography{references}
+
+\end{document}

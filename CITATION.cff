@@ -13,18 +13,27 @@ authors:
     affiliation: "Air Force Medical University, Xi'an, China"
   - family-names: Liu
     given-names: Ruiyan
-    affiliation: "Air Force Medical University, Xi'an, China"
+    email: "1274602443@qq.com"
+    affiliation: "Department of Immunology, School of Basic Medical Sciences, Air Force Medical University, Xi'an, China"
   - family-names: Zhang
     given-names: Huijie
+    email: "aries_zhj@126.com"
     affiliation: "Department of Cell Biology, Air Force Medical University, Xi'an, China"
+  - family-names: Liu
+    given-names: Ling
+    email: "ll1352574985@163.com"
+    affiliation: "Department of Plastic Surgery, Xijing Hospital, Fourth Military Medical University, 127 Changle West Road, Xi'an, 710032, China"
   - family-names: Xie
     given-names: Hongjie
-    affiliation: "Beihang University, Beijing, China"
+    email: "1343325854@qq.com"
+    affiliation: "WSE Laboratory, Beihang University, Beijing, China"
   - family-names: Feng
     given-names: Zhangchi
-    affiliation: "Beihang University, Beijing, China"
+    email: "muller@speedai.com"
+    affiliation: "SpeedAI; Beihang University, Beijing, China"
   - family-names: Luo
     given-names: Yangyifei
+    email: "luoyangyifei@speedai.com"
     affiliation: "SpeedAI"
   - family-names: Hou
     given-names: Yongli

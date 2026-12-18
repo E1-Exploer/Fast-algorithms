@@ -1,13 +1,14 @@
 # Supplementary Data for: scLazy: an exact-equivalent Python package for accelerating and sharing intermediate computations across single-cell scoring, graph, and network analyses
 
-Yuen Zeng^1,2,#, Ruiyan Liu^1,#, Huijie Zhang^3,#, Hongjie Xie^4, Zhangchi Feng^5,6, Yangyifei Luo^5, Yongli Hou^1,* and Lihua Chen^1,2,*
+Yuen Zeng^1,2,#, Ruiyan Liu^1,#, Huijie Zhang^3,#, Ling Liu^4,#, Hongjie Xie^5, Zhangchi Feng^6,7, Yangyifei Luo^6, Yongli Hou^1,* and Lihua Chen^1,2,*
 
 ^1 Department of Immunology, School of Basic Medical Sciences, Air Force Medical University, Xi'an, China  
 ^2 State Key Laboratory of Holistic Integrative Management of Gastrointestinal Cancers, The Fourth Military Medical University, Xi'an, China  
 ^3 Department of Cell Biology, Air Force Medical University, Xi'an, China  
-^4 WSE Laboratory, Beihang University, Beijing, China  
-^5 SpeedAI  
-^6 Beihang University, Beijing, China  
+^4 Department of Plastic Surgery, Xijing Hospital, Fourth Military Medical University, 127 Changle West Road, Xi'an, 710032, China  
+^5 WSE Laboratory, Beihang University, Beijing, China  
+^6 SpeedAI  
+^7 Beihang University, Beijing, China  
 
 ---
 
